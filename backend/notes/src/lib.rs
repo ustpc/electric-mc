@@ -21,7 +21,7 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use base64::Engine as _;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use p256::ecdsa::signature::Verifier;
 use p256::ecdsa::{Signature, VerifyingKey};
 use p256::pkcs8::DecodePublicKey;
@@ -172,7 +172,7 @@ pub fn key_id_of(spki: &[u8]) -> String {
 
 /// HMAC-SHA256(secret, "m|h"), hex: what is stored instead of the title hash.
 pub fn title_mac(secret: &[u8], m: &str, h: &str) -> String {
-    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(secret).expect("any key length works");
+    let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret).expect("any key length works");
     mac.update(format!("{m}|{h}").as_bytes());
     hex::encode(mac.finalize().into_bytes())
 }
