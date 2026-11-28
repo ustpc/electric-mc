@@ -6,7 +6,7 @@ Newest first. Every version bump gets an entry here.
 
 No change to what the extension does. Dependency updates, folded from Dependabot's pull requests #94, #95 and #96:
 
-- Development: the notes server (`backend/notes`) uses `sha2` 0.11 and `hmac` 0.13. `hmac` 0.13 moved `new_from_slice` to the `KeyInit` trait, so `title_mac` now imports it from there; the MAC it computes is unchanged.
+- Development: the notes server (`backend/notes`) uses `sha2` 0.11 and `hmac` 0.13. `hmac` 0.13 moved `new_from_slice` to the `KeyInit` trait, so `title_mac` now imports it from there; the MAC it computes is unchanged. New known-answer tests (`backend/notes/tests/known_answer.rs`) pin `title_mac` and the key ID to fixed values from Python's `hmac`/`hashlib`; they pass on both the old and the new crates.
 - Development: CI uploads coverage with `codecov/codecov-action` v7 (was v5).
 
 ## 0.0.112 (2026-11-26)
