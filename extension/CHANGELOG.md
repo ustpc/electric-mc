@@ -2,6 +2,13 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.113 (2026-11-28)
+
+No change to what the extension does. Dependency updates, folded from Dependabot's pull requests #94, #95 and #96:
+
+- Development: the notes server (`backend/notes`) uses `sha2` 0.11 and `hmac` 0.13. `hmac` 0.13 moved `new_from_slice` to the `KeyInit` trait, so `title_mac` now imports it from there; the MAC it computes is unchanged. New known-answer tests (`backend/notes/tests/known_answer.rs`) pin `title_mac` and the key ID to fixed values from Python's `hmac`/`hashlib`; they pass on both the old and the new crates.
+- Development: CI uploads coverage with `codecov/codecov-action` v7 (was v5).
+
 ## 0.0.112 (2026-11-26)
 
 - Fixed: the side panel showed no status, type or authors on MC's manuscript pages, only on the Manuscript Details tab. MC's header labels none of them: the status is the line beside the ID with its time ("In Review: 8d 10h …"), and the authors ("(contact)" after one of them) and the manuscript type are the two rows after the title. E-MC now reads them there, and falls back to labeled fields elsewhere. The status also goes into the Seen list, and the Team window already leaves out manuscripts whose status says they're finished.
