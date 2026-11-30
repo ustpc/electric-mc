@@ -41,6 +41,11 @@ pitch to associate editors.
   then shows "Details for null" and later adds fail). E-MC outlines it and
   asks before it opens, pointing to the Web of Science "+Add" or
   "+ Add New Reviewer", which work.
+- **A welcome, and news when it matters.** A Welcome page with
+  getting-started steps opens when you install Electric MC, and a What's
+  New page opens after updates with changes worth knowing about (not after
+  every small fix). Both are built into the extension and can be opened
+  again from Settings.
 - **Clearly marked.** Everything Electric MC adds to a page is bold brown,
   so you always know what came from MC and what came from us.
 - **One switch per site.** Right-click the toolbar icon, or use the

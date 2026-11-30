@@ -2,6 +2,12 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.118 (2026-11-30)
+
+- New: a Welcome page with getting-started steps opens once, when Electric MC is first installed.
+- New: a What's New page opens after an update, but only when the update crosses a release listed as major in `lib/whatsnew.ts` (0.0.118 is the first). Small updates open nothing. Both pages are bundled in the extension, so they work offline and nothing is fetched or tracked.
+- Settings: an "About Electric MC" section links to both pages.
+
 ## 0.0.117 (2026-11-30)
 
 - Team window: the section links now follow the tabs directly on the left, with no gap stretching between them.
