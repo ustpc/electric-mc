@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.114 (2026-11-30)
+
+- Fixed: on another journal's decision form, E-MC hid the "Reviewer 1 comments" label and put the page title ("Manuscript Details") above the review box, which broke the form's layout. The setting that moves MC's page title to the top found MC's left title column by counting text (a narrow cell with little text beside a cell with a lot), and the text inside a long review counted. It now goes only by MC's markup: the title image in MC's `page_headers` folder, and the empty first cell of a later row of the same layout table. Cells inside the page's content are never touched.
+- Changed: a page title written as plain text, with no title image, now stays where MC puts it. None of the saved CACM page samples has one.
+
 ## 0.0.113 (2026-11-28)
 
 No change to what the extension does. Dependency updates, folded from Dependabot's pull requests #94, #95 and #96:
