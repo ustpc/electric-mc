@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.116 (2026-11-30)
+
+- Team window: the section links now sit to the right of the Org chart and People & assignments tabs, and the tabs stay in view under the search bar as the page scrolls, so the links are always there.
+
 ## 0.0.115 (2026-11-30)
 
 - Team window, People & assignments: links under the tabs jump to each section (Editor-in-Chief and co-chairs, Column heads, Associate Editors, Columnists), just below the search bar.

@@ -66,8 +66,9 @@ tr.ms td { padding-top: 0; padding-bottom: 4px; border-bottom: 0; font-size: 12p
 tbody > tr:has(+ tr.ms) > :is(th, td):not(.exp) { border-bottom: 0; }
 tbody > tr.ms:last-child td { padding-bottom: 11px; border-bottom: 1px solid var(--line); }
 .ms-id { color: var(--emc); font-weight: 700; white-space: nowrap; margin-right: 6px; }
-/* Links to the People tab's sections, under the tabs. */
-.subtabs { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 2px 0; font-size: 13px; }
+/* The tabs stay in view under the search bar, with links to the People tab's sections on their right. */
+.tabs { position: sticky; top: var(--bar, 52px); z-index: 2; background: var(--paper); align-items: flex-end; }
+.subtabs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 16px; margin-left: auto; padding: 0 2px 7px; font-size: 13px; }
 /* An assigned manuscript opens in MC: the row is a link. */
 .ms-open { color: inherit; text-decoration: none; }
 .ms-open:hover .ms-id, .ms-open:focus-visible .ms-id { text-decoration: underline; }

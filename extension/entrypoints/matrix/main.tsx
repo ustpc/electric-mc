@@ -155,13 +155,23 @@ function App() {
   const sections = roster
     ? ORDER.map((id) => GROUPS.find((g) => g.id === id)!).filter((g) => !(hideColumnists && g.id === 'columnists') && people.some((p) => p.group === g.id))
     : [];
-  // Scroll a section to just under the sticky search bar.
+  // Scroll a section to just under the sticky search bar and tabs.
   const goTo = (id: string) => {
     const el = document.getElementById(id);
     if (!el) return;
-    const bar = document.querySelector<HTMLElement>('.tools')?.getBoundingClientRect().height ?? 0;
-    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - bar - 8, behavior: 'smooth' });
+    const tabs = document.querySelector<HTMLElement>('.tabs')?.getBoundingClientRect().bottom ?? 0;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - tabs - 8, behavior: 'smooth' });
   };
+  // The tabs stick just under the search bar, whose height changes as the window narrows.
+  useEffect(() => {
+    const bar = document.querySelector<HTMLElement>('.tools');
+    if (!bar) return;
+    const set = () => document.documentElement.style.setProperty('--bar', `${bar.getBoundingClientRect().height}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, []);
   // Opens an assigned manuscript in the MC tab through MC's own search (lib/mctab.ts).
   const openMs = async (id: string, site?: string | null) => {
     const problem = await openInMc(id, site);
@@ -204,12 +214,12 @@ function App() {
       <div class="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'chart'} class={tab === 'chart' ? 'tab on' : 'tab'} onClick={() => setTab('chart')}>Org chart</button>
         <button role="tab" aria-selected={tab === 'people'} class={tab === 'people' ? 'tab on' : 'tab'} onClick={() => setTab('people')}>People &amp; assignments</button>
+        {tab === 'people' && sections.length > 1 && (
+          <nav class="subtabs" aria-label="Sections">
+            {sections.map((g) => <a href={`#g-${g.id}`} onClick={(e) => { e.preventDefault(); goTo(`g-${g.id}`); }}>{g.title}</a>)}
+          </nav>
+        )}
       </div>
-      {tab === 'people' && sections.length > 1 && (
-        <nav class="subtabs" aria-label="Sections">
-          {sections.map((g) => <a href={`#g-${g.id}`} onClick={(e) => { e.preventDefault(); goTo(`g-${g.id}`); }}>{g.title}</a>)}
-        </nav>
-      )}
       {!roster && (
         <div class="intro">
           <p>Load your team to see it here: press <b>Load team or roster…</b> and choose a team file (or an older <code>roster.json</code>), or press <b>Edit team…</b> to build one. It stays in this browser only.</p>
