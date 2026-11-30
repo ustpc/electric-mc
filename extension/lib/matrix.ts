@@ -37,6 +37,8 @@ export function assignedLabel(n: number): string {
 export interface Assignment {
   id: string;
   title: string;
+  /** The journal it was seen on ("cacm"), for opening it in the right MC tab. */
+  site?: string | null;
 }
 
 /** MC statuses that mean the manuscript is finished: no longer an assignment. */
@@ -64,7 +66,7 @@ export function assignmentsByPerson<P extends { id: string; name: string }>(peop
     const p = ae ? matchPerson(ae, people) : undefined;
     if (!p) continue;
     const list = out.get(p.id) ?? [];
-    list.push({ id: m.latestId, title: m.title ?? '' });
+    list.push({ id: m.latestId, title: m.title ?? '', site: m.site });
     out.set(p.id, list);
   }
   for (const list of out.values()) list.sort((a, b) => a.id.localeCompare(b.id));

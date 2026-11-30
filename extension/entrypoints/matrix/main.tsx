@@ -23,6 +23,7 @@ import { TeamTree } from '../../components/TeamTree';
 import { PersonForm } from '../../components/PersonForm';
 import { installQuickTips } from '../../lib/quicktip';
 import { trapFind } from '../../lib/findkey';
+import { openInMc } from '../../lib/mctab';
 
 function useLocal<T>(key: string, fallback: T): T {
   const [v, setV] = useState<T>(fallback);
@@ -150,6 +151,22 @@ function App() {
     return p.assignable && load ? <span class="load none" title="Not in MC's AE pull-down">not in MC's list</span> : null;
   };
   const byId = new Map(people.map((p) => [p.id, p]));
+  // The People tab's sections that have anyone in them, for the section links under the tabs.
+  const sections = roster
+    ? ORDER.map((id) => GROUPS.find((g) => g.id === id)!).filter((g) => !(hideColumnists && g.id === 'columnists') && people.some((p) => p.group === g.id))
+    : [];
+  // Scroll a section to just under the sticky search bar.
+  const goTo = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const bar = document.querySelector<HTMLElement>('.tools')?.getBoundingClientRect().height ?? 0;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - bar - 8, behavior: 'smooth' });
+  };
+  // Opens an assigned manuscript in the MC tab through MC's own search (lib/mctab.ts).
+  const openMs = async (id: string, site?: string | null) => {
+    const problem = await openInMc(id, site);
+    setError(problem);
+  };
 
   return (
     <div class="wrap">
@@ -188,6 +205,11 @@ function App() {
         <button role="tab" aria-selected={tab === 'chart'} class={tab === 'chart' ? 'tab on' : 'tab'} onClick={() => setTab('chart')}>Org chart</button>
         <button role="tab" aria-selected={tab === 'people'} class={tab === 'people' ? 'tab on' : 'tab'} onClick={() => setTab('people')}>People &amp; assignments</button>
       </div>
+      {tab === 'people' && sections.length > 1 && (
+        <nav class="subtabs" aria-label="Sections">
+          {sections.map((g) => <a href={`#g-${g.id}`} onClick={(e) => { e.preventDefault(); goTo(`g-${g.id}`); }}>{g.title}</a>)}
+        </nav>
+      )}
       {!roster && (
         <div class="intro">
           <p>Load your team to see it here: press <b>Load team or roster…</b> and choose a team file (or an older <code>roster.json</code>), or press <b>Edit team…</b> to build one. It stays in this browser only.</p>
@@ -210,7 +232,7 @@ function App() {
         if (!members.length) return null;
         const total = members.reduce((n, p) => n + (countOf(p) ?? 0), 0);
         return (
-          <section class="group">
+          <section class="group" id={`g-${g.id}`}>
             <div class="group-heading">
               <h2>{g.title}</h2>
               <span class="count">{query ? `${visible.length} of ${members.length}` : members.length}</span>
@@ -258,7 +280,7 @@ function App() {
                     </tr>
                     {mine.map((a) => (
                       <tr class="ms">
-                        <td colSpan={3}><span class="ms-id">{hl(a.id, words)}</span> {a.title ? hl(a.title, words) : null}</td>
+                        <td colSpan={3}><a class="ms-open" href="#" title={`Search for ${a.id} in Manuscript Central`} onClick={(e) => { e.preventDefault(); void openMs(a.id, a.site); }}><span class="ms-id">{hl(a.id, words)}</span> {a.title ? hl(a.title, words) : null}</a></td>
                       </tr>
                     ))}
                     {n !== undefined && n > mine.length && (
