@@ -45,3 +45,8 @@ Maximum three local review-and-fix rounds for this remediation task.
   and document arrows take ownership without saving the pager's generated SVG.
   New tests cover real loopback script execution, combined feature toggles
   and supported image inputs. A second candidate requires review.
+- Round 2: `c317f162fbc04ab73c6cae2e509f521a3ba91ed6`.
+  A fresh GPT-6.1 Sol High reviewer found no actionable findings in the
+  complete task diff. The reviewer also confirmed the DBLP XML API's numeric
+  entity format, distinct from the full dump. Source files remained unchanged.
+  Two of three rounds are used. Subsequent ledger/status edits are documentation.
