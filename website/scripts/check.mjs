@@ -11,8 +11,12 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(fileURLToPath(new URL('../public/', import.meta.url)));
 const read = (path) => readFile(join(root, path), 'utf8');
 const home = await read('index.html');
-const decode = (s) => s.replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replaceAll('&amp;', '&').replaceAll('&quot;', '"');
+const decode = (s) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(amp|quot));/gi,
+  (_, hex, decimal, named) => hex ? String.fromCodePoint(parseInt(hex, 16))
+    : decimal ? String.fromCodePoint(Number(decimal)) : named.toLowerCase() === 'amp' ? '&' : '"');
+// An encoded ampersand must not turn the following text into another entity.
+assert.equal(decode('&#38;quot;'), '&quot;');
+assert.equal(decode('&amp;#x2f;'), '&#x2f;');
 const canonical = /<link rel="canonical" href="([^"]+)"/.exec(home);
 assert(canonical, 'Missing homepage canonical URL');
 const base = new URL(decode(canonical[1]));

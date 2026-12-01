@@ -290,4 +290,8 @@ this task. Candidate revisions and results are recorded below as they finish.
   A fresh GPT-6.1 Sol High reviewer found no additional introduced defects.
   The reviewer checked the full task diff and relevant owning sources;
   live MC, CI and deployment verification were outside that review.
-  Subsequent ledger/status updates change documentation only.
+  Ledger-only commit `06fb5a2` recorded this result.
+- GitHub's separate CodeQL security-results check then found a double-unescape
+  defect in the website artifact checker's chained HTML-entity replacements.
+  The checker now decodes in one pass and checks nested-entity regressions.
+  This requires round 3; the round cap is unchanged.
