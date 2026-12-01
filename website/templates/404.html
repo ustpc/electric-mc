@@ -1,0 +1,10 @@
+{# A small missing-page view for GitHub Pages' custom error handling.
+   The shared shell supplies navigation and correctly prefixed assets.
+   The message gives readers a useful route back to the user guide.
+   No script or server-side routing is needed on the static host.
+   The heading remains a usable target for the common skip link. #}
+{% extends "base.html" %}
+{% block title %}Page not found | Electric MC{% endblock title %}
+{% block content %}
+<article class="document"><h1 id="content" tabindex="-1">Page not found</h1><p>Try the <a href="{{ get_url(path='@/guide.md') }}">user guide</a> or return to <a href="{{ config.base_url }}/">Electric MC</a>.</p></article>
+{% endblock content %}

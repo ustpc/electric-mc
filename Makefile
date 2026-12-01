@@ -7,6 +7,25 @@
 
 .DEFAULT_GOAL := help
 
+# Website: ZOLA overrides the executable; SITE_BASE_URL optionally overrides
+# the production URL for a preview build. Neither variable contains a secret.
+ZOLA ?= zola
+SITE_BASE_URL ?=
+.PHONY: site-data site-build site-check site-serve
+
+site-data: ## Generate the website's release data and privacy page from their owning sources
+	node website/scripts/prepare.mjs
+
+site-build: site-data ## Build the Zola site into website/public
+	$(ZOLA) --root website build $(if $(SITE_BASE_URL),--base-url "$(SITE_BASE_URL)")
+
+site-check: site-build ## Check Markdown links and the built site's links, assets and release content
+	$(ZOLA) --root website check --skip-external-links
+	node website/scripts/check.mjs
+
+site-serve: site-data ## Preview the website at http://127.0.0.1:1111
+	$(ZOLA) --root website serve --interface 127.0.0.1 --base-url http://127.0.0.1
+
 mc-queue:
 	@uv run tools/mc-watch/mc_queue.py $(USERID) $(ARGS)
 

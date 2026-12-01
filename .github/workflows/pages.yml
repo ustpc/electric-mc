@@ -1,0 +1,58 @@
+# Build the Zola website and validate the artifact on pull requests.
+# Only pushes to main or a manual main run may publish that artifact.
+# Deploy uses GitHub Pages' official artifact flow, with no gh-pages branch.
+# Release notes and privacy text are generated from the owning documents.
+# The build job has read-only access; only the deploy job can publish.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: ['website/**', 'extension/CHANGELOG.md', 'extension/package.json', 'extension/public/icon/128.png', 'doc/Privacy Policy.md', 'Makefile', '.github/workflows/pages.yml']
+  pull_request:
+    paths: ['website/**', 'extension/CHANGELOG.md', 'extension/package.json', 'extension/public/icon/128.png', 'doc/Privacy Policy.md', 'Makefile', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Zola 0.22.1
+        run: |
+          curl --fail --location --retry 3 --output /tmp/zola.tar.gz https://github.com/getzola/zola/releases/download/v0.22.1/zola-v0.22.1-x86_64-unknown-linux-gnu.tar.gz
+          echo '0ca09aa40376aaa9ddfb512ff9ad963262ef95edb0d0f2d5ec6961b6f5cf22ef  /tmp/zola.tar.gz' | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/zola"
+          tar -xzf /tmp/zola.tar.gz -C "$RUNNER_TEMP/zola" zola
+          echo "$RUNNER_TEMP/zola" >> "$GITHUB_PATH"
+      - run: make site-check
+      - name: Scan repository for confidential data
+        run: make check-real-data
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: website/public
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

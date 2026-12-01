@@ -16,6 +16,15 @@ about a manuscript is ever sent to an AI service
 Full feature list: [doc/FEATURES.md](doc/FEATURES.md). What changed in each
 version: [extension/CHANGELOG.md](extension/CHANGELOG.md).
 
+The [project website](https://ustpc.github.io/electric-mc/) has an overview,
+brief user guide, release notes and privacy policy. Website source and GitHub
+Pages setup: [website/README.md](website/README.md). Run `make site-check` to
+build and verify it, or `make site-serve` to preview it. `ZOLA` optionally
+selects the Zola executable; `SITE_BASE_URL` optionally overrides the URL and
+path prefix for a website build. Neither variable contains a secret.
+
+Whole-project source review: [2026-12-01 system audit](doc/audits/2026-12-01%20System%20audit.md).
+
 ## Features for associate editors (AEs)
 
 - **Your password manager works on the login page.** 1Password and Chrome's

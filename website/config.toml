@@ -1,0 +1,18 @@
+# Electric MC's public documentation site, built by Zola.
+# Markdown holds the guide; templates provide the shared layout.
+# The preparation script derives release data and the privacy page.
+# Every internal URL is resolved against this project-site base URL.
+# GitHub Actions publishes only website/public, never the repository.
+base_url = "https://ustpc.github.io/electric-mc"
+title = "Electric MC"
+description = "A Chrome extension that makes ScholarOne Manuscripts easier to use."
+default_language = "en"
+compile_sass = false
+build_search_index = false
+
+[markdown]
+smart_punctuation = true
+
+[extra]
+repository = "https://github.com/ustpc/electric-mc"
+install_url = "https://chromewebstore.google.com/detail/jihifdamelimkliohjickcjhcocblaij"
