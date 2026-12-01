@@ -386,10 +386,14 @@ def page_picker(page):
     return None, []
 
 
-def expected_total(page):
-    # The picker's options can show up in the page text ("1-10 11-14"), so allow several ranges.
-    m = re.search(r"Manuscripts\s+(?:\d+\s*-\s*\d+\s*)+of\s+(\d+)", body_text(page))
+def queue_total(text: str) -> int | None:
+    # Require separators between ranges so digits cannot split into exponential alternatives.
+    m = re.search(r"\bManuscripts\s+\d+\s*-\s*\d+(?:\s+\d+\s*-\s*\d+)*\s+of\s+(\d+)\b", text)
     return int(m.group(1)) if m else None
+
+
+def expected_total(page):
+    return queue_total(body_text(page))
 
 
 def all_queue_ids(page, on_page=lambda page, ids: None):

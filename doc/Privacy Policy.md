@@ -226,7 +226,7 @@ editing session began.
 puts in its own pages: your MC email, first and last name, MC person number
 and role type. The first time you write a note, it asks for the name you
 want on notes. If that name differs from MC's, notes show both, like "Pat
-Example (Opinions Co-Chair)". Your name is kept in your Chrome profile's
+Example (MC account name)". Your name is kept in your Chrome profile's
 synced settings, and the MC details in this browser's local storage.
 
 **Without a notes server** (the default), notes stay in this browser.
@@ -394,6 +394,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-01 | Navigation image restoration accepts parsed HTTP(S) URLs only; malformed or active saved URLs are discarded. Public DBLP XML is parsed locally with no script execution or external-resource loading. No new permissions, collection or remote-code sources are introduced. |
 | 2026-10-18 | First draft. Added AE recruitment, on-device-only AI and vector matching, and co-chair-only emails. Preferences sync through the Chrome profile (extension 0.2.6); manuscript data stays local. |
 | 2026-10-19 | Added "Current release": the published extension has no backend and sends nothing off the device. |
 | 2026-10-23 | Added 5.1, who can see manuscript notes (planned; design in PR #21). |

@@ -1,0 +1,41 @@
+# Code-scanning remediation, 2026-12-01
+
+## Scope
+
+The user requested remediation of every open alert on the repository's
+GitHub code-scanning page. The initial API inventory contained 14 high-severity
+alerts, all on `main` at `191eeeecfc1ba30abd51bc2259e276974e6d6d0c`.
+Branch `codex/code-scanning-fixes` starts at that exact baseline, separately
+from website PR #102 and extension PR #99. No merge or publication is authorized.
+
+This is a new user-authorized remediation task after the website handoff.
+Its completion-review cap is three rounds, separate from the completed
+website task. Candidate revisions and review results belong in the ledger below.
+
+## Alert inventory and changes
+
+| Alerts | Rule | Boundary and change |
+|---|---|---|
+| [1](https://github.com/ustpc/electric-mc/security/code-scanning/1) | `py/redos` | Queue totals require separators between ranges, eliminating ambiguous digit partitioning. A subprocess regression bounds processing of a long malformed range string. |
+| [2](https://github.com/ustpc/electric-mc/security/code-scanning/2), [3](https://github.com/ustpc/electric-mc/security/code-scanning/3) | `js/xss-through-dom` | Navigation image restoration parses saved URLs and accepts only HTTP(S); active, empty and malformed URLs are discarded. Accepted URLs are normalized before assignment. |
+| [4–13](https://github.com/ustpc/electric-mc/security/code-scanning) | `js/incomplete-hostname-regexp` | The scanner uses the conventional regex-escaping character class. Runtime diagnosis showed dots were already escaped; regression cases preserve blocking of actual CDN hosts and subdomains while distinguishing lookalike hosts. No rule or exception was removed. |
+| [14](https://github.com/ustpc/electric-mc/security/code-scanning/14) | `js/incomplete-multi-character-sanitization` | DBLP records use inert XML parsing and plain text extraction rather than regex tag removal. Nested markup, XML entities, malformed input and external entities have synthetic regression cases. |
+
+The extension manifest, permissions, CSP and remote-code policy are unchanged.
+The local AE-profile tool reuses the existing jsdom dependency; no dependency
+or lockfile change is needed. No real MC data is copied into fixtures or docs.
+No alert is manually dismissed and no scanning rule is suppressed.
+
+## Validation and status
+
+Implementation validation and exact-revision GitHub results will be recorded
+in the pull request. Local checks alone do not establish that GitHub's analysis
+has stopped reporting an alert. A successful new-alert gate alone is also
+insufficient: the candidate analyses must be checked for all baseline findings.
+Default-branch alerts remain open until the fixes reach and are analyzed on main.
+
+## Completion-review ledger
+
+Baseline: `191eeeecfc1ba30abd51bc2259e276974e6d6d0c`.
+Maximum three local review-and-fix rounds for this remediation task.
+No completion review has run yet.

@@ -18,7 +18,7 @@ const HOSTS = [
   'gist.githubusercontent.com', 'ajax.googleapis.com', 'code.jquery.com', 'cdn.tailwindcss.com',
   'storage.googleapis.com/tfjs', 'tfhub.dev', 'cdn-lfs.huggingface.co',
 ];
-const host = new RegExp(`(?:https?:)?//(?:[a-z0-9-]+\\.)*(?:${HOSTS.map((h) => h.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})`, 'i');
+const host = new RegExp(`(?:https?:)?//(?:[a-z0-9-]+\\.)*(?:${HOSTS.map((h) => h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'i');
 
 const RULES = [
   { why: 'CDN address', re: host },
