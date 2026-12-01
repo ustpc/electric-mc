@@ -27,6 +27,8 @@ describe('scanText', () => {
     'cdn.jsdelivr.net', 'fastly.jsdelivr.net', 'cdnjs.cloudflare.com', 'ga.jspm.io',
     'raw.githubusercontent.com', 'gist.githubusercontent.com', 'ajax.googleapis.com',
     'code.jquery.com', 'cdn.tailwindcss.com', 'storage.googleapis.com/tfjs',
+    'unpkg.com', 'esm.sh', 'esm.run', 'cdn.skypack.dev', 'jspm.dev', 'cdn.esm.sh',
+    'deno.land', 'tfhub.dev', 'cdn-lfs.huggingface.co',
   ])('keeps the CDN gate strict for %s and its subdomains', (host) => {
     expect(scanText(`https://${host}/code.js`).join('\n')).toContain('CDN address');
     expect(scanText(`//nested.${host}/code.js`).join('\n')).toContain('CDN address');

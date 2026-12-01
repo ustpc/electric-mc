@@ -18,7 +18,7 @@ website task. Candidate revisions and review results belong in the ledger below.
 |---|---|---|
 | [1](https://github.com/ustpc/electric-mc/security/code-scanning/1) | `py/redos` | Queue totals require separators between ranges, eliminating ambiguous digit partitioning. A subprocess regression bounds processing of a long malformed range string. |
 | [2](https://github.com/ustpc/electric-mc/security/code-scanning/2), [3](https://github.com/ustpc/electric-mc/security/code-scanning/3) | `js/xss-through-dom` | Navigation image restoration parses saved URLs and accepts only HTTP(S); active, empty and malformed URLs are discarded. Accepted URLs are normalized before assignment. |
-| [4–13](https://github.com/ustpc/electric-mc/security/code-scanning) | `js/incomplete-hostname-regexp` | The scanner uses the conventional regex-escaping character class. Runtime diagnosis showed dots were already escaped; regression cases preserve blocking of actual CDN hosts and subdomains while distinguishing lookalike hosts. No rule or exception was removed. |
+| [4–13](https://github.com/ustpc/electric-mc/security/code-scanning) | `js/incomplete-hostname-regexp` | The scanner uses literal, visibly escaped hostname patterns. Runtime diagnosis showed dots were already escaped; regression cases preserve blocking of all 19 CDN providers and subdomains while distinguishing lookalike hosts. No rule or exception was removed. |
 | [14](https://github.com/ustpc/electric-mc/security/code-scanning/14) | `js/incomplete-multi-character-sanitization` | DBLP records use inert XML parsing and plain text extraction rather than regex tag removal. Nested markup, XML entities, malformed input and external entities have synthetic regression cases. |
 
 The extension manifest, permissions, CSP and remote-code policy are unchanged.
@@ -49,4 +49,10 @@ Maximum three local review-and-fix rounds for this remediation task.
   A fresh GPT-6.1 Sol High reviewer found no actionable findings in the
   complete task diff. The reviewer also confirmed the DBLP XML API's numeric
   entity format, distinct from the full dump. Source files remained unchanged.
-  Two of three rounds are used. Subsequent ledger/status edits are documentation.
+  Two of three rounds are used. Ledger-only commit `1811cda` recorded this review.
+- GitHub analysis of PR #103 at `1811cda` reported zero Python findings and
+  ten JavaScript/TypeScript hostname warnings, confirming that alerts 1–3
+  and 14 were absent. The runtime escaping rewrite still was not recognized
+  by CodeQL. Host patterns are now regex literals with visibly escaped dots;
+  regression coverage includes all 19 providers. This code change needs the
+  third completion review after remote verification.
