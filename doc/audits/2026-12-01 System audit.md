@@ -22,8 +22,8 @@ is correct.
 No live MC accounts, manuscripts or notes-server endpoints were used for
 behavioral testing. The local privacy gate compared repository text with
 private reference data without printing matched values. Existing application
-tests were examined, not rerun for
-this source review. Application code was not changed. Website checks described
+tests were examined, not rerun for this source review. Application code was
+not changed. Website checks described
 below apply only to the new website and its build tooling.
 
 GitHub reported successful **CI** and **CodeQL** push runs for the exact baseline:
@@ -281,3 +281,8 @@ The required fresh GPT-6.1 Sol High review covers this task's website and
 documentation candidate, independently of the existing application findings.
 Baseline: `191eeeecfc1ba30abd51bc2259e276974e6d6d0c`. Round cap: three for
 this task. Candidate revisions and results are recorded below as they finish.
+
+- Round 1: `ad1155fcba0ddc5d48b0837485fcaa2ed62689f1`.
+  The reviewer found an incorrect MIT label on the website's license link.
+  The link label was corrected to GPLv3, matching the repository's `LICENSE`.
+  A follow-up policy paragraph identifies GitHub Pages' security IP logging.

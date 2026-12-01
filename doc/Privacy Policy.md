@@ -47,6 +47,11 @@ Manuscripts), with an optional notes-server implementation that can be
 deployed to Amazon Web Services. The implementation is not operated by
 Clarivate, Silverchair, or any AI company.
 
+**Public documentation website.** The site is designed for GitHub Pages,
+with no client scripts, analytics or access to extension data. GitHub logs
+visitors' IP addresses for security purposes, as described in its
+[Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
+
 ## 1. Planned backend data policy
 
 - We store only what Electric MC needs to help editors run peer review:
