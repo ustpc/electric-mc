@@ -295,3 +295,8 @@ this task. Candidate revisions and results are recorded below as they finish.
   defect in the website artifact checker's chained HTML-entity replacements.
   The checker now decodes in one pass and checks nested-entity regressions.
   This requires round 3; the round cap is unchanged.
+- Round 3: `4a6390c3da065ad02ed4eabe578df1bf800c6dbc`.
+  A fresh GPT-6.1 Sol High reviewer found no introduced defects and verified
+  the decoder's correction against the reported behavior. `make site-check`
+  passed. Remote CodeQL, CI and deployment were outside that review.
+  Three rounds are now used; no fourth round is permitted for this task.
