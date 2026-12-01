@@ -38,4 +38,10 @@ Default-branch alerts remain open until the fixes reach and are analyzed on main
 
 Baseline: `191eeeecfc1ba30abd51bc2259e276974e6d6d0c`.
 Maximum three local review-and-fix rounds for this remediation task.
-No completion review has run yet.
+- Round 1: `8df5867b710405dc9794be3874511328fd791183`.
+  The reviewer found a remaining script-target injection path in pager
+  restoration and a regression when both arrow features claimed an image.
+  Both findings were accepted. Restoration is now limited to image targets,
+  and document arrows take ownership without saving the pager's generated SVG.
+  New tests cover real loopback script execution, combined feature toggles
+  and supported image inputs. A second candidate requires review.

@@ -6,6 +6,46 @@
 import { describe, expect, it } from 'vitest';
 import { enlargeNavArrows, enlargePagerArrows } from '../lib/restyle';
 
+describe('arrow feature ownership', () => {
+  const page = () => {
+    document.body.innerHTML = '<table><tr><td>Manuscripts 1-10 of 19 <a><img alt="Next Document" src="/images/en_US/icons/right_arrow.gif"></a></td></tr></table>';
+    return document.querySelector('img')!;
+  };
+
+  it('restores the source after both features enable and disable in production order', () => {
+    const img = page();
+    const original = img.src;
+    enlargeNavArrows(document, true);
+    enlargePagerArrows(document, true);
+    enlargeNavArrows(document, false);
+    enlargePagerArrows(document, false);
+    expect(img.src).toBe(original);
+    expect(img.style.width).toBe('');
+  });
+
+  it('transfers ownership when document arrows are enabled after pager arrows', () => {
+    const img = page();
+    const original = img.src;
+    enlargePagerArrows(document, true);
+    enlargeNavArrows(document, true);
+    const enlarged = img.src;
+    enlargePagerArrows(document, false);
+    expect(img.src).toBe(enlarged);
+    enlargeNavArrows(document, false);
+    expect(img.src).toBe(original);
+  });
+
+  it('still restores supported image inputs', () => {
+    document.body.innerHTML = '<table><tr><td>Manuscripts 1-10 of 19 <input type="image" src="/images/en_US/icons/right_arrow.gif"></td></tr></table>';
+    const input = document.querySelector('input')!;
+    const original = input.src;
+    enlargePagerArrows(document, true);
+    enlargePagerArrows(document, false);
+    expect(input.src).toBe(original);
+    expect(input.style.width).toBe('');
+  });
+});
+
 describe.each([
   ['document', 'data-emc-src', enlargeNavArrows],
   ['queue', 'data-emc-pager-src', enlargePagerArrows],
