@@ -286,3 +286,8 @@ this task. Candidate revisions and results are recorded below as they finish.
   The reviewer found an incorrect MIT label on the website's license link.
   The link label was corrected to GPLv3, matching the repository's `LICENSE`.
   A follow-up policy paragraph identifies GitHub Pages' security IP logging.
+- Round 2: `c6086890f38d8a3a355dadd7aeb0e4d6b14510af`.
+  A fresh GPT-6.1 Sol High reviewer found no additional introduced defects.
+  The reviewer checked the full task diff and relevant owning sources;
+  live MC, CI and deployment verification were outside that review.
+  Subsequent ledger/status updates change documentation only.
