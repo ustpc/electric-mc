@@ -4,6 +4,11 @@
 for a manuscript. Run it on your own computer; it fetches only public
 bibliographic data and embeds it locally.
 
+DBLP records are parsed as XML with the existing jsdom dependency, with no
+script execution or external-resource loading. Titles are extracted as plain
+text, including inline formatting and decoded XML entities. Malformed XML
+and unresolved external entities are rejected rather than stripped with regexes.
+
 ```sh
 cd extension
 make install                    # packages, if needed

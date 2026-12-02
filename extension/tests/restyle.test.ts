@@ -165,8 +165,8 @@ describe('enlargeNavArrows', () => {
     expect(other!.getAttribute('src')).toBe('/images/other.gif');
     expect(decodeURIComponent(arrowImage('next'))).toContain('<svg');
     enlargeNavArrows(document, false);
-    expect(next!.getAttribute('src')).toBe('/images/en_US/icons/next_mss.gif');
-    expect(prev!.getAttribute('src')).toBe('/images/en_US/icons/prev_mss.gif');
+    expect(next!.getAttribute('src')).toBe(new URL('/images/en_US/icons/next_mss.gif', document.baseURI).href);
+    expect(prev!.getAttribute('src')).toBe(new URL('/images/en_US/icons/prev_mss.gif', document.baseURI).href);
     expect(next!.style.width).toBe('');
   });
 });
@@ -225,7 +225,7 @@ describe('enlargePagerArrows', () => {
     expect((document.querySelector('#fwd img') as HTMLElement).style.width).toBe('16px');
     expect(document.querySelector('#other img')!.getAttribute('src')).toBe('/images/en_US/icons/arrow_left.gif');
     enlargePagerArrows(document, false);
-    expect(document.querySelector('#fwd img')!.getAttribute('src')).toBe('/images/en_US/icons/arrow_right.gif');
+    expect(document.querySelector('#fwd img')!.getAttribute('src')).toBe(new URL('/images/en_US/icons/arrow_right.gif', document.baseURI).href);
   });
 
   it("enlarges MC's left_arrow.gif and right_arrow.gif even when the range is spread over cells", async () => {
@@ -239,7 +239,7 @@ describe('enlargePagerArrows', () => {
     expect(document.querySelector('#fwd img')!.getAttribute('src')).toBe(pagerImage('next'));
     expect((document.querySelector('#fwd img') as HTMLElement).style.height).toBe('18px');
     enlargePagerArrows(document, false);
-    expect(document.querySelector('#fwd img')!.getAttribute('src')).toBe('/images/en_US/icons/right_arrow.gif');
+    expect(document.querySelector('#fwd img')!.getAttribute('src')).toBe(new URL('/images/en_US/icons/right_arrow.gif', document.baseURI).href);
   });
 
   it('draws arrowheads over icon-font arrows, in the same cell or the next one', async () => {

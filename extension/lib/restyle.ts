@@ -274,6 +274,21 @@ function moveTitle(doc: Document, on: boolean): void {
 /** MC's previous/next document arrows ("7 / 8"), e.g. /images/en_US/icons/next_mss.gif. */
 const NAV_ARROWS = ['img[src*="next_mss"]', 'img[src*="prev_mss"]', 'img[src*="previous_mss"]', 'img[alt="Next Document"]', 'img[alt="Previous Document"]', 'img[data-emc-src]'].join(', ');
 const ORIGINAL = 'data-emc-src';
+const PAGER_ORIGINAL = 'data-emc-pager-src';
+
+/** Restore only parsed HTTP(S) image URLs, never active URLs from page attributes. */
+function restoreImage(img: HTMLImageElement | HTMLInputElement, raw: string): void {
+  const imageInput = img.tagName === 'INPUT' && img.getAttribute('type')?.toLowerCase() === 'image';
+  if (img.tagName !== 'IMG' && !imageInput) return;
+  try {
+    const url = new URL(raw, img.ownerDocument.baseURI);
+    if (raw.trim() && (url.protocol === 'https:' || url.protocol === 'http:')) {
+      img.src = url.href;
+      return;
+    }
+  } catch { /* A malformed saved URL is discarded with unsupported schemes. */ }
+  img.removeAttribute('src');
+}
 
 /** A crisp arrow in a round E-MC brown button, drawn as SVG. */
 export function arrowImage(dir: 'next' | 'prev'): string {
@@ -291,14 +306,16 @@ export function enlargeNavArrows(doc: Document, on: boolean): void {
     const original = img.getAttribute(ORIGINAL);
     if (!on) {
       if (original === null) continue;
-      img.setAttribute('src', original);
+      restoreImage(img, original);
       img.removeAttribute(ORIGINAL);
       img.style.removeProperty('width');
       img.style.removeProperty('height');
       continue;
     }
+    // Document arrows take ownership from the pager without saving its generated SVG.
+    const src = original ?? img.getAttribute(PAGER_ORIGINAL) ?? img.getAttribute('src') ?? '';
+    img.removeAttribute(PAGER_ORIGINAL);
     if (original !== null) continue;
-    const src = img.getAttribute('src') ?? '';
     const size = 2 * (img.naturalWidth || img.width || 16);
     img.setAttribute(ORIGINAL, src);
     img.setAttribute('src', arrowImage(/prev/i.test(`${src} ${img.alt}`) ? 'prev' : 'next'));
@@ -382,7 +399,6 @@ export function emphasizeVersionHistory(doc: Document, on: boolean, fontSize = 0
   found.heading.style.setProperty('font-weight', 'bold', 'important');
 }
 
-const PAGER_ORIGINAL = 'data-emc-pager-src';
 const PAGER_TEXT = 'data-emc-pager';
 const PAGE_RANGE = /\bmanuscripts\b.*\d+\s*[-–]\s*\d+.*\bof\s+\d+/i;
 
@@ -421,8 +437,8 @@ function shapeOf(el: Element): string {
 export function enlargePagerArrows(doc: Document, on: boolean): PagerReport {
   const report: PagerReport = { holders: 0, arrows: 0, shapes: [] };
   if (!on) {
-    doc.querySelectorAll<HTMLImageElement>(`[${PAGER_ORIGINAL}]`).forEach((img) => {
-      img.setAttribute('src', img.getAttribute(PAGER_ORIGINAL)!);
+    doc.querySelectorAll<HTMLImageElement | HTMLInputElement>(`img[${PAGER_ORIGINAL}], input[type="image"][${PAGER_ORIGINAL}]`).forEach((img) => {
+      restoreImage(img, img.getAttribute(PAGER_ORIGINAL)!);
       img.removeAttribute(PAGER_ORIGINAL);
       img.style.removeProperty('width');
       img.style.removeProperty('height');
@@ -473,6 +489,7 @@ export function enlargePagerArrows(doc: Document, on: boolean): PagerReport {
       const dir = /prev|left|back|◀|◂|‹|«/i.test(name) ? 'prev' : /next|right|forward|▶|▸|›|»/i.test(name) ? 'next' : i === 0 ? 'prev' : 'next';
       const text = textOf(link);
       if (img) {
+        if (img.hasAttribute(ORIGINAL)) return; // The document-arrow feature owns this image.
         report.arrows++;
         report.shapes.push(shapeOf(link));
         if (img.hasAttribute(PAGER_ORIGINAL)) return;

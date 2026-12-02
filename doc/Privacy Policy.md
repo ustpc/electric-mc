@@ -226,7 +226,7 @@ editing session began.
 puts in its own pages: your MC email, first and last name, MC person number
 and role type. The first time you write a note, it asks for the name you
 want on notes. If that name differs from MC's, notes show both, like "Pat
-Example (Opinions Co-Chair)". Your name is kept in your Chrome profile's
+Example (MC account name)". Your name is kept in your Chrome profile's
 synced settings, and the MC details in this browser's local storage.
 
 **Without a notes server** (the default), notes stay in this browser.
@@ -418,4 +418,5 @@ staff will be switched on later, and this page will say so.
 | 2026-11-20 | Back-link experiment (test builds, developer mode, off unless turned on): this tab's sessionStorage holds the latest MC page's hidden form fields so a press on a page shown by Back can reuse them; the log gets MC page names, field names, a kind of link and yes/no results only (extension 0.0.80). |
 | 2026-11-22 | Saving the team to a file: the file goes where you choose, and a handle to it (no team data) is kept in the browser's IndexedDB so later saves overwrite it; Clear all data forgets it (extension 0.0.91). |
 | 2026-11-26 | Wording only: the extension's notes are called E-MC notes, separate from MC's own Notes; the editorial matrix is now the Team window, and its old roster file was replaced by the team database (0.0.54). Nothing collected or stored changed. |
+| 2026-12-01 | Navigation image restoration targets images only and accepts parsed HTTP(S) URLs; malformed or active saved URLs are discarded. Public DBLP XML is parsed locally with no script execution or external-resource loading. No new permissions, collection or remote-code sources are introduced. |
 | 2026-11-26 | Fixed: the redacted log export could include part of a title or a name that the parser had mistaken for a field label. It now lists only MC's own field names and counts the others (extension 0.0.112). |

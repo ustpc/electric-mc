@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { fold } from '../../lib/text';
 import { parseRoster, type RosterPerson } from '../../lib/roster';
 import { DIMS, MODEL_DTYPE, MODEL_ID, encodeVec, normalize, words, type AeProfilesFile } from '../../lib/match';
+import { parseDblpWorks } from './dblp';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const extDir = resolve(here, '..', '..');
@@ -175,14 +176,7 @@ async function openAlexWorks(authorId: string): Promise<Work[]> {
 async function dblpWorks(pid: string): Promise<Work[]> {
   const xml = await getText(`https://dblp.org/pid/${pid}.xml`);
   if (!xml) return [];
-  const out: Work[] = [];
-  for (const m of xml.matchAll(/<r>([\s\S]*?)<\/r>/g)) {
-    const rec = m[1]!;
-    const title = /<title>([\s\S]*?)<\/title>/.exec(rec)?.[1]?.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim();
-    const year = Number(/<year>(\d{4})<\/year>/.exec(rec)?.[1]);
-    if (title) out.push({ title, year: year || undefined, source: 'DBLP' });
-  }
-  return out;
+  return parseDblpWorks(xml);
 }
 
 // ---- embedding ----
