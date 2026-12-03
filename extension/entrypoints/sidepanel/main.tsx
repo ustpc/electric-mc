@@ -868,6 +868,12 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
           <input style="width:100%" value={s.idPattern ?? ''} onChange={(e) => update({ idPattern: (e.target as HTMLInputElement).value || undefined })} />
         </label>}
       </>}
+      <h2 style="margin-top:12px">About Electric MC</h2>
+      <p>
+        <a href="#" onClick={(e) => { e.preventDefault(); void chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }); }}>Welcome and getting started</a>
+        {' · '}
+        <a href="#" onClick={(e) => { e.preventDefault(); void chrome.tabs.create({ url: chrome.runtime.getURL('whatsnew.html') }); }}>What's new</a>
+      </p>
       <h2 style="margin-top:12px">Stored data</h2>
       <p>Manuscripts you haven't viewed in 2 years are removed automatically.</p>
       <button class="act" onClick={() => void clearAllData()}>Clear all data</button>

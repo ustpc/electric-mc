@@ -38,20 +38,21 @@ change only with a new upload.
 Electric MC makes ScholarOne Manuscripts (Manuscript Central) easier to use for the editors and associate editors who run peer review.
 
 For everyone:
-• Easier login. Password managers such as 1Password and Chrome's own fill the Manuscript Central login form, and Electric MC can press Log In for you.
+• Easier login. Adds hints so that 1Password and Chrome's password manager work properly on the Manuscript Central login form, and Electric MC can press Log In for you.
 • Readable tab titles. Each tab is named for the manuscript or queue it shows, so your history and Back menu make sense.
 • Choose a file and it's attached, with no separate Attach click.
-• Optional full-width layout and larger text, and PDFs that open at the zoom you choose.
+• Many user interface tweaks for improved usability: larger fonts, larger buttons, tables that resize horizontally with your browser, and PDFs that open at the zoom you choose.
 • Click a manuscript ID to open it; bigger previous/next arrows; click anywhere in a choice row to pick it.
 • Optional keepalives so Manuscript Central doesn't log you out while you read (stops after 48 idle hours).
 • A side panel with everything known about the manuscript on screen, which can pop out into its own window.
 • A per-site on/off switch. Everything Electric MC adds is bold brown, so you can tell it from Manuscript Central.
 
 For editors and associate editors:
-• Revisions (.R1, .R2, …) stand out in your queues.
+• Highlights revisions (.R1, .R2, …) in your queues.
+• Provides word count for PDFs of submitted manuscripts.
 • Earlier versions at a glance: on a revision, who handled each earlier version, when it was submitted and when its decision went out, and a clearer Version History box.
 • On to the next manuscript: after you submit a recommendation or commit a decision, Electric MC opens the next manuscript in the list, on the same task you were on.
-• Signed E-MC notes per manuscript, kept in your browser. They're separate from MC's own Notes and never appear in MC.
+• Allows editors to keep per-manuscript and per-author notes. (Currently notes stay on your computer, but soon you will be able to exchange them with other editors and have the notes protected with end-to-end encryption.) They're separate from MC's own Notes and never appear in MC.
 
 For section editors (co-chairs):
 • A readable AE menu: the Assign Associate Editor pull-down regrouped under dividers, relabeled with each editor's section, and colored by group, with role accounts you choose pinned at the top. What Manuscript Central submits doesn't change.
@@ -155,6 +156,11 @@ review. To release:
    You can also run the workflow by hand from the Actions tab. Tick
    "staged" to hold the approved version until you publish it from the
    dashboard.
+
+Before it builds anything, the workflow waits (up to 40 minutes) for CI's
+jobs and CodeQL's two analyses to pass on the same commit, and stops without
+uploading if any of them fails or is cancelled. So it's safe to tag or press
+"Run workflow" right after a merge, while CI on `main` is still running.
 
 The store keeps the visibility set in the dashboard. After changing
 visibility, publish once by hand before the workflow can publish again.

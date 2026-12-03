@@ -166,9 +166,8 @@ const HIDE_ON = 'data-emc-hide-headers';
 const HIDE_STYLE_ID = 'emc-hide-style';
 
 /**
- * MC's page title on the left ("Search Results", "View Manuscripts"), an
- * image on some pages and plain text on others, and the empty column under
- * it that pushes the table right. Marked always; the html attribute switches
+ * MC's page title image on the left ("Search Results", "View Manuscripts")
+ * and the empty column under it that pushes the table right. Marked always; the html attribute switches
  * the setting, so it applies at once. When on, the left column goes and the
  * title is shown instead as a heading at the top of the page's main content.
  */
@@ -197,18 +196,26 @@ export function hidePageHeader(doc: Document, on: boolean): void {
       cell.setAttribute(HIDE, 'header');
     }
   }
-  // The empty spacer cell beside the page's content cell.
-  for (const td of Array.from(doc.querySelectorAll<HTMLTableCellElement>('td[width$="%"]'))) {
-    const next = td.nextElementSibling as HTMLTableCellElement | null;
-    if (!next || next.tagName !== 'TD' || td.hasAttribute(HIDE)) continue;
-    if (td.querySelector('img, input, select, a, table')) continue;
-    // Empty, or holding only a short title such as "View Manuscripts".
-    const title = textOf(td);
-    if (title.length > 40) continue;
-    if (parseFloat(td.getAttribute('width')!) > 30 || !/%$/.test(next.getAttribute('width') ?? '')) continue;
-    if (textOf(next).length < 200) continue;
-    td.setAttribute(HIDE, title ? 'header' : 'spacer');
-    next.setAttribute(CONTENT, '');
+  // The empty spacer cell beside the page's content cell, found by MC's
+  // markup, never by how much text cells hold: MC puts the title image in a
+  // table of its own inside one row of the page's layout table, and the
+  // spacer is the empty first cell of a later row of that same table, with
+  // the content cell beside it. Nothing is hidden on a page without the
+  // title image (0.0.114: a "Reviewer 1 comments" label on another journal's
+  // decision form was taken for a title column because the review beside it
+  // was long).
+  for (const img of Array.from(doc.querySelectorAll<HTMLImageElement>('img[src*="/page_headers/"]'))) {
+    const layoutRow = img.closest('table')?.parentElement?.closest('tr');
+    for (let row = layoutRow?.nextElementSibling; row; row = row.nextElementSibling) {
+      if (row.tagName !== 'TR') continue;
+      const [first, next] = Array.from((row as HTMLTableRowElement).cells);
+      if (!first || !next || first.hasAttribute(HIDE)) continue;
+      if (!/%$/.test(first.getAttribute('width') ?? '') || !/%$/.test(next.getAttribute('width') ?? '')) continue;
+      if (textOf(first) || first.querySelector('*:not(br)')) continue;
+      first.setAttribute(HIDE, 'spacer');
+      next.setAttribute(CONTENT, '');
+      break;
+    }
   }
   if (on) doc.documentElement.setAttribute(HIDE_ON, '');
   else doc.documentElement.removeAttribute(HIDE_ON);
@@ -235,11 +242,11 @@ export function headerImageTitle(img: HTMLImageElement): string {
     .join(' ');
 }
 
-/** The page title MC shows on the left, as text. */
+/** The page title MC shows on the left, read from its title image. */
 export function pageTitle(doc: Document): string {
   for (const el of Array.from(doc.querySelectorAll<HTMLElement>(`[${HIDE}="header"]`))) {
     const img = el.querySelector<HTMLImageElement>('img[src*="/page_headers/"]');
-    const t = img ? headerImageTitle(img) : textOf(el);
+    const t = img ? headerImageTitle(img) : '';
     if (t) return t;
   }
   return '';

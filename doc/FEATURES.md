@@ -41,6 +41,11 @@ pitch to associate editors.
   then shows "Details for null" and later adds fail). E-MC outlines it and
   asks before it opens, pointing to the Web of Science "+Add" or
   "+ Add New Reviewer", which work.
+- **A welcome, and news when it matters.** A Welcome page with
+  getting-started steps opens when you install Electric MC, and a What's
+  New page opens after updates with changes worth knowing about (not after
+  every small fix). Both are built into the extension and can be opened
+  again from Settings.
 - **Clearly marked.** Everything Electric MC adds to a page is bold brown,
   so you always know what came from MC and what came from us.
 - **One switch per site.** Right-click the toolbar icon, or use the
@@ -139,8 +144,10 @@ pitch to associate editors.
   columnists" leaves only the people who take assignments: the column
   heads and the AEs. Two tabs: Org chart (the team tree) and People &
   assignments, which lists under each editor the manuscripts assigned to
-  them (ID and title), as E-MC has seen them in MC. For the EIC and
-  co-chairs; see [Permission Model](Permission%20Model.md).
+  them (ID and title), as E-MC has seen them in MC. Links under the tabs
+  jump to each section (EIC and co-chairs, column heads, AEs, columnists),
+  and clicking an assigned manuscript searches for it in your MC tab and
+  brings that tab to the front. For the EIC and co-chairs; see [Permission Model](Permission%20Model.md).
   
 - **One team database, with its tree (now).** The EIC and Deputy EIC,
   co-chairs, sections with their heads and AEs, and columns with their

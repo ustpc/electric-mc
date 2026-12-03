@@ -3,6 +3,7 @@
 # extension/package.json), or by hand from the Actions tab. By hand, untick
 # "submit" to only upload: that checks the credentials and leaves a draft in
 # the dashboard without sending anything for review.
+# It waits for CI and CodeQL to pass on the same commit before uploading.
 # Setup and secrets: doc/Chrome Web Store listing.md, section 6.
 name: Chrome Web Store
 
@@ -22,6 +23,8 @@ on:
 
 permissions:
   contents: read
+  # Read CI's and CodeQL's check runs on the commit being released.
+  checks: read
 
 jobs:
   publish:
@@ -36,6 +39,43 @@ jobs:
       API: https://chromewebstore.googleapis.com
     steps:
       - uses: actions/checkout@v7
+
+      # Release only a commit that CI and CodeQL passed. Both run on every push
+      # to main, so a tag or a "Run workflow" right after a merge would
+      # otherwise race them. Waits up to 40 minutes; stops if any required
+      # check fails, is cancelled, or never appears.
+      - name: Wait for CI and CodeQL to pass on this commit
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          # CI's jobs and CodeQL's two analyses.
+          required=(extension real-data notes-server python-tools
+                    "analyze (javascript-typescript)" "analyze (python)")
+          deadline=$((SECONDS + 2400))
+          while :; do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" \
+              --jq '.check_runs | group_by(.name) | map(max_by(.id))[]
+                    | [.name, .status, (.conclusion // "")] | @tsv')
+            pending=0
+            for name in "${required[@]}"; do
+              # One line per check: its newest run (a re-run replaces it).
+              line=$(printf '%s\n' "$runs" | awk -F'\t' -v n="$name" '$1 == n { print; exit }')
+              status=$(printf '%s' "$line" | cut -f2)
+              conclusion=$(printf '%s' "$line" | cut -f3)
+              if [ -z "$line" ] || [ "$status" != completed ]; then
+                pending=1
+              elif [ "$conclusion" != success ]; then
+                echo "::error::$name finished as '$conclusion' on $SHA; not releasing."
+                exit 1
+              fi
+            done
+            [ "$pending" = 0 ] && { echo "All required checks passed on $SHA."; break; }
+            [ "$SECONDS" -ge "$deadline" ] && { echo "::error::Timed out waiting for CI and CodeQL on $SHA."; printf '%s\n' "$runs"; exit 1; }
+            echo "Waiting for CI and CodeQL on $SHA..."
+            sleep 30
+          done
 
       - uses: actions/setup-node@v7
         with:

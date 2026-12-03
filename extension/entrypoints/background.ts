@@ -4,6 +4,7 @@
 // EIC list). All storage writes go through one queue so tabs can't drop each
 // other's updates.
 
+import { pageAfterInstall } from '../lib/whatsnew';
 import { defineBackground } from 'wxt/utils/define-background';
 import { appendCapped, type LogEntry } from '../lib/log';
 import { PdfZoom } from '../lib/pdfzoom';
@@ -49,6 +50,9 @@ export default defineBackground(() => {
 
   chrome.runtime.onInstalled.addListener((d) => {
     bg(log({ level: 'info', source: 'background', event: 'installed', data: { reason: d.reason, version: chrome.runtime.getManifest().version } }));
+    // The Welcome page on first install; What's New after an update that crosses a major release (lib/whatsnew.ts).
+    const page = pageAfterInstall(d.reason, d.previousVersion, chrome.runtime.getManifest().version);
+    if (page) bg(chrome.tabs.create({ url: chrome.runtime.getURL(page) }).then(() => {}));
     // Right-click the toolbar icon to switch the extension off or on for this site.
     chrome.contextMenus.create({ id: MENU_TOGGLE, title: 'Turn off on this site', contexts: ['action'] }, () => void chrome.runtime.lastError);
   });

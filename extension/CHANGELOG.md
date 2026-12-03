@@ -2,6 +2,30 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.118 (2026-11-30)
+
+- New: a Welcome page with getting-started steps opens once, when Electric MC is first installed.
+- New: a What's New page opens after an update, but only when the update crosses a release listed as major in `lib/whatsnew.ts` (0.0.118 is the first). Small updates open nothing. Both pages are bundled in the extension, so they work offline and nothing is fetched or tracked.
+- Settings: an "About Electric MC" section links to both pages.
+
+## 0.0.117 (2026-11-30)
+
+- Team window: the section links now follow the tabs directly on the left, with no gap stretching between them.
+
+## 0.0.116 (2026-11-30)
+
+- Team window: the section links now sit to the right of the Org chart and People & assignments tabs, and the tabs stay in view under the search bar as the page scrolls, so the links are always there.
+
+## 0.0.115 (2026-11-30)
+
+- Team window, People & assignments: links under the tabs jump to each section (Editor-in-Chief and co-chairs, Column heads, Associate Editors, Columnists), just below the search bar.
+- Team window: clicking an assigned manuscript opens it in Manuscript Central. E-MC picks your MC tab (one on that journal first, the most recently used), searches for the ID there with MC's own search, and brings the tab to the front. If that tab's page has no search box, the Team window says so.
+
+## 0.0.114 (2026-11-30)
+
+- Fixed: on another journal's decision form, E-MC hid the "Reviewer 1 comments" label and put the page title ("Manuscript Details") above the review box, which broke the form's layout. The setting that moves MC's page title to the top found MC's left title column by counting text (a narrow cell with little text beside a cell with a lot), and the text inside a long review counted. It now goes only by MC's markup: the title image in MC's `page_headers` folder, and the empty first cell of a later row of the same layout table. Cells inside the page's content are never touched.
+- Changed: a page title written as plain text, with no title image, now stays where MC puts it. None of the saved CACM page samples has one.
+
 ## 0.0.113 (2026-11-28)
 
 No change to what the extension does. Dependency updates, folded from Dependabot's pull requests #94, #95 and #96:

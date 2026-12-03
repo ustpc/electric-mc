@@ -99,22 +99,31 @@ describe('page header message written after load', () => {
   });
 });
 
-describe('hide a text page title', () => {
-  it('hides a short title cell such as "View Manuscripts" beside the content', async () => {
+describe('title column found by markup, not text length', () => {
+  it('leaves a text-only left cell alone when the page has no title image', async () => {
     const { hidePageHeader } = await import('../lib/restyle');
     document.body.innerHTML = `<table width="760"><tr><td width="15%">View Manuscripts</td>
       <td width="85%"><p>${'Queue table text '.repeat(20)}</p></td></tr></table>`;
     hidePageHeader(document, true);
-    expect(document.querySelector('td[width="15%"]')!.getAttribute('data-emc-hide')).toBe('header');
-    // Content cells are never hidden.
-    expect(document.querySelector('td[width="85%"]')!.hasAttribute('data-emc-hide')).toBe(false);
+    expect(document.querySelector('[data-emc-hide]')).toBeNull();
   });
-  it('leaves a long or linked left cell alone', async () => {
+  it('never takes a form label beside a long comment box for the title column', async () => {
     const { hidePageHeader } = await import('../lib/restyle');
-    document.body.innerHTML = `<table width="760"><tr><td width="15%"><a href="#">Home</a></td>
-      <td width="85%"><p>${'Queue table text '.repeat(20)}</p></td></tr></table>`;
+    // Shaped like another journal's decision form (2026-11-30 report); text is made up.
+    document.body.innerHTML = `<table width="760"><tr><td><table width="100%"><tr>
+        <td width="8%"><img src="/images/en_US/page_headers/manuscript_details_header.gif"></td>
+        <td width="75%" class="instructions">&nbsp;</td></tr></table></td></tr>
+      <tr><td width="15%"></td><td width="85%"><form><table>
+        <tr><td width="30%">Reviewer 1 comments</td><td width="70%"><textarea name="R1">${'This is a test review. '.repeat(20)}</textarea></td></tr>
+        <tr><td width="30%">Reviewer 2 comments</td><td width="70%"><textarea name="R2">Short.</textarea></td></tr>
+      </table></form></td></tr></table>`;
     hidePageHeader(document, true);
-    expect(document.querySelector('td[width="15%"]')!.hasAttribute('data-emc-hide')).toBe(false);
+    const labels = Array.from(document.querySelectorAll('td[width="30%"]'));
+    expect(labels.every((td) => !td.hasAttribute('data-emc-hide'))).toBe(true);
+    expect(document.querySelector('textarea')!.closest('td')!.firstElementChild!.tagName).toBe('TEXTAREA');
+    // The real spacer is still found, and the title goes on top of the content cell.
+    expect(document.querySelector('td[width="15%"]')!.getAttribute('data-emc-hide')).toBe('spacer');
+    expect(document.querySelector('[data-electric-mc="page-title"]')!.parentElement!.getAttribute('width')).toBe('85%');
   });
 });
 
@@ -133,14 +142,6 @@ describe('page title on top', () => {
     expect(titles[0]!.parentElement!.getAttribute('width')).toBe('85%');
     hidePageHeader(document, false);
     expect(document.querySelector('[data-electric-mc="page-title"]')).toBeNull();
-  });
-  it('moves a text title such as "View Manuscripts" above the content', async () => {
-    const { hidePageHeader } = await import('../lib/restyle');
-    document.body.innerHTML = `<table width="760"><tr><td width="15%">View Manuscripts</td>
-      <td width="85%"><p>${'Queue table text '.repeat(20)}</p></td></tr></table>`;
-    hidePageHeader(document, true);
-    const content = document.querySelector('td[width="85%"]')!;
-    expect(content.firstElementChild!.textContent).toBe('View Manuscripts');
   });
   it('uses the image alt text when MC gives one', async () => {
     const { headerImageTitle } = await import('../lib/restyle');
