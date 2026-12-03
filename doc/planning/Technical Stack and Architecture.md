@@ -8,11 +8,17 @@ WCU. The requirements this design serves are in
 point there.
 
 **Superseded in part (2026-10-31):** Cognito is dropped. Sign-in, the JWTs
-and the `<sub>` keys below are replaced by signed requests and email-approved
-keys, and notes are end-to-end encrypted, as described in
+and the `<sub>` keys below are replaced in the proposed design by signed
+requests and email-approved keys, with proposed end-to-end encryption, as described in
 [End-to-end note encryption.md](End-to-end%20note%20encryption.md). The
 backend URL becomes `https://emc-api.sabinok.com` (CloudFront in front of the
-function URL). The rest of this document still applies.
+function URL). These are design decisions, not implemented guarantees.
+The current optional notes server uses signed, readable notes and accepts
+self-asserted identities; approval, encryption and assignment-based access
+are not implemented. See [backend/notes/README.md](../../backend/notes/README.md)
+for the implemented protocol. Sections 1 and 3–6 below describe proposed or
+historical architecture unless explicitly identified as built; section 2 is
+the implementation overview.
 
 ## 1. Overview
 

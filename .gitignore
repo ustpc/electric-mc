@@ -226,3 +226,10 @@ __marimo__/
 *.csv
 *.docx
 uv.lock
+
+# Zola output and data generated from the extension changelog and privacy policy.
+/website/public/
+/website/data/releases.toml
+/website/content/privacy.md
+/website/static/icon.png
+/.tmp/

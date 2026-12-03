@@ -1,0 +1,36 @@
+{# Shared public-site shell for Zola's home, guide and release templates.
+   Semantic landmarks and one navigation serve every screen size.
+   get_url keeps links and assets under the GitHub project path.
+   Pages supply their own titles, descriptions and main content.
+   No scripts, third-party fonts or tracking are loaded by this site. #}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ config.title }}{% endblock title %}</title>
+  <meta name="description" content="{% block description %}{{ config.description }}{% endblock description %}">
+  <link rel="canonical" href="{% if current_url %}{{ current_url }}{% else %}{{ get_url(path='404.html') }}{% endif %}">
+  <link rel="icon" type="image/png" href="{{ get_url(path='icon.png') }}">
+  <link rel="stylesheet" href="{{ get_url(path='style.css', cachebust=true) }}">
+</head>
+<body>
+  {% set here = current_url | default(value="") %}
+  {% set guide_url = get_url(path="@/guide.md") %}
+  {% set releases_url = get_url(path="@/releases.md") %}
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="{{ get_url(path='@/_index.md') }}"><img src="{{ get_url(path='icon.png') }}" alt="" width="40" height="40">Electric MC</a>
+    <nav aria-label="Primary">
+      <a href="{{ guide_url }}"{% if here == guide_url %} aria-current="page"{% endif %}>User guide</a>
+      <a href="{{ releases_url }}"{% if here == releases_url %} aria-current="page"{% endif %}>Release notes</a>
+      <a href="{{ config.extra.repository }}">GitHub</a>
+    </nav>
+  </header>
+  <main>{% block content %}{% endblock content %}</main>
+  <footer class="site-footer">
+    <p>Electric MC is an independent, open-source project. It is not affiliated with or endorsed by ScholarOne or Clarivate.</p>
+    <nav aria-label="Footer"><a href="{{ get_url(path='@/privacy.md') }}">Privacy policy</a><a href="{{ config.extra.repository }}/issues">Report an issue</a><a href="{{ config.extra.repository }}/blob/main/LICENSE">GPLv3 license</a></nav>
+  </footer>
+</body>
+</html>

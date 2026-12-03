@@ -1,0 +1,15 @@
+{# Render the guide and generated privacy policy in one reading layout.
+   Zola provides the page metadata and rendered Markdown content.
+   The visible heading is the keyboard skip-link target.
+   An optional outline links to Markdown's generated section anchors.
+   This template inherits navigation and footer from the shared shell. #}
+{% extends "base.html" %}
+{% block title %}{{ page.title }} | Electric MC{% endblock title %}
+{% block description %}{{ page.description | default(value=config.description) }}{% endblock description %}
+{% block content %}
+<article class="document">
+  <header class="document-heading"><p class="eyebrow">Electric MC</p><h1 id="content" tabindex="-1">{{ page.title }}</h1>{% if page.description %}<p class="lede">{{ page.description }}</p>{% endif %}</header>
+  {% if page.toc %}<nav class="outline" aria-label="On this page"><ul>{% for item in page.toc %}<li><a href="{{ item.permalink }}">{{ item.title }}</a></li>{% endfor %}</ul></nav>{% endif %}
+  <div class="prose">{{ page.content | safe }}</div>
+</article>
+{% endblock content %}

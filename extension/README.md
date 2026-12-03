@@ -1,4 +1,4 @@
-# Electric MC test extension
+# Electric MC extension
 
 The Electric MC Chrome extension. It parses every `*.manuscriptcentral.com`
 page you open, rewrites the page title so history and the Back menu make
@@ -13,7 +13,7 @@ Design notes are in
 ## Version
 
 
-Semantic versioning, set in `package.json` (now 0.0.90). The version shows
+The version is set in `package.json`. It shows
 in the extension's name, the toolbar tooltip and the side panel header.
 Bump it with every build you hand out. Every version bump gets an entry in
 [CHANGELOG.md](CHANGELOG.md).
@@ -50,8 +50,8 @@ build instead.
 - **Login.** On the login page the extension adds the hints password
   managers look for (`autocomplete="username"` and `current-password`), so
   1Password and Chrome should offer to fill it. The hints go on as the
-  page loads, before the password manager looks. Optionally (Settings, off by
-  default) it presses Log In once they fill both fields, at most once a minute
+  page loads, before the password manager looks. With automatic login enabled
+  (Settings, on by default) it presses Log In once they fill both fields, at most once a minute
   so a wrong saved password can't loop. The extension
   can't read Chrome's saved passwords: Chrome has no API for that. MC's two
   "Create an Account" links are drawn as pictures of the words "New
@@ -93,9 +93,8 @@ build instead.
 - **Seen tab.** Manuscripts seen so far, built from the pages you visit.
   Click an ID to open it: the extension runs MC's own search for it and
   presses Take Action on the result. Settings can also press Take Action
-  after any search that finds a single manuscript (off by default). The
-  real build will load this from the backend in one query.
-- **Keepalives** (Settings, off by default). MC logs you out after a
+  after any search that finds a single manuscript (on by default).
+- **Keepalives** (Settings, on by default). MC logs you out after a
   period of inactivity. With "Send keepalives to prevent auto logout" on,
   after 10 minutes with no keyboard or mouse activity in any MC tab, the
   extension presses MC's "+ Search" toggle twice (open, close), which sends
@@ -121,8 +120,9 @@ build instead.
   Chrome's cache on this computer.
 - **AE assignment menu** (Settings > AE assignment menu, co-chairs). MC's
   Assign Associate Editor pull-down is regrouped, relabeled from the team
-  database and colored per group (`lib/aemenu.ts`). It stays as MC drew it
-  until a config is loaded and turned on; the shipped config is blank.
+  database and colored per group (`lib/aemenu.ts`). The default grouping is
+  enabled; the shipped config contains no real
+  people. Load or build a team to add its labels and group membership.
   **Edit the team…** and **Edit the AE menu config…** open their editors in
   their own windows. Each page with the pull-down logs an "AE menu" line
   saying whether it was styled, or why not.

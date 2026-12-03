@@ -1,0 +1,57 @@
+// Validate the actual Zola artifact rather than only its source templates.
+// Check local links, fragments and assets under the configured project path.
+// Ensure every changelog version appears and the guide has current-page state.
+// Catch accidental executable content or remote assets on this static site.
+// The root site-check target runs this after a successful production build.
+import assert from 'node:assert/strict';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(fileURLToPath(new URL('../public/', import.meta.url)));
+const read = (path) => readFile(join(root, path), 'utf8');
+const home = await read('index.html');
+const decode = (s) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(amp|quot));/gi,
+  (_, hex, decimal, named) => hex ? String.fromCodePoint(parseInt(hex, 16))
+    : decimal ? String.fromCodePoint(Number(decimal)) : named.toLowerCase() === 'amp' ? '&' : '"');
+// An encoded ampersand must not turn the following text into another entity.
+assert.equal(decode('&#38;quot;'), '&quot;');
+assert.equal(decode('&amp;#x2f;'), '&#x2f;');
+const canonical = /<link rel="canonical" href="([^"]+)"/.exec(home);
+assert(canonical, 'Missing homepage canonical URL');
+const base = new URL(decode(canonical[1]));
+if (!base.pathname.endsWith('/')) base.pathname += '/';
+const files = (await readdir(root, { recursive: true })).filter((p) => p.endsWith('.html'));
+const pages = new Map(await Promise.all(files.map(async (p) => [p, await read(p)])));
+const ids = (html) => new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => decode(m[1])));
+for (const [file, html] of pages) {
+  assert.equal((html.match(/<h1\b/g) ?? []).length, 1, `${file}: one h1 required`);
+  assert.equal((html.match(/<main\b/g) ?? []).length, 1, `${file}: one main required`);
+  assert(!/<script\b/i.test(html), `${file}: unexpected script`);
+  const here = new URL(file === 'index.html' ? '' : file.replace(/index\.html$/, ''), base);
+  for (const m of html.matchAll(/\b(href|src)="([^"]+)"/g)) {
+    const url = new URL(decode(m[2]), here);
+    if (url.origin !== base.origin) {
+      assert(m[1] !== 'src', `${file}: remote asset ${url.href}`);
+      continue;
+    }
+    assert(url.pathname.startsWith(base.pathname), `${file}: link escapes project path: ${url.href}`);
+    let relative = decodeURIComponent(url.pathname.slice(base.pathname.length));
+    if (!relative || relative.endsWith('/')) relative += 'index.html';
+    const target = resolve(root, relative);
+    assert(target.startsWith(root + sep) || target === root, `${file}: link escapes output directory`);
+    assert((await stat(target).catch(() => null))?.isFile(), `${file}: missing file for ${m[2]} (${relative})`);
+    if (url.hash) {
+      assert(pages.has(relative), `${file}: fragment targets non-HTML file`);
+      assert(ids(pages.get(relative)).has(decodeURIComponent(url.hash.slice(1))), `${file}: missing anchor ${url.href}`);
+    }
+  }
+}
+const { version } = JSON.parse(await readFile(new URL('../../extension/package.json', import.meta.url), 'utf8'));
+const changelog = await readFile(new URL('../../extension/CHANGELOG.md', import.meta.url), 'utf8');
+const releaseIds = ids(pages.get('releases/index.html'));
+for (const m of changelog.matchAll(/^## (\d+\.\d+\.\d+) /gm)) assert(releaseIds.has(`v${m[1]}`), `Missing release ${m[1]}`);
+assert(home.includes(`Version ${version}`), 'Homepage version differs from extension');
+for (const path of ['guide', 'releases']) assert(pages.get(`${path}/index.html`).includes('aria-current="page"'), `${path}: missing current-page indication`);
+assert(!/(?:@import|url\()\s*["']?https?:/i.test(await read('style.css')), 'Unexpected remote CSS asset');
+console.log(`Checked ${files.length} pages, local links and fragments, assets, and all release entries through ${version}`);

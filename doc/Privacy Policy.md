@@ -1,14 +1,16 @@
 # Electric MC Privacy Policy
 
-Status: draft, 2026-10-18. This page explains, in plain language, what
+Status: draft; current-behavior clarification reviewed 2026-12-01. This page explains, in plain language, what
 Electric MC collects, where it is kept, who can see it, and what it never
 does. It is updated whenever a design decision changes any of this. The
 technical details are in the design documents linked from each section.
 
 ## Current release
 
-The Electric MC extension published today has **no backend**. It sends
-nothing off your device and uses no analytics or tracking. It reads
+The extension has **no default backend connection** and uses no analytics or
+tracking service. It reads and interacts with Manuscript Central, and
+Chrome can sync your settings. An optional notes server can be configured
+explicitly; its limitations are described in section 5.1. It reads
 Manuscript Central pages in your browser to restyle them and rename tabs.
 Your settings are stored in `chrome.storage.sync`, so they follow your Chrome
 profile. Page data and debug logs are stored in `chrome.storage.local`, in
@@ -19,7 +21,8 @@ install-log-host`); nothing is sent anywhere else. In developer mode the log
 also records a trace of each click (which control and its label) and each
 page load (address, MC's hidden form fields and page metadata), and each
 request the page's own scripts make (its address and the names, not values,
-of its parameters); typed text is never recorded. Test builds in developer mode with that helper installed also
+of its parameters). Full logs and captures must be treated as confidential:
+they can contain page text, identities and form values. Test builds in developer mode with that helper installed also
 save, once a week for each kind of MC page, a copy of the page's HTML (scripts
 and typed text left out) next to the log file, in `var/real-pages/`, replacing
 the previous week's copy; it is read only by local tests on that computer and
@@ -34,16 +37,22 @@ enter a notes server address in Settings. Without one, notes stay in your
 browser as before. See section 5.1.
 
 The rest of this page also covers **planned** features: the shared backend,
-chat, activity tracking, AE recruitment, matching, and email (sections 4 to
-10, and any mention of what "we store" or "the backend" does). None of them
-is in the current release. This page will say when each one ships.
+chat, activity tracking, AE recruitment and email. The on-device Suggested AEs
+prototype and optional shared-notes protocol are implemented; their current
+behavior is described in sections 3 and 5.1. Other backend behavior in sections
+4–10 is planned unless expressly described as current.
 
 Electric MC is a Chrome extension for Manuscript Central (ScholarOne
-Manuscripts) plus a small backend. The backend runs in the journal's own
-Amazon Web Services account (us-east-2, Ohio). It isn't operated by
+Manuscripts), with an optional notes-server implementation that can be
+deployed to Amazon Web Services. The implementation is not operated by
 Clarivate, Silverchair, or any AI company.
 
-## 1. The short version
+**Public documentation website.** The site is designed for GitHub Pages,
+with no client scripts, analytics or access to extension data. GitHub logs
+visitors' IP addresses for security purposes, as described in its
+[Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
+
+## 1. Planned backend data policy
 
 - We store only what Electric MC needs to help editors run peer review:
   manuscript IDs, titles, statuses, who is assigned to what, chat messages,
@@ -57,7 +66,7 @@ Clarivate, Silverchair, or any AI company.
 - For now, every automatic email Electric MC sends goes to one person, the
   journal's co-chair (currently Simson).
 
-## 2. Who this covers
+## 2. Planned backend coverage
 
 | Person | What we hold about them |
 |--------|-------------------------|
@@ -72,7 +81,7 @@ The extension runs only on `*.manuscriptcentral.com` pages. Unless you
 turn it off for a site, it:
 
 - reads the page to find the manuscript ID, title, status, and the people
-  assigned, so it can show the right chat and rename the browser tab (the tab
+  assigned, so it can show the current manuscript and rename the browser tab (the tab
   title rewrite makes your browser history readable);
 - restyles the page. Styling rules are data, never remote code;
 - reads the Assign Associate Editor pull-down when it is on the page, and
@@ -93,7 +102,9 @@ turns it off.
 **Debug logs** stay on your computer. The side panel can export them to your
 Downloads folder. The *redacted* export replaces manuscript IDs with hashes
 and drops names, titles, email addresses and URL query strings, so it is
-safe to send to the developers. The *full* export is for your own use only.
+intended for sharing with the developers. Inspect the export before sharing:
+redaction is not a guarantee that every unfamiliar page format is safe.
+The *full* export is for your own use only.
 
 **Preferences sync** through your Chrome profile (`chrome.storage.sync`), so
 they follow you to other computers where you are signed in to Chrome. They
@@ -131,8 +142,10 @@ built, so nothing about it leaves the browser. Clear all data removes it.
 reads the title, abstract and keywords, turns them into an embedding vector
 with the model bundled in the extension, compares it with the AE profiles
 you loaded, and shows the ranking. The abstract and the vector are kept only
-in memory while the panel shows that manuscript: they are not stored, logged
-or sent anywhere. The AE profiles file (each AE's name, expertise keywords,
+in memory for the matching operation and are not sent to an AI service.
+Separately, the general page parser can retain excerpts of labeled fields,
+including abstracts, in the tab's session record and in developer-mode full
+logs. The AE profiles file (each AE's name, expertise keywords,
 titles and years of up to 20 recent papers, and vectors made from their
 public papers) is built on your own computer by `make ae-profiles`, which
 fetches public records from OpenAlex and DBLP by AE name, ORCID or DBLP id;
@@ -163,10 +176,14 @@ pick the page to land on after login. Clear all data removes them.
 
 **One-button reject** (extension 0.0.78; on by default since 0.0.80). While a run is in
 progress, the comments you wrote to the author and to the editor are kept in
-that tab's `sessionStorage` (cleared when the tab closes) for up to 30
-minutes, so they can be copied from the AE recommendation into the co-chair
+that tab's `sessionStorage` (cleared when the tab closes), so they can be
+copied from the AE recommendation into the co-chair
 recommendation on the next pages. The log records each step without any text
-from the paper or your comments.
+from the paper or your comments. A run expires after two hours, but expiry
+is checked only when the run is next read; it is not a timed deletion.
+Clear all data does not clear MC-origin sessionStorage in open tabs, downloaded
+files, browser history or Chrome's page cache. Close MC tabs to discard their
+per-tab automation state.
 
 **Page checks** (extension 0.0.79). On each MC page the extension checks
 whether the page parts its features rely on are there, and keeps, per MC page
@@ -186,7 +203,7 @@ removes them. Nothing is sent anywhere but MC.
 Details: [Technical Stack and Architecture.md](planning/Technical%20Stack%20and%20Architecture.md)
 sections 2 and 6.
 
-## 4. Notification emails
+## 4. Notification emails (planned)
 
 Manuscript Central's notification emails to the co-chair mailbox are passed
 to the backend (Amazon SES, then a Lambda function). From each email we
@@ -205,7 +222,7 @@ rest**:
 
 Details: [Email ingestion.md](planning/Email%20ingestion.md).
 
-## 5. Chat
+## 5. Chat (planned)
 
 Chat messages are stored in the backend with their author and a visibility
 setting (for example "handling AE and EiC only"). The server enforces
@@ -293,7 +310,7 @@ message board.md](planning/Column-head%20assignment%20requests%20and%20message%2
   once you have seen it and it is more than 6 months old, and after 12
   months even if unseen.
 
-## 6. Activity tracking (opt-in)
+## 6. Activity tracking (planned, opt-in)
 
 If you opt in, the extension records sessions: which manuscript, when, and
 how many seconds you were active. You can see your own history and delete
@@ -306,7 +323,7 @@ in Manuscript Central's own emails, and, only if the AE turns it on, the date
 (not the time) they last used Manuscript Central with the extension. Only the
 latest date is kept.
 
-## 7. AE recruitment
+## 7. AE recruitment (planned)
 
 When the journal approaches someone about becoming an associate editor,
 Electric MC keeps:
@@ -357,7 +374,7 @@ systems, including LLMs, that do not promise confidentiality.
 - Apple Intelligence may be supported later through a small Mac helper app.
   It also runs on-device.
 
-## 9. Emails Electric MC sends
+## 9. Emails Electric MC sends (planned)
 
 Electric MC sends a daily digest of reminders and alerts (follow-ups due,
 overdue items, plagiarism threshold exceeded). **For now, every such email
@@ -365,7 +382,7 @@ goes only to the co-chair** (currently Simson), even when it is about someone
 else's task. That person is named in the email. Direct delivery to other
 staff will be switched on later, and this page will say so.
 
-## 10. Where data is kept and who runs it
+## 10. Planned backend hosting and test-build caching
 
 - Amazon Web Services, account controlled by the journal's Electric MC
   administrators, region us-east-2 (Ohio, USA).
@@ -386,14 +403,15 @@ staff will be switched on later, and this page will say so.
 
 ## 11. Your choices
 
-- Turn the extension off for any site from its toolbar icon (planned; requested 2026-10-18).
-- Opt in or out of activity tracking at any time, and delete your history.
+- Turn the extension off for a hostname from its toolbar context menu or side panel.
+- Planned: opt in or out of activity tracking, and delete your history.
 - Ask the co-chair to correct or delete what Electric MC holds about you.
 
 ## 12. Change log
 
 | Date | Change |
 |------|--------|
+| 2026-12-01 | Clarified current versus planned features, optional-server limitations, confidential full logs, parsed field excerpts, two-hour run expiry and copies outside Clear all data. Added a static documentation website designed for GitHub Pages with no scripts, remote assets or analytics; visiting it gives it no access to extension or MC data. |
 | 2026-10-18 | First draft. Added AE recruitment, on-device-only AI and vector matching, and co-chair-only emails. Preferences sync through the Chrome profile (extension 0.2.6); manuscript data stays local. |
 | 2026-10-19 | Added "Current release": the published extension has no backend and sends nothing off the device. |
 | 2026-10-23 | Added 5.1, who can see manuscript notes (planned; design in PR #21). |

@@ -1,0 +1,20 @@
+{# Render all extension release notes from the generated TOML history.
+   The changelog remains the only manually maintained release source.
+   Stable version anchors let the homepage and readers link to releases.
+   Each release retains its date and Markdown formatting.
+   The introduction explains source versions versus store delivery. #}
+{% extends "base.html" %}
+{% block title %}Release notes | Electric MC{% endblock title %}
+{% block description %}{{ page.description }}{% endblock description %}
+{% block content %}
+{% set history = load_data(path="data/releases.toml") %}
+<article class="document">
+  <header class="document-heading"><p class="eyebrow">What's new</p><h1 id="content" tabindex="-1">Release notes</h1><div class="prose">{{ page.content | safe }}</div></header>
+  {% for release in history.releases %}
+  <section class="release prose" id="v{{ release.version }}">
+    <header><h2><a href="#v{{ release.version }}">{{ release.version }}</a></h2><time datetime="{{ release.date }}">{{ release.date }}</time></header>
+    {{ release.notes | markdown | safe }}
+  </section>
+  {% endfor %}
+</article>
+{% endblock content %}
