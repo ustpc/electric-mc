@@ -7,9 +7,8 @@
 import { pageAfterInstall } from '../lib/whatsnew';
 import { downloadDir } from '../lib/downloaddir';
 import { WEBSITE_URL } from '../lib/releasefeed';
-import { saveToDownloads } from '../lib/savepdfs';
+import { runDownloadAll, saveToDownloads } from '../lib/savepdfs';
 import { PdfTabs } from '../lib/pdftabs';
-import { urlShape } from '../lib/bulkdownload';
 import type { DownloadResult } from '../lib/bulkdownload';
 import { defineBackground } from 'wxt/utils/define-background';
 import { appendCapped, type LogEntry } from '../lib/log';
@@ -181,31 +180,18 @@ export default defineBackground(() => {
  */
 const pdfTabs = new PdfTabs({ create: (o) => chrome.tabs.create(o), remove: (id) => chrome.tabs.remove(id) });
 
-async function downloadAll(list: { id: string; url: string }[]): Promise<DownloadResult> {
-  // Each submission through MC's own page, in a background tab (lib/pdftabs.ts).
-  const items: { id: string; url: string }[] = [];
-  const failed: string[] = [];
-  for (const [k, it] of list.entries()) {
-    if (k) await new Promise((r) => setTimeout(r, 500));
-    const pdf = await pdfTabs.open(it.url).catch(() => null);
-    if (pdf) items.push({ id: it.id, url: pdf });
-    else {
-      failed.push(it.id);
-      await log({ level: 'warn', source: 'background', event: 'download all: no PDF in tab', data: { n: k + 1, shape: urlShape(it.url) } });
-    }
-  }
-  if (!items.length) return { saved: 0, failed, where: '', error: 'MC opened no PDF (see the log)' };
-  const dir = await downloadDir().catch(() => undefined);
-  if (dir) {
-    const job = crypto.randomUUID();
-    await chrome.storage.session.set({ [`dljob:${job}`]: items });
-    await chrome.tabs.create({ url: chrome.runtime.getURL(`savepdfs.html?job=${job}`), active: true });
-    return { saved: 0, failed, where: dir.name, inTab: true };
-  }
-  const r = await saveToDownloads(items, chrome.downloads, (event, data) => bg(log({ level: 'warn', source: 'background', event, data })));
-  r.failed = [...failed, ...r.failed];
-  await log({ level: 'info', source: 'background', event: 'download all', data: { saved: r.saved, failed: r.failed.length } });
-  return r;
+function downloadAll(list: { id: string; url: string }[]): Promise<DownloadResult> {
+  return runDownloadAll(list, {
+    open: (url) => pdfTabs.open(url),
+    folder: async () => (await downloadDir().catch(() => undefined))?.name,
+    toFolder: async (items) => {
+      const job = crypto.randomUUID();
+      await chrome.storage.session.set({ [`dljob:${job}`]: items });
+      await chrome.tabs.create({ url: chrome.runtime.getURL(`savepdfs.html?job=${job}`), active: true });
+    },
+    toDownloads: (items, note) => saveToDownloads(items, chrome.downloads, note),
+    log: (level, event, data) => log({ level, source: 'background', event, data }),
+  });
 }
 
 const MENU_TOGGLE = 'toggle-site';

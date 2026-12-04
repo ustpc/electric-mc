@@ -91,3 +91,41 @@ export async function saveToFolder(
   progress(items.length, '');
   return { saved, failed };
 }
+
+export interface DownloadAllDeps {
+  /** Open a submission's page in a background tab; the PDF address it ends at (lib/pdftabs.ts). */
+  open(url: string): Promise<string | null>;
+  /** The picked folder's name, if one was picked. */
+  folder(): Promise<string | undefined>;
+  /** Hand the PDFs to the savepdfs page, which writes into the folder. */
+  toFolder(items: DownloadItem[]): Promise<void>;
+  toDownloads(items: DownloadItem[], note: (event: string, data: Record<string, unknown>) => void): Promise<DownloadResult>;
+  log(level: 'info' | 'warn', event: string, data: Record<string, unknown>): Promise<void>;
+  pause?(ms: number): Promise<void>;
+}
+
+/** Download all, in the background: each submission through MC's own page, then saved where the person chose. */
+export async function runDownloadAll(list: DownloadItem[], d: DownloadAllDeps): Promise<DownloadResult> {
+  const pause = d.pause ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const items: DownloadItem[] = [];
+  const failed: string[] = [];
+  for (const [k, it] of list.entries()) {
+    if (k) await pause(500);
+    const pdf = await d.open(it.url).catch(() => null);
+    if (pdf) items.push({ id: it.id, url: pdf });
+    else {
+      failed.push(it.id);
+      await d.log('warn', 'download all: no PDF in tab', { n: k + 1, shape: urlShape(it.url) });
+    }
+  }
+  if (!items.length) return { saved: 0, failed, where: '', error: 'MC opened no PDF (see the log)' };
+  const folder = await d.folder();
+  if (folder) {
+    await d.toFolder(items);
+    return { saved: 0, failed, where: folder, inTab: true };
+  }
+  const r = await d.toDownloads(items, (event, data) => void d.log('warn', event, data));
+  r.failed = [...failed, ...r.failed];
+  await d.log('info', 'download all', { saved: r.saved, failed: r.failed.length });
+  return r;
+}

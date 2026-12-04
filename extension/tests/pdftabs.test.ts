@@ -43,3 +43,41 @@ describe('PdfTabs', () => {
     expect(t.open.size).toBe(0);
   });
 });
+
+import { runDownloadAll } from '../lib/savepdfs';
+
+describe('runDownloadAll', () => {
+  const base = () => {
+    const logs: string[] = [];
+    return {
+      logs,
+      open: async (u: string) => (u.includes('bad') ? null : `${u}&pdf`),
+      folder: async () => undefined as string | undefined,
+      toFolder: async (_items: unknown[]) => {},
+      toDownloads: async (items: { id: string }[]) => ({ saved: items.length, failed: [] as string[], where: 'Downloads' }),
+      log: async (_l: string, e: string) => void logs.push(e),
+      pause: async () => {},
+    };
+  };
+
+  it('saves what MC turned into PDFs and lists the rest', async () => {
+    const d = base();
+    const r = await runDownloadAll([{ id: 'A-1', url: 'https://mc/1' }, { id: 'A-2', url: 'https://mc/bad' }], d);
+    expect(r).toEqual({ saved: 1, failed: ['A-2'], where: 'Downloads' });
+    expect(d.logs).toEqual(['download all: no PDF in tab', 'download all']);
+  });
+
+  it('hands the PDFs to the folder page when a folder is picked', async () => {
+    const d = { ...base(), folder: async () => 'Papers' };
+    let handed: unknown[] = [];
+    d.toFolder = async (items: unknown[]) => void (handed = items);
+    const r = await runDownloadAll([{ id: 'A-1', url: 'https://mc/1' }], d as never);
+    expect(r).toEqual({ saved: 0, failed: [], where: 'Papers', inTab: true });
+    expect(handed).toEqual([{ id: 'A-1', url: 'https://mc/1&pdf' }]);
+  });
+
+  it('says so when no tab showed a PDF', async () => {
+    const r = await runDownloadAll([{ id: 'A-2', url: 'https://mc/bad' }], base());
+    expect(r.error).toMatch(/no PDF/);
+  });
+});
