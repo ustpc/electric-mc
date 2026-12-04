@@ -201,24 +201,6 @@ export async function downloadAll(doc: Document, subs: Submission[], send: Send)
     return r;
   }
   doc.documentElement.setAttribute('data-emc-dl-busy', '');
-  setStatus(doc, `Finding ${items.length === 1 ? '1 PDF' : `${items.length} PDFs`}…`);
-  // View Submission may open a page that holds the PDF rather than the PDF
-  // itself: follow it here, where MC's cookies always go with the request.
-  const unresolved: string[] = [];
-  for (const it of [...items]) {
-    const found = await pdfUrl(it.url, doc, send);
-    if (found) it.url = found;
-    else {
-      unresolved.push(it.id);
-      items.splice(items.indexOf(it), 1);
-    }
-  }
-  missing.push(...unresolved);
-  if (!items.length) {
-    const r: DownloadResult = { saved: 0, failed: missing, where: '', error: "MC didn't hand back a PDF (see the log)." };
-    finish(doc, r);
-    return r;
-  }
   setStatus(doc, `Downloading ${items.length === 1 ? '1 submission' : `${items.length} submissions`}…`);
   const r = await new Promise<DownloadResult>((resolve) => {
     send({ type: 'download-all', site: doc.location?.pathname.split('/')[1] ?? '', items }, (res) => resolve(res ?? { saved: 0, failed: items.map((i) => i.id), where: '', error: 'No answer from the extension.' }));
@@ -275,6 +257,17 @@ export async function pdfUrl(url: string, doc: Document, send: Send, get: typeof
       }
     }
   }
+  // Addresses MC's scripts build or jump to: quoted strings with MC's
+  // parameters (DOWNLOAD=, PARAMS=) or a .pdf, anywhere in the page.
+  const scripts = Array.from(page.querySelectorAll('script')).map((x) => x.textContent ?? '').join('\n');
+  for (const m of scripts.matchAll(/['"]([^'"\s]*(?:DOWNLOAD=|\.pdf\b)[^'"\s]*)['"]/gi)) {
+    try {
+      const u = new URL(m[1]!.replace(/&amp;/g, '&'), r.url || url).href;
+      if (!cands.includes(u)) cands.push(u);
+    } catch {
+      /* not a URL */
+    }
+  }
   send({
     type: 'log', level: 'warn', event: 'download all: not a PDF',
     data: {
@@ -282,6 +275,7 @@ export async function pdfUrl(url: string, doc: Document, send: Send, get: typeof
       frames: page.querySelectorAll('frame, iframe').length, embeds: page.querySelectorAll('embed, object').length,
       forms: page.querySelectorAll('form').length, login: !!page.querySelector('input[type=password]'),
       candidates: cands.map(urlShape),
+      ...(depth === 0 ? { skeleton: skeleton(page, scripts) } : {}),
     },
   });
   if (depth >= 2) return null;
@@ -290,6 +284,27 @@ export async function pdfUrl(url: string, doc: Document, send: Send, get: typeof
     if (found) return found;
   }
   return null;
+}
+
+/**
+ * What a page MC sent is made of, for the log, with no text: tag counts,
+ * element ids and classes, the functions its scripts call, the shapes of
+ * the addresses they mention (path and parameter names) and words that tell
+ * how it gets the PDF (location, setTimeout, XMLHttpRequest, ...).
+ */
+export function skeleton(page: Document, scripts: string): Record<string, unknown> {
+  const tags: Record<string, number> = {};
+  for (const el of Array.from(page.querySelectorAll('*'))) tags[el.tagName.toLowerCase()] = (tags[el.tagName.toLowerCase()] ?? 0) + 1;
+  const ids = [...new Set(Array.from(page.querySelectorAll('[id]')).map((e) => e.id).filter((x) => /^[\w-]{1,40}$/.test(x)))].slice(0, 40);
+  const classes = [...new Set(Array.from(page.querySelectorAll('[class]')).flatMap((e) => Array.from(e.classList)).filter((x) => /^[\w-]{1,40}$/.test(x)))].slice(0, 40);
+  const calls: Record<string, number> = {};
+  for (const m of scripts.matchAll(/\b([A-Za-z_$][\w$.]{1,40})\s*\(/g)) calls[m[1]!] = (calls[m[1]!] ?? 0) + 1;
+  const topCalls = Object.entries(calls).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => `${k}:${v}`);
+  const urls = [...new Set([...scripts.matchAll(/['"]((?:https?:\/\/[^'"\s]+|[\w/.-]*\?[^'"\s]*=[^'"\s]*))['"]/g)].map((m) => urlShape(new URL(m[1]!.replace(/&amp;/g, '&'), 'https://x/').href)))].slice(0, 20);
+  const words = ['location', 'setTimeout', 'setInterval', 'XMLHttpRequest', 'fetch(', '$.ajax', 'window.open', 'submit(', 'DOWNLOAD', 'PARAMS', 'pdf', 'proof', 'blob', 'iframe']
+    .filter((w) => scripts.toLowerCase().includes(w.toLowerCase()));
+  const attrs = [...new Set(Array.from(page.querySelectorAll('*')).flatMap((e) => Array.from(e.attributes).map((a) => a.name)))].slice(0, 40);
+  return { tags, ids, classes, scriptCount: page.querySelectorAll('script').length, scriptSrc: Array.from(page.querySelectorAll('script[src]')).map((x) => urlShape(new URL(x.getAttribute('src')!, 'https://x/').href)), scriptBytes: scripts.length, calls: topCalls, urls, words, attrs };
 }
 
 function finish(doc: Document, r: DownloadResult): void {

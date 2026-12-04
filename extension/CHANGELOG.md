@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.123 (2026-12-04)
+
+- Download all now goes through MC's own pages, the way a person would: each submission's View Submission page opens in a background tab, MC makes the PDF there, E-MC saves it as `<ID>.pdf` and closes the tab (and any window MC opened from it), then goes on to the next after half a second. 0.0.122's log showed why asking for the page directly failed: View Submission answers with a page whose scripts produce the PDF, not the PDF itself. A tab that shows no PDF within 90 seconds is closed and the submission reported as failed.
+- The log's "not a PDF" entry also gives a structure-only outline of such a page (tag counts, ids, classes, the functions its scripts call, address shapes); no text, names or parameter values.
+
 ## 0.0.122 (2026-12-04)
 
 - Download all: in 0.0.120 every file failed (Chrome showed each and dropped it, since it wasn't a PDF). The link behind View Submission is now followed in the MC tab first, where MC's login always goes with the request; when MC answers with a page that holds the PDF (a frame or embedded viewer), the PDF's own address inside it is used.

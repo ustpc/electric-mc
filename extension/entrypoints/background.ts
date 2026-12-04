@@ -8,6 +8,8 @@ import { pageAfterInstall } from '../lib/whatsnew';
 import { downloadDir } from '../lib/downloaddir';
 import { WEBSITE_URL } from '../lib/releasefeed';
 import { saveToDownloads } from '../lib/savepdfs';
+import { PdfTabs } from '../lib/pdftabs';
+import { urlShape } from '../lib/bulkdownload';
 import type { DownloadResult } from '../lib/bulkdownload';
 import { defineBackground } from 'wxt/utils/define-background';
 import { appendCapped, type LogEntry } from '../lib/log';
@@ -85,6 +87,8 @@ export default defineBackground(() => {
   const popupTabs = new PopupTabs();
   const syncBackPages = () => bg(getSettings().then((s) => setBackPages(s.backPages, popupTabs.excluded(Date.now()))).catch(() => {}));
   syncBackPages();
+  // Download all: a window MC opens from one of its tabs joins that tab's group.
+  chrome.tabs.onCreated.addListener((t) => pdfTabs.created(t));
   chrome.tabs.onCreated.addListener((tab) => {
     if (tab.id === undefined) return;
     const id = tab.id;
@@ -143,6 +147,8 @@ export default defineBackground(() => {
       bg(rememberVersion(msg.baseId, msg.id, msg.ae, msg.status, msg.info));
     } else if (msg.type === 'ae-load') {
       bg(rememberAeLoad(msg.journal, msg.entries));
+    } else if (msg.type === 'pdf-opened' && tabId !== undefined && pdfTabs.pdfOpened(tabId, sender.url ?? sender.tab?.url)) {
+      // One of Download all's tabs: its PDF is being saved; no zoom.
     } else if (msg.type === 'pdf-opened' && tabId !== undefined) {
       bg(getSettings().then((s) => pdfZoom.opened(tabId, s.pdfZoom)));
     } else if (msg.type === 'probes') {
@@ -173,15 +179,31 @@ export default defineBackground(() => {
  * into a folder picked in Settings through the bundled savepdfs page,
  * which alone can write there (lib/savepdfs.ts).
  */
-async function downloadAll(items: { id: string; url: string }[]): Promise<DownloadResult> {
+const pdfTabs = new PdfTabs({ create: (o) => chrome.tabs.create(o), remove: (id) => chrome.tabs.remove(id) });
+
+async function downloadAll(list: { id: string; url: string }[]): Promise<DownloadResult> {
+  // Each submission through MC's own page, in a background tab (lib/pdftabs.ts).
+  const items: { id: string; url: string }[] = [];
+  const failed: string[] = [];
+  for (const [k, it] of list.entries()) {
+    if (k) await new Promise((r) => setTimeout(r, 500));
+    const pdf = await pdfTabs.open(it.url).catch(() => null);
+    if (pdf) items.push({ id: it.id, url: pdf });
+    else {
+      failed.push(it.id);
+      await log({ level: 'warn', source: 'background', event: 'download all: no PDF in tab', data: { n: k + 1, shape: urlShape(it.url) } });
+    }
+  }
+  if (!items.length) return { saved: 0, failed, where: '', error: 'MC opened no PDF (see the log)' };
   const dir = await downloadDir().catch(() => undefined);
   if (dir) {
     const job = crypto.randomUUID();
     await chrome.storage.session.set({ [`dljob:${job}`]: items });
     await chrome.tabs.create({ url: chrome.runtime.getURL(`savepdfs.html?job=${job}`), active: true });
-    return { saved: 0, failed: [], where: dir.name, inTab: true };
+    return { saved: 0, failed, where: dir.name, inTab: true };
   }
   const r = await saveToDownloads(items, chrome.downloads, (event, data) => bg(log({ level: 'warn', source: 'background', event, data })));
+  r.failed = [...failed, ...r.failed];
   await log({ level: 'info', source: 'background', event: 'download all', data: { saved: r.saved, failed: r.failed.length } });
   return r;
 }
