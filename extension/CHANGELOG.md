@@ -2,6 +2,12 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.120 (2026-12-04)
+
+- New: "Download all submissions" on MC's manuscript lists. A button to the right of "Export to CSV", and a "[ Download … ]" link to the right of the list's title ("Awaiting AE Assignment"), save the PDF of every row that has a View Submission link, one after another, each named `<ID>.pdf`. The words follow the count: "Download 1 submission", "Download both submissions", "Download 7 submissions". Neither appears when the list has nothing to download. Only the rows MC is showing are counted; to get them all, show all rows in MC's "Manuscripts 1-10 of N" control first.
+- Settings: "Set download directory" picks the folder the PDFs go to (Downloads by default); "Use Downloads" goes back. A picked folder is written through a small Electric MC tab, the only place Chrome lets an extension write there. Clear all data forgets the folder.
+- A saved file that isn't a PDF (MC's login page after a logout, say) is deleted again and reported as failed. No new permissions: `downloads` was already granted.
+
 ## 0.0.119 (2026-12-03)
 
 - What's New: download and read the complete release history on request. Bundled summaries still work offline, and opening the page makes no request. Downloads send no manuscript information, cookies or referrer, validate a versioned JSON feed, and display notes as text. Errors remain visible with the bundled notes available.

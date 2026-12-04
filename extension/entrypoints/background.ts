@@ -5,6 +5,9 @@
 // other's updates.
 
 import { pageAfterInstall } from '../lib/whatsnew';
+import { downloadDir } from '../lib/downloaddir';
+import { saveToDownloads } from '../lib/savepdfs';
+import type { DownloadResult } from '../lib/bulkdownload';
 import { defineBackground } from 'wxt/utils/define-background';
 import { appendCapped, type LogEntry } from '../lib/log';
 import { PdfZoom } from '../lib/pdfzoom';
@@ -116,6 +119,10 @@ export default defineBackground(() => {
       );
       return true; // reply comes later
     }
+    if (msg.type === 'download-all') {
+      downloadAll(msg.items).then(reply, (e: unknown) => reply({ saved: 0, failed: msg.items.map((i) => i.id), where: '', error: String(e) } satisfies DownloadResult));
+      return true; // reply when the PDFs are saved
+    }
     if (msg.type === 'parsed' && tabId !== undefined) {
       bg(onParsed(tabId, msg.result, msg.reason, msg.title));
     } else if (msg.type === 'roles') {
@@ -154,6 +161,24 @@ export default defineBackground(() => {
     bg(chrome.storage.session.remove(KEY.tab(tabId)));
   });
 });
+
+/**
+ * "Download all submissions": into Downloads from here, one after another;
+ * into a folder picked in Settings through the bundled downloads page,
+ * which alone can write there (lib/savepdfs.ts).
+ */
+async function downloadAll(items: { id: string; url: string }[]): Promise<DownloadResult> {
+  const dir = await downloadDir().catch(() => undefined);
+  if (dir) {
+    const job = crypto.randomUUID();
+    await chrome.storage.session.set({ [`dljob:${job}`]: items });
+    await chrome.tabs.create({ url: chrome.runtime.getURL(`downloads.html?job=${job}`), active: true });
+    return { saved: 0, failed: [], where: dir.name, inTab: true };
+  }
+  const r = await saveToDownloads(items);
+  await log({ level: 'info', source: 'background', event: 'download all', data: { saved: r.saved, failed: r.failed.length } });
+  return r;
+}
 
 const MENU_TOGGLE = 'toggle-site';
 const ICON = (dir: string) => ({ 16: `${dir}/16.png`, 32: `${dir}/32.png`, 48: `${dir}/48.png`, 128: `${dir}/128.png` });

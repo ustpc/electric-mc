@@ -16,6 +16,7 @@ import { canDelete, canEdit, nowS, sessionNote, titleHash, type Note, type NoteO
 import { authorLabel, mcName, type McIdentity } from '../../lib/identity';
 import { banKey, deleteNote, forgetKeys, listNotes, myKeyId, putNote, type Me } from '../../lib/notesClient';
 import { forgetTeamFile } from '../../lib/teamStore';
+import { downloadDir, forgetDownloadDir, pickDownloadDir } from '../../lib/downloaddir';
 import type { KnownRoles } from '../../lib/roles';
 import { eicSummary, waitsForEic, type EicItem } from '../../lib/recommend';
 import { LIVE_LOG_KEY, type LiveLogState } from '../../lib/livelog';
@@ -787,6 +788,36 @@ async function clearAllData() {
   await chrome.storage.session.remove(Object.keys(session).filter((k) => k.startsWith('tab:')));
   await forgetKeys().catch(() => {});
   await forgetTeamFile().catch(() => {});
+  await forgetDownloadDir().catch(() => {});
+}
+
+/** Where "Download all submissions" saves PDFs (lib/downloaddir.ts): Downloads unless a folder was picked. */
+function DownloadDirSetting({ flash }: { flash: (s: string) => void }) {
+  const [dir, setDir] = useState<string | null>(null);
+  useEffect(() => void downloadDir().then((d) => setDir(d?.name ?? null)), []);
+  return (
+    <p>
+      Downloaded submissions go to <b>{dir ?? 'Downloads'}</b>.{' '}
+      <button
+        class="act"
+        onClick={() => {
+          pickDownloadDir().then((name) => {
+            if (!name) return;
+            setDir(name);
+            flash(`Submissions will be saved in ${name}`);
+          }, (e: unknown) => flash(`Couldn't set the folder: ${String(e)}`));
+        }}
+      >
+        Set download directory
+      </button>
+      {dir && (
+        <>
+          {' '}
+          <button class="act" onClick={() => void forgetDownloadDir().then(() => { setDir(null); flash('Submissions will be saved in Downloads'); })}>Use Downloads</button>
+        </>
+      )}
+    </p>
+  );
 }
 
 function SettingsView({ flash }: { flash: (s: string) => void }) {
@@ -846,6 +877,7 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
         Your name on notes (MC's name is shown with it when they differ)
         <input class="search" value={s.displayName} onChange={(e) => update({ displayName: (e.target as HTMLInputElement).value.trim() })} />
       </label>
+      <DownloadDirSetting flash={flash} />
       <AeMenuSettings flash={flash} advanced={adv} />
       {s.disabledHosts.length > 0 && <p>Off on: {s.disabledHosts.join(', ')}</p>}
       <label class="chk" style="margin-top:12px"><input type="checkbox" checked={adv} onChange={(e) => update({ showAdvanced: (e.target as HTMLInputElement).checked })} />Show advanced settings</label>

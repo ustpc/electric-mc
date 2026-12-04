@@ -79,6 +79,11 @@ pitch to associate editors.
 - **PDFs at a readable size (now).** Manuscript PDFs open in Chrome's
   viewer at 150% by default, or the zoom you pick in Settings (125 to 200%,
   or Chrome's fit to width); only that tab is zoomed.
+- **Download all submissions (now).** On a manuscript list, a button
+  next to "Export to CSV" and a "[ Download … ]" link beside the list's
+  title save every listed submission's PDF, one after another, as
+  `<ID>.pdf`. They go to Downloads, or to a folder you pick with "Set
+  download directory" in Settings.
 - **Word counts on PDFs (now).** A manuscript PDF shows its body's word
   count in a box over the viewer: no cover page, line numbers, headers or
   references. A PDF with two copies of the article (clean and marked up) is
