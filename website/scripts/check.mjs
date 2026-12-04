@@ -24,13 +24,16 @@ if (!base.pathname.endsWith('/')) base.pathname += '/';
 const files = (await readdir(root, { recursive: true })).filter((p) => p.endsWith('.html'));
 const pages = new Map(await Promise.all(files.map(async (p) => [p, await read(p)])));
 const ids = (html) => new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => decode(m[1])));
+// Recognize even browser-tolerated closing attributes, then reject them below.
+const scriptTags = (html) => [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b([^>]*)>/gi)];
 function checkScripts(file, html) {
-  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+  const scripts = scriptTags(html);
   const expectedScripts = file === 'index.html' ? 1 : 0;
   assert.equal((html.match(/<script\b/gi) ?? []).length, expectedScripts, `${file}: unexpected script`);
   assert.equal(scripts.length, expectedScripts, `${file}: malformed script`);
-  for (const [, attributes, body] of scripts) {
+  for (const [, attributes, body, closingAttributes] of scripts) {
     assert.equal(body.trim(), '', `${file}: inline script`);
+    assert.equal(closingAttributes.trim(), '', `${file}: script closing attributes`);
     const source = /^\s+type="module"\s+src="([^"]+)"\s*$/.exec(attributes);
     assert(source, `${file}: unexpected script attributes`);
     const url = new URL(decode(source[1]), base);
@@ -87,13 +90,16 @@ for (const r of announcements) {
 }
 assert(!/(?:@import|url\()\s*["']?https?:/i.test(await read('style.css')), 'Unexpected remote CSS asset');
 // The viewer exception must not admit remote, inline, additional or malformed code.
-const moduleTag = home.match(/<script\b[\s\S]*?<\/script>/i)[0];
+const moduleTag = scriptTags(home)[0][0];
+assert.doesNotThrow(() => checkScripts('index.html', home.replace('</script>', '</SCRIPT \t\n>')));
 for (const invalid of [
   '<script type="module" src="https://example.org/image-viewer.js"></script>',
   moduleTag.replace('</script>', 'void 0;</script>'),
   moduleTag.replace('image-viewer.js', 'other.js'),
   moduleTag + moduleTag,
   moduleTag.replace('type="module"', 'type="module" onload="void 0"'),
+  moduleTag.replace('</script>', '</script \t\n data-test="x">'),
+  moduleTag.replace('</script>', 'void 0;</script foo="bar">'),
   moduleTag.replace('</script>', ''),
 ]) assert.throws(() => checkScripts('index.html', home.replace(moduleTag, invalid)));
 assert.throws(() => checkScripts('guide/index.html', home));
