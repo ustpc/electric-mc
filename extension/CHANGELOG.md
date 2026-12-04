@@ -2,6 +2,13 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.119 (2026-12-03)
+
+- What's New: download and read the complete release history on request. Bundled summaries still work offline, and opening the page makes no request. Downloads send no manuscript information, cookies or referrer, validate a versioned JSON feed, and display notes as text. Errors remain visible with the bundled notes available.
+- Settings: links to the public What's New and release-notes pages. The reader distinguishes the installed version, latest source and checked Chrome Web Store version.
+- Website: technical usability guide with synthetic before-and-after screenshots, assigning-editor examples, major-update summaries, complete release notes and a structured `releases.json` endpoint. The app and website share one set of curated announcements; full notes come from this changelog.
+- Website deployment: one Zola workflow validates pull requests and automatically deploys only website changes pushed to main. App-only releases require a website update or an explicit manual rebuild to refresh the public notes.
+
 ## 0.0.118 (2026-11-30)
 
 - New: a Welcome page with getting-started steps opens once, when Electric MC is first installed.
@@ -49,7 +56,7 @@ Fixes from the terminology review against the ScholarOne Manuscripts Admin Guide
 - Fixed: the side panel said "test build" in Web Store builds too. It now says it only in test builds.
 - Changed: the side panel's Notes tab is now "E-MC notes", with a line saying they're separate from MC's own Notes (Add a Note) and never appear in MC. FEATURES, the store listing, the READMEs and the Privacy Policy say the same.
 - Changed wording:
-  - "Opinion Co-Chair", not "Opinions co-chair", in E-MC's own text. MC's role-account name is still quoted as MC writes it.
+  - Standardized E-MC's own text to "Opinion Co-Chair". MC's role-account name is still quoted as MC writes it.
   - "Take Action button", not "checkbox".
   - "Editor-in-Chief" in the Team window.
   - Settings now say "the Associate Editor Center" and "MC's Assign button".
@@ -285,7 +292,7 @@ Fixes from a code review of the open pull request:
 
 ## 0.0.69 (2026-11-09)
 
-- The team database can describe a role account. A person can now have an MC name that isn't their own ("Co-Chair, Opinions"), a title for the AE menu ("Opinion Co-Chair") and "Always at the top of the AE menu"; all three are in the team editor's person form. The AE menu matches such an account only by its MC name, labels it with the person's name ("Opinion Co-Chair - Pat Editor (4)") and puts it above every group. Assigning to the co-chair account is how a co-chair takes a paper to reject it, so it belongs on top.
+- The team database can describe a role account. A person can now have an MC name that isn't their own ("Role, Example"), a title for the AE menu ("Opinion Co-Chair") and "Always at the top of the AE menu"; all three are in the team editor's person form. The AE menu matches such an account only by its MC name, labels it with the person's name ("Opinion Co-Chair - Pat Editor (4)") and puts it above every group. Assigning to the co-chair account is how a co-chair takes a paper to reject it, so it belongs on top.
 - The log now records each PDF that opens and what the zoom setting did ("PDF opened", "PDF zoom set").
 
 ## 0.0.68 (2026-11-09)
@@ -367,7 +374,7 @@ Fixes from a code review of the open pull request:
 
 ## 0.0.51 (2026-11-04)
 
-- **Grouped, relabeled, colored AE menu.** MC's Assign Associate Editor pull-down can be regrouped under labeled dividers and styled per group (color, bold, italic, menu font and size). The config holds a table of people (given name, family name, section, email); people in it are relabeled, so "Editor, Pat (3)" can read "Example Column - Pat Editor (3)". The Opinions co-chair layout puts the table's people (column heads) first, then Opinions AEs from the roster loaded in the Matrix window, then other AEs. MC's option values and selection are unchanged, so assignment submits as before; workload counts still read MC's own text; turning it off puts MC's menu back. The open menu shows the styles in Chrome 135+ (`appearance: base-select`); older Chrome gets the order, labels and dividers.
+- **Grouped, relabeled, colored AE menu.** MC's Assign Associate Editor pull-down can be regrouped under labeled dividers and styled per group (color, bold, italic, menu font and size). The config holds a table of people (given name, family name, section, email); people in it are relabeled, so "Editor, Pat (3)" can read "Example Column - Pat Editor (3)". The co-chair layout puts the table's people (column heads) first, then Opinions AEs from the roster loaded in the Matrix window, then other AEs. MC's option values and selection are unchanged, so assignment submits as before; workload counts still read MC's own text; turning it off puts MC's menu back. The open menu shows the styles in Chrome 135+ (`appearance: base-select`); older Chrome gets the order, labels and dividers.
 - **AE menu editor**, in its own window (Settings > AE assignment menu > Edit…): edit the table, paste rows from a spreadsheet, set the label and groups, save to and load from a JSON file, start from the blank config shipped in `config/ae-menu.json`, and preview the result on a copy of the last pull-down MC showed. Rows MC's pull-down doesn't list are flagged.
 - Settings picks this browser's config or a downloaded server config, and copies the server's here for editing. The server store (list, download, admin save and delete, in DynamoDB, signed with the admin's key) is planned in `doc/planning/AE menu config.md`; its buttons say it isn't built yet. Configs stay in this browser's local storage; Clear all data removes them. No new permission.
 
@@ -414,7 +421,7 @@ Fixes from a code review of the open pull request:
 
 ## 0.0.40 (2026-10-28)
 - Notes are signed. Each one shows its author and the time its editing session began. Typing keeps updating the same note, and after an hour away your next note starts fresh. Authors can edit or delete their own notes; co-chairs and the EIC can delete any note.
-- The extension reads who is logged in from MC's page, and asks once for the name to put on your notes. If it differs from MC's name, notes show both: "Pat Example (Opinions Co-Chair)".
+- The extension reads who is logged in from MC's page, and asks once for the name to put on your notes. If it differs from MC's name, notes show both: "Pat Example (MC account name)".
 - Optional notes server (Settings > Notes server): notes are shared through a small AWS Lambda (`backend/notes`). Each browser makes its own signing key, which can't be copied out of it. Requests carry a hash of the manuscript's title, never the title. The project owner can ban a key. No new permission.
 - Notes from earlier versions become your notes, dated when you upgrade.
 ## 0.0.39 (2026-10-28)

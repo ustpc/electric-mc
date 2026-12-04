@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { downloadReleaseFeed, MAX_FEED_BYTES, parseReleaseFeed } from '../lib/releasefeed';
-import { MAJOR } from '../lib/whatsnew';
+import { compareVersions, MAJOR } from '../lib/whatsnew';
 
 const feed = () => ({ schema_version: 1, source: { version: '0.0.119', date: '2026-12-03' }, store: { version: '0.0.113', updated: '2026-11-29', checked: '2026-12-03' }, releases: [
   { version: '0.0.119', date: '2026-12-03', notes: '### Added\n\nSynthetic notes — café <script>example</script>', highlights: ['Synthetic update'] },
@@ -67,6 +67,6 @@ describe('release feed', () => {
   it('ships only announcements with matching canonical release dates and descending versions', async () => {
     const changelog = await readFile(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
     for (const r of MAJOR) expect(changelog).toContain(`## ${r.version} (${r.date})`);
-    for (let i = 1; i < MAJOR.length; i++) expect(Number(MAJOR[i - 1]!.version.split('.')[2])).toBeGreaterThan(Number(MAJOR[i]!.version.split('.')[2]));
+    for (let i = 1; i < MAJOR.length; i++) expect(compareVersions(MAJOR[i - 1]!.version, MAJOR[i]!.version)).toBeGreaterThan(0);
   });
 });

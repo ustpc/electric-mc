@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.0.119",
+      "date": "2026-12-03",
+      "items": [
+        "Download the complete release history from What’s New when you want it. Bundled summaries remain available offline; opening the page makes no request.",
+        "Settings links to public What’s New and release notes. Installed, source and checked Chrome Web Store versions are shown separately.",
+        "The website documents usability improvements and assigning-editor tools with synthetic before-and-after examples."
+      ]
+    },
+    {
       "version": "0.0.118",
       "date": "2026-11-30",
       "items": [

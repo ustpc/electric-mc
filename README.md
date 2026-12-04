@@ -21,7 +21,7 @@ brief user guide, [What's New](https://ustpc.github.io/electric-mc/whats-new/),
 release notes and privacy policy. The app's bundled What's New page works offline;
 **Download release notes** optionally retrieves the public
 [JSON feed](https://ustpc.github.io/electric-mc/releases.json) and displays it.
-These app changes are unreleased until the next extension release.
+The release reader is in source version 0.0.119; Chrome Web Store delivery may follow later.
 Website source and GitHub
 Pages setup: [website/README.md](website/README.md). Run `make site-check` to
 build and verify it, or `make site-serve` to preview it. `ZOLA` optionally

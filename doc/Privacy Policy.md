@@ -57,8 +57,8 @@ Its optional **Download release notes** button requests public release JSON from
 manuscript data or extension settings. GitHub receives the network request and
 IP address. Downloaded notes stay in the page's memory until it closes; they
 are displayed as text and never executed. Links to online documentation make
-ordinary website visits. These release-reader changes are unreleased until the
-next extension release.
+ordinary website visits. These release-reader changes are in source version
+0.0.119; Chrome Web Store delivery may follow later.
 
 ## 1. Planned backend data policy
 

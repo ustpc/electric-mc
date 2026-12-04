@@ -25,4 +25,8 @@ describe('whatsnew', () => {
     expect(releasesSince('0.0.100', '0.0.130', LIST).map((r) => r.version)).toEqual(['0.0.120', '0.0.110']);
     expect(releasesSince(undefined, '0.0.115', LIST).map((r) => r.version)).toEqual(['0.0.110']);
   });
+  it('announces the shipped release reader when updating from 0.0.118', () => {
+    expect(pageAfterInstall('update', '0.0.118', '0.0.119')).toBe('whatsnew.html?since=0.0.118');
+    expect(releasesSince('0.0.118', '0.0.119').map((r) => r.version)).toEqual(['0.0.119']);
+  });
 });
