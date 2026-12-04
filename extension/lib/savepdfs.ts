@@ -2,7 +2,7 @@
 // after another. Into Downloads: Chrome's downloads API, from the
 // background, each named <ID>.pdf and checked to be a PDF once it is saved
 // (anything else, such as MC's login page, is deleted again). Into a folder
-// picked in Settings (lib/downloaddir.ts): the bundled downloads page,
+// picked in Settings (lib/downloaddir.ts): the bundled savepdfs page,
 // which can use the folder's handle.
 
 import type { DownloadItem, DownloadResult } from './bulkdownload';

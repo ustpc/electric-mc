@@ -164,7 +164,7 @@ export default defineBackground(() => {
 
 /**
  * "Download all submissions": into Downloads from here, one after another;
- * into a folder picked in Settings through the bundled downloads page,
+ * into a folder picked in Settings through the bundled savepdfs page,
  * which alone can write there (lib/savepdfs.ts).
  */
 async function downloadAll(items: { id: string; url: string }[]): Promise<DownloadResult> {
@@ -172,7 +172,7 @@ async function downloadAll(items: { id: string; url: string }[]): Promise<Downlo
   if (dir) {
     const job = crypto.randomUUID();
     await chrome.storage.session.set({ [`dljob:${job}`]: items });
-    await chrome.tabs.create({ url: chrome.runtime.getURL(`downloads.html?job=${job}`), active: true });
+    await chrome.tabs.create({ url: chrome.runtime.getURL(`savepdfs.html?job=${job}`), active: true });
     return { saved: 0, failed: [], where: dir.name, inTab: true };
   }
   const r = await saveToDownloads(items);

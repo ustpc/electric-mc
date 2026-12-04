@@ -4,7 +4,7 @@
 // Access API instead. The folder's handle is kept in this browser's
 // IndexedDB (a handle can't go in chrome.storage); it holds no MC data.
 // Only extension pages can use it: the side panel picks the folder and the
-// bundled downloads page writes into it.
+// bundled savepdfs page writes into it.
 
 export type DirHandle = {
   name: string;
