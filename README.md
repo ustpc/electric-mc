@@ -17,11 +17,19 @@ Full feature list: [doc/FEATURES.md](doc/FEATURES.md). What changed in each
 version: [extension/CHANGELOG.md](extension/CHANGELOG.md).
 
 The [project website](https://ustpc.github.io/electric-mc/) has an overview,
-brief user guide, release notes and privacy policy. Website source and GitHub
+brief user guide, [What's New](https://ustpc.github.io/electric-mc/whats-new/),
+release notes and privacy policy. The app's bundled What's New page works offline;
+**Download release notes** optionally retrieves the public
+[JSON feed](https://ustpc.github.io/electric-mc/releases.json) and displays it.
+The release reader is in source version 0.0.119; Chrome Web Store delivery may follow later.
+Website source and GitHub
 Pages setup: [website/README.md](website/README.md). Run `make site-check` to
 build and verify it, or `make site-serve` to preview it. `ZOLA` optionally
 selects the Zola executable; `SITE_BASE_URL` optionally overrides the URL and
 path prefix for a website build. Neither variable contains a secret.
+`make install-browser` installs the Chromium version used by browser checks;
+`PLAYWRIGHT_BROWSERS_PATH` optionally selects its cache directory (not a secret).
+`make release-check` checks the built release page and real CORS transport.
 
 Whole-project source review: [2026-12-01 system audit](doc/audits/2026-12-01%20System%20audit.md).
 

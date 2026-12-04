@@ -1,0 +1,11 @@
+{# Pair synthetic screenshots with explicit before/after captions.
+   Native image links let readers inspect small MC controls at full size.
+   Dimensions reserve space before the below-the-fold images load.
+   Each image has a text alternative describing its relevant difference.
+   Asset paths use Zola's base URL so project Pages and local previews work. #}
+{% macro pair(name, before, after, width=1280, height=440) %}
+<div class="comparison">
+  <figure><a href="{{ get_url(path='screenshots/' ~ name ~ '-before.jpg') }}"><img src="{{ get_url(path='screenshots/' ~ name ~ '-before.jpg') }}" width="{{ width }}" height="{{ height }}" loading="lazy" alt="{{ before }}"></a><figcaption><strong>Before:</strong> {{ before }}</figcaption></figure>
+  <figure><a href="{{ get_url(path='screenshots/' ~ name ~ '-after.jpg') }}"><img src="{{ get_url(path='screenshots/' ~ name ~ '-after.jpg') }}" width="{{ width }}" height="{{ height }}" loading="lazy" alt="{{ after }}"></a><figcaption><strong>With Electric MC:</strong> {{ after }}</figcaption></figure>
+</div>
+{% endmacro pair %}

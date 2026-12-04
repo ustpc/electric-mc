@@ -1,5 +1,5 @@
 # Build the Zola website and validate the artifact on pull requests.
-# Only pushes to main or a manual main run may publish that artifact.
+# Only website/ pushes to main or a manual main run publish that artifact.
 # Deploy uses GitHub Pages' official artifact flow, with no gh-pages branch.
 # Release notes and privacy text are generated from the owning documents.
 # The build job has read-only access; only the deploy job can publish.
@@ -8,9 +8,10 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: ['website/**', 'extension/CHANGELOG.md', 'extension/package.json', 'extension/public/icon/128.png', 'doc/Privacy Policy.md', 'Makefile', '.github/workflows/pages.yml']
+    paths: ['website/**']
   pull_request:
-    paths: ['website/**', 'extension/CHANGELOG.md', 'extension/package.json', 'extension/public/icon/128.png', 'doc/Privacy Policy.md', 'Makefile', '.github/workflows/pages.yml']
+    branches: [main]
+    paths: ['website/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:

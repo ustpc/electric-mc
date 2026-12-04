@@ -4,6 +4,7 @@
 
 import { brokenProbes, NEEDS, type ProbeName, type ProbeStore } from '../../lib/probes';
 import { canKeepBackPages } from '../../lib/backcache';
+import { WHATS_NEW_URL, RELEASE_NOTES_URL } from '../../lib/releasefeed';
 import { render } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { buildExport, type Level, type LogEntry } from '../../lib/log';
@@ -873,6 +874,10 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
         <a href="#" onClick={(e) => { e.preventDefault(); void chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }); }}>Welcome and getting started</a>
         {' · '}
         <a href="#" onClick={(e) => { e.preventDefault(); void chrome.tabs.create({ url: chrome.runtime.getURL('whatsnew.html') }); }}>What's new</a>
+        {' · '}
+        <a href={WHATS_NEW_URL} target="_blank" rel="noreferrer">What's new online</a>
+        {' · '}
+        <a href={RELEASE_NOTES_URL} target="_blank" rel="noreferrer">Release notes online</a>
       </p>
       <h2 style="margin-top:12px">Stored data</h2>
       <p>Manuscripts you haven't viewed in 2 years are removed automatically.</p>

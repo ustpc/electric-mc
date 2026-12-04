@@ -1,0 +1,25 @@
+{# Public major-update summaries, shared with the extension's offline page.
+   Announcements have one canonical JSON source under website/data/.
+   Each summary links to the corresponding complete release notes.
+   Source and store versions are shown separately to explain delivery timing.
+   The structured feed is plain JSON and contains no executable content. #}
+{% extends "base.html" %}
+{% block title %}What's new | Electric MC{% endblock title %}
+{% block description %}{{ page.description }}{% endblock description %}
+{% block content %}
+{% set history = load_data(path="data/releases.toml") %}
+{% set latest = history.releases | first %}
+{% set announcements = load_data(path="data/announcements.json") %}
+{% set store = load_data(path="data/store.json") %}
+<article class="document">
+  <header class="document-heading"><p class="eyebrow">Electric MC updates</p><h1 id="content" tabindex="-1">What's new</h1><div class="prose">{{ page.content | safe }}</div></header>
+  <p>Latest source: <a href="{{ get_url(path='@/releases.md') }}#v{{ latest.version }}">{{ latest.version }}</a>. Latest checked Chrome Web Store version: <a href="{{ config.extra.install_url }}">{{ store.version }}</a> (checked {{ store.checked }}).</p>
+  {% for release in announcements.releases %}
+  <section class="release prose" id="v{{ release.version }}">
+    <header><h2>Version {{ release.version }}</h2><time datetime="{{ release.date }}">{{ release.date }}</time></header>
+    <ul>{% for item in release.items %}<li>{{ item }}</li>{% endfor %}</ul>
+    <a href="{{ get_url(path='@/releases.md') }}#v{{ release.version }}">Complete notes for {{ release.version }}</a>
+  </section>
+  {% endfor %}
+</article>
+{% endblock content %}

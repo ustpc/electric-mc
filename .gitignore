@@ -232,4 +232,5 @@ uv.lock
 /website/data/releases.toml
 /website/content/privacy.md
 /website/static/icon.png
+/website/static/releases.json
 /.tmp/

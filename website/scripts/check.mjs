@@ -52,6 +52,24 @@ const changelog = await readFile(new URL('../../extension/CHANGELOG.md', import.
 const releaseIds = ids(pages.get('releases/index.html'));
 for (const m of changelog.matchAll(/^## (\d+\.\d+\.\d+) /gm)) assert(releaseIds.has(`v${m[1]}`), `Missing release ${m[1]}`);
 assert(home.includes(`Version ${version}`), 'Homepage version differs from extension');
-for (const path of ['guide', 'releases']) assert(pages.get(`${path}/index.html`).includes('aria-current="page"'), `${path}: missing current-page indication`);
+for (const path of ['guide', 'releases', 'whats-new']) assert(pages.get(`${path}/index.html`).includes('aria-current="page"'), `${path}: missing current-page indication`);
+const feed = JSON.parse(await read('releases.json'));
+assert.equal(feed.schema_version, 1, 'Unsupported release feed schema');
+assert.equal(feed.source.version, version, 'Feed source differs from installed source');
+assert.equal(feed.source.date, feed.releases[0].date, 'Feed source date mismatch');
+const headings = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)\s*$/gm)];
+assert.equal(feed.releases.length, headings.length, 'Feed omits releases');
+for (const [i, h] of headings.entries()) {
+  const r = feed.releases[i];
+  assert.equal(r.version, h[1]);
+  assert.equal(r.date, h[2]);
+  assert.equal(r.notes, changelog.slice(h.index + h[0].length, headings[i + 1]?.index).trim(), `Feed changed notes for ${r.version}`);
+  assert(Array.isArray(r.highlights), 'Missing highlights array');
+}
+const announcements = JSON.parse(await readFile(new URL('../data/announcements.json', import.meta.url), 'utf8')).releases;
+for (const r of announcements) {
+  assert(ids(pages.get('whats-new/index.html')).has(`v${r.version}`), `Missing announcement ${r.version}`);
+  assert.deepEqual(feed.releases.find((v) => v.version === r.version).highlights, r.items);
+}
 assert(!/(?:@import|url\()\s*["']?https?:/i.test(await read('style.css')), 'Unexpected remote CSS asset');
 console.log(`Checked ${files.length} pages, local links and fragments, assets, and all release entries through ${version}`);

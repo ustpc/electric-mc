@@ -11,7 +11,7 @@
 # the production URL for a preview build. Neither variable contains a secret.
 ZOLA ?= zola
 SITE_BASE_URL ?=
-.PHONY: site-data site-build site-check site-serve
+.PHONY: site-data site-build site-check site-serve site-demo site-demo-build release-check
 
 site-data: ## Generate the website's release data and privacy page from their owning sources
 	node website/scripts/prepare.mjs
@@ -25,6 +25,15 @@ site-check: site-build ## Check Markdown links and the built site's links, asset
 
 site-serve: site-data ## Preview the website at http://127.0.0.1:1111
 	$(ZOLA) --root website serve --interface 127.0.0.1 --base-url http://127.0.0.1
+
+site-demo-build: site-data ## Build local-only synthetic fixtures using the extension's installed dependencies
+	node website/scripts/demo.mjs --build
+
+site-demo: site-data ## Serve synthetic screenshot fixtures at http://127.0.0.1:1112
+	node website/scripts/demo.mjs
+
+release-check: site-data ## Check the built app's offline page and real CORS transport
+	$(MAKE) --no-print-directory -C extension test-releases
 
 mc-queue:
 	@uv run tools/mc-watch/mc_queue.py $(USERID) $(ARGS)
