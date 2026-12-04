@@ -44,7 +44,7 @@ switch (feature) {
     page.classList.add('mc-radio-example');
     // Keep option text outside <label>: MC's missing label association is the
     // behavior this comparison demonstrates. aria-labelledby names each radio.
-    page.innerHTML = `<fieldset><legend><span class="mc-collapse" aria-hidden="true">−</span>Co-Chair Recommends</legend><table>${['Accept', 'Minor Revision', 'Major Revision', 'Reject & Resubmit', 'Reject'].map((choice, index) => `<tr><td><input type="radio" name="decision" value="${index}" aria-labelledby="choice-${index}"></td><td id="choice-${index}">${choice.replace('&', '&amp;')}</td></tr>`).join('')}</table></fieldset><h2 class="mc-comments">Comments</h2><label class="mc-comment-label" for="comments">Confidential Comments to the EIC</label><textarea id="comments" name="comments"></textarea>`;
+    page.innerHTML = `<fieldset><legend><span class="mc-collapse" aria-hidden="true">−</span>Co-Chair Recommends</legend><table>${['Accept', 'Minor Revision', 'Major Revision', 'Reject & Resubmit', 'Reject'].map((choice, index) => `<tr><td><input type="radio" name="decision" value="${index}" aria-labelledby="choice-${index}"></td><td id="choice-${index}">${choice.replaceAll('&', '&amp;')}</td></tr>`).join('')}</table></fieldset><h2 class="mc-comments">Comments</h2><label class="mc-comment-label" for="comments">Confidential Comments to the EIC</label><textarea id="comments" name="comments"></textarea>`;
     if (after) watchRadioRows(document, () => true);
     page.addEventListener('click', (event) => {
       const target = event.target;
