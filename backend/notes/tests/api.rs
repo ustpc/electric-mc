@@ -1,11 +1,15 @@
 // The notes protocol end to end against the in-memory store: registration,
 // signed requests, title checks, edit and delete rules, and bans.
-// Synthetic people and manuscript IDs only.
+// Each synthetic browser generates a separate P-256 key using the library's
+// OS-backed Generate API and signs requests in WebCrypto's raw r||s format.
+// Tests exercise the real protocol handler without an AWS connection.
+// All people, manuscript IDs and note contents are invented.
 
 use base64::Engine as _;
 use emc_notes::{handle, key_id_of, title_mac, Config, MemStore, Store};
 use p256::ecdsa::signature::Signer;
 use p256::ecdsa::{Signature, SigningKey};
+use p256::elliptic_curve::Generate;
 use p256::pkcs8::EncodePublicKey;
 use serde_json::{json, Value};
 
@@ -21,7 +25,7 @@ struct Browser {
 
 impl Browser {
     fn new() -> Browser {
-        let key = SigningKey::random(&mut rand_core::OsRng);
+        let key = SigningKey::generate();
         let spki = key
             .verifying_key()
             .to_public_key_der()

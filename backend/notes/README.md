@@ -67,6 +67,11 @@ cargo run --example local                    # in-memory server on http://127.0.
 Set **Settings > Notes server** in the side panel to the local address to
 try it with the extension.
 
+The protocol tests use independent OS-generated test keys through p256's
+`Generate` API. They check a fixed browser WebCrypto signature and reject
+altered messages. Known-answer checks compare HMAC and key-ID results with
+Python values. All fixtures are synthetic.
+
 ## Deploy (from the Mac)
 
 Needs the AWS CLI signed in to account 075439264285 (region us-east-2) and

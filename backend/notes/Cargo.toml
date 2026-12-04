@@ -26,8 +26,7 @@ tokio = { version = "1", features = ["macros", "rt"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "net", "io-util"] }
-p256 = { version = "0.14", features = ["ecdsa", "pkcs8"] }
-rand_core = { version = "0.6", features = ["getrandom"] }
+p256 = { version = "0.14", features = ["ecdsa", "pkcs8", "getrandom"] }
 
 [profile.release]
 opt-level = "z"
