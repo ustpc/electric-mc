@@ -2,7 +2,7 @@
    Brown connects the site to the extension's page annotations.
    Fluid grids and wrapping navigation serve narrow and wide screens.
    Reading columns keep guides and long release notes comfortable.
-   Native links, visible focus and landmarks need no client-side script. */
+   Native landmarks and focus styles also support the screenshot dialog. */
 :root { color-scheme: light; --ink: #202a32; --muted: #52616b; --brown: #92400e; --line: #d9e1e5; --pale: #f3f6f8; }
 * { box-sizing: border-box; }
 html { scroll-padding-block-start: 1rem; }
@@ -50,9 +50,18 @@ nav a { display: inline-block; padding-block: .4rem; }
 .feature + .feature { border-block-start: 1px solid var(--line); padding-block-start: 2rem; }
 .comparison { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; }
 .comparison figure, .screenshot { margin: 0; min-inline-size: 0; }
-.comparison a, .screenshot a { display: block; border: 1px solid var(--line); background: var(--pale); }
+.comparison a, .screenshot a, .screenshot-trigger { display: block; border: 1px solid var(--line); background: var(--pale); }
+.screenshot-trigger { inline-size: 100%; padding: 0; cursor: zoom-in; }
 .comparison img, .screenshot img { display: block; inline-size: 100%; block-size: auto; }
 .comparison figcaption, .screenshot figcaption { margin-block-start: .6rem; color: var(--muted); font-size: .875rem; line-height: 1.5; }
+.image-viewer { max-inline-size: calc(100vw - 2rem); max-block-size: calc(100dvh - 2rem); padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; color: var(--ink); }
+.image-viewer:modal { overscroll-behavior: contain; }
+.image-viewer::backdrop { background: #101820d9; overflow: hidden; overscroll-behavior: contain; }
+.image-viewer form { position: sticky; inset-block-start: 0; display: flex; justify-content: flex-end; margin: 0 0 .75rem; background: #fff; }
+.image-viewer button { min-block-size: 44px; padding: .4rem .8rem; border: 1px solid var(--brown); border-radius: .25rem; background: #fff; color: var(--brown); font: inherit; cursor: pointer; }
+.image-viewer figure { margin: 0; }
+.image-viewer img { display: block; max-inline-size: 100%; max-block-size: calc(100dvh - 12rem); inline-size: auto; block-size: auto; object-fit: contain; margin-inline: auto; }
+.image-viewer figcaption { max-inline-size: 85ch; margin-block-start: .75rem; color: var(--muted); font-size: .875rem; }
 .release-channels { display: grid; gap: 2.5rem; }
 .closing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 6vw, 5rem); padding-block: 3rem 5rem; border-block-start: 1px solid var(--line); }
 .latest { min-inline-size: 0; overflow-wrap: anywhere; border-inline-start: 3px solid var(--brown); padding-inline-start: 1.5rem; }
