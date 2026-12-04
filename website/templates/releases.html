@@ -10,6 +10,7 @@
 {% set history = load_data(path="data/releases.toml") %}
 <article class="document">
   <header class="document-heading"><p class="eyebrow">What's new</p><h1 id="content" tabindex="-1">Release notes</h1><div class="prose">{{ page.content | safe }}</div></header>
+  <p><a href="{{ get_url(path='@/whats-new.md') }}">Major-update highlights</a> · <a href="{{ get_url(path='releases.json') }}">Structured release feed (JSON)</a></p>
   {% for release in history.releases %}
   <section class="release prose" id="v{{ release.version }}">
     <header><h2><a href="#v{{ release.version }}">{{ release.version }}</a></h2><time datetime="{{ release.date }}">{{ release.date }}</time></header>

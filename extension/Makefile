@@ -1,7 +1,8 @@
 # Everyday commands for the Electric MC extension. Run "make" for the list.
+# PLAYWRIGHT_BROWSERS_PATH optionally selects the browser cache; no secret.
 
 .DEFAULT_GOAL := help
-.PHONY: help update install build test test-real lint coverage typecheck check dev zip store clean ae-profiles install-log-host uninstall-log-host
+.PHONY: help update install install-browser build test test-real test-releases lint coverage typecheck check dev zip store clean ae-profiles install-log-host uninstall-log-host
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-20s %s\n", $$1, $$2}'
@@ -18,6 +19,9 @@ node_modules/.package-lock.json: package.json package-lock.json
 
 install: node_modules/.package-lock.json ## Install packages if they changed
 
+install-browser: install ## Install the Chromium version used by browser checks
+	npx playwright install chromium
+
 build: install ## Build into build/chrome-mv3 (then reload it in chrome://extensions)
 	npm run build
 
@@ -27,6 +31,9 @@ test: install ## Run the tests, then the local-only tests on real MC data in ../
 
 test-real: install ## Only the local tests on real MC data in ../var (tests-real/README.md)
 	npm run test:real
+
+test-releases: build ## Packaged release page and ordinary CORS; run make release-check at repository root
+	node tools/e2e/release-check.mjs
 
 lint: install ## Oxlint with type-aware rules (tsgolint, .oxlintrc.json)
 	npm run lint

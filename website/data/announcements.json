@@ -1,0 +1,13 @@
+{
+  "releases": [
+    {
+      "version": "0.0.118",
+      "date": "2026-11-30",
+      "items": [
+        "Works better on journals other than CACM: moving the page title to the top no longer touches editor forms, such as a decision form with a long review.",
+        "A Welcome page when you install E-MC, and this What’s New page after major updates. Both are in Settings.",
+        "Team window: links to each section stay in view beside the tabs, and clicking a manuscript under an editor opens it in your Manuscript Central tab."
+      ]
+    }
+  ]
+}

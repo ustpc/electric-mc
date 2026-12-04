@@ -17,7 +17,7 @@ There is no Electric MC account to create. Your journal's existing MC permission
 
 Electric MC widens the page, replaces many picture buttons with readable text, and gives tabs useful titles. Revisions stand out in bold on a light yellow background. Click a manuscript ID in a queue to use its **Take Action** control.
 
-The **Page** tab shows details read from the page you have open. **Seen** is a searchable list built from pages visited in this browser; it is not a complete journal database. Earlier-version AE names and milestones appear after you open those versions yourself.
+The **Page** tab shows details read from the page you have open. **Seen** is a searchable list built from pages visited in this browser; it is not a complete journal database. Click a manuscript ID in Seen to open its latest observed version through MC's search; the active MC page must have a search box. Earlier-version AE names and milestones appear after you open those versions yourself.
 
 PDFs open at 150% by default. **Settings → Page layout → Open PDFs at** changes that. The word count estimates the article's body text, excluding recognized cover pages, line numbers and references. Check the count's explanation: scans and unusual layouts can limit it.
 

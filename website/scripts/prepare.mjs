@@ -10,6 +10,8 @@ const root = new URL('../../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
 const changelog = await read('extension/CHANGELOG.md');
 const { version } = JSON.parse(await read('extension/package.json'));
+const announcements = JSON.parse(await read('website/data/announcements.json')).releases;
+const store = JSON.parse(await read('website/data/store.json'));
 const headers = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)\s*$/gm)];
 if (!headers.length || headers.length !== (changelog.match(/^## /gm) ?? []).length) throw new Error('Invalid release headings');
 const seen = new Set();
@@ -22,6 +24,13 @@ const releases = headers.map((h, i) => {
   return { version: h[1], date: h[2], notes };
 });
 if (releases[0].version !== version) throw new Error('Newest changelog entry must match extension/package.json');
+const announced = new Set();
+for (const r of announcements) {
+  if (announced.has(r.version) || !releases.some((v) => v.version === r.version && v.date === r.date)) throw new Error(`Invalid announcement ${r.version}`);
+  if (!Array.isArray(r.items) || !r.items.length || !r.items.every((s) => typeof s === 'string' && s.trim())) throw new Error(`Invalid highlights for ${r.version}`);
+  announced.add(r.version);
+}
+if (!releases.some((r) => r.version === store.version) || !/^\d{4}-\d{2}-\d{2}$/.test(store.updated) || !/^\d{4}-\d{2}-\d{2}$/.test(store.checked)) throw new Error('Invalid Chrome Web Store metadata');
 const toml = releases.map((r) => `[[releases]]\n${Object.entries(r).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join('\n')}\n`).join('\n');
 await mkdir(new URL('website/data/', root), { recursive: true });
 await writeFile(new URL('website/data/releases.toml', root), toml);
@@ -30,5 +39,7 @@ const policy = (await read('doc/Privacy Policy.md'))
   .replace(/\]\((planning\/[^)]+)\)/g, '](' + 'https://github.com/ustpc/electric-mc/blob/main/doc/$1)');
 await writeFile(new URL('website/content/privacy.md', root), `+++\ntitle = "Privacy policy"\ndescription = "What Electric MC reads, stores and shares, and your choices."\ntemplate = "page.html"\n+++\n\n${policy}`);
 await mkdir(new URL('website/static/', root), { recursive: true });
+const feed = { schema_version: 1, source: { version, date: releases[0].date }, store, releases: releases.map((r) => ({ ...r, highlights: announcements.find((a) => a.version === r.version)?.items ?? [] })) };
+await writeFile(new URL('website/static/releases.json', root), JSON.stringify(feed, null, 2) + '\n');
 await copyFile(new URL('extension/public/icon/128.png', root), new URL('website/static/icon.png', root));
 console.log(`Prepared ${releases.length} releases through ${version} and the privacy policy in ${fileURLToPath(new URL('website/', root))}`);

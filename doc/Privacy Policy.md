@@ -1,6 +1,6 @@
 # Electric MC Privacy Policy
 
-Status: draft; current-behavior clarification reviewed 2026-12-01. This page explains, in plain language, what
+Status: draft; current-behavior clarification reviewed 2026-12-03. This page explains, in plain language, what
 Electric MC collects, where it is kept, who can see it, and what it never
 does. It is updated whenever a design decision changes any of this. The
 technical details are in the design documents linked from each section.
@@ -32,7 +32,7 @@ automatically, with your notes on them, and **Clear all data** in Settings
 removes all of it at once (extension 0.0.30), including, since 0.0.79, the
 activity times and this browser's note-signing keys.
 
-The one exception is **shared notes** (extension 0.0.40), and only if you
+Sharing manuscript data requires **shared notes** (extension 0.0.40), and only if you
 enter a notes server address in Settings. Without one, notes stay in your
 browser as before. See section 5.1.
 
@@ -51,6 +51,14 @@ Clarivate, Silverchair, or any AI company.
 with no client scripts, analytics or access to extension data. GitHub logs
 visitors' IP addresses for security purposes, as described in its
 [Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
+The bundled What's New page works offline and makes no request when opened.
+Its optional **Download release notes** button requests public release JSON from
+`https://ustpc.github.io/electric-mc/releases.json`, without cookies, referrer,
+manuscript data or extension settings. GitHub receives the network request and
+IP address. Downloaded notes stay in the page's memory until it closes; they
+are displayed as text and never executed. Links to online documentation make
+ordinary website visits. These release-reader changes are unreleased until the
+next extension release.
 
 ## 1. Planned backend data policy
 
@@ -411,6 +419,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-03 | Documented the optional, user-requested public release-note download: no cookies, referrer or manuscript information; offline summaries remain bundled. |
 | 2026-12-01 | Clarified current versus planned features, optional-server limitations, confidential full logs, parsed field excerpts, two-hour run expiry and copies outside Clear all data. Added a static documentation website designed for GitHub Pages with no scripts, remote assets or analytics; visiting it gives it no access to extension or MC data. |
 | 2026-10-18 | First draft. Added AE recruitment, on-device-only AI and vector matching, and co-chair-only emails. Preferences sync through the Chrome profile (extension 0.2.6); manuscript data stays local. |
 | 2026-10-19 | Added "Current release": the published extension has no backend and sends nothing off the device. |

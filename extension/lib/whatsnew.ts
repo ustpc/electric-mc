@@ -1,10 +1,12 @@
 // The Welcome page (on first install) and the What's New page (after an
-// update that brings something worth telling people about). Both pages ship
-// in the extension, so their text always matches the installed version,
-// they work offline, and opening them tells nobody anything.
+// update that brings something worth telling people about). Announcements
+// share a JSON source with the public website and ship in the extension,
+// so the installed version's summaries work offline without a network request.
 //
 // Only the releases listed in MAJOR are announced: an update opens What's New
 // when it crosses one of them, and stays quiet for the small ones in between.
+
+import announcements from '../../website/data/announcements.json';
 
 export interface Release {
   version: string;
@@ -13,17 +15,7 @@ export interface Release {
 }
 
 /** Releases worth a What's New page, newest first. Add one only for changes people will notice. */
-export const MAJOR: Release[] = [
-  {
-    version: '0.0.118',
-    date: '2026-11-30',
-    items: [
-      'Works better on journals other than CACM: moving the page title to the top no longer touches editor forms, such as a decision form with a long review.',
-      'A Welcome page when you install E-MC, and this What’s New page after major updates. Both are in Settings.',
-      'Team window: links to each section stay in view beside the tabs, and clicking a manuscript under an editor opens it in your Manuscript Central tab.',
-    ],
-  },
-];
+export const MAJOR: Release[] = announcements.releases;
 
 /** -1, 0 or 1, comparing dotted version numbers ("0.0.99" < "0.0.100"). */
 export function compareVersions(a: string, b: string): number {

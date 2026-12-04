@@ -19,3 +19,8 @@ li { margin: 6px 0; }
 .date { color: var(--muted); font-size: 13px; font-weight: normal; margin-left: 8px; }
 .muted { color: var(--muted); font-size: 13px; }
 b.emc { color: var(--emc); }
+button, select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: 4px; padding: 6px 10px; max-width: 100%; }
+button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .65; }
+.release-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+[role="alert"] { border-left: 3px solid var(--emc); padding-left: 12px; }
