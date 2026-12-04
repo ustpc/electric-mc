@@ -1,6 +1,6 @@
 # Electric MC Privacy Policy
 
-Status: draft; current-behavior clarification reviewed 2026-12-03. This page explains, in plain language, what
+Status: draft; current-behavior clarification reviewed 2026-12-04. This page explains, in plain language, what
 Electric MC collects, where it is kept, who can see it, and what it never
 does. It is updated whenever a design decision changes any of this. The
 technical details are in the design documents linked from each section.
@@ -47,8 +47,10 @@ Manuscripts), with an optional notes-server implementation that can be
 deployed to Amazon Web Services. The implementation is not operated by
 Clarivate, Silverchair, or any AI company.
 
-**Public documentation website.** The site is designed for GitHub Pages,
-with no client scripts, analytics or access to extension data. GitHub logs
+**Public documentation website.** The site is designed for GitHub Pages.
+Its homepage uses a local script to enlarge synthetic screenshots in a dialog;
+the script and images come from the same site. It adds no analytics, storage,
+third-party code or access to extension or MC data. GitHub logs
 visitors' IP addresses for security purposes, as described in its
 [Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
 The bundled What's New page works offline and makes no request when opened.
@@ -419,6 +421,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-04 | Added a local screenshot viewer to the public website; no analytics, storage, third-party code or extension/MC access. |
 | 2026-12-03 | Documented the optional, user-requested public release-note download: no cookies, referrer or manuscript information; offline summaries remain bundled. |
 | 2026-12-01 | Clarified current versus planned features, optional-server limitations, confidential full logs, parsed field excerpts, two-hour run expiry and copies outside Clear all data. Added a static documentation website designed for GitHub Pages with no scripts, remote assets or analytics; visiting it gives it no access to extension or MC data. |
 | 2026-10-18 | First draft. Added AE recruitment, on-device-only AI and vector matching, and co-chair-only emails. Preferences sync through the Chrome profile (extension 0.2.6); manuscript data stays local. |

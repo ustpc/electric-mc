@@ -32,8 +32,10 @@ affect the site. `site-serve` uses Zola's local URL, which it prints when ready.
 - Check the public Chrome Web Store listing before updating `data/store.json`.
   Record its version, update date and the date checked. Source versions and store
   availability are separate; the build does not infer store approval from a tag.
-- The icon is copied from `extension/public/icon/128.png`. The other assets are
-  local; no analytics, scripts, third-party fonts or external images are loaded.
+- The icon is copied from `extension/public/icon/128.png`. All assets are local.
+  The homepage loads only `image-viewer.js`; no analytics, third-party code,
+  third-party fonts or external images are loaded. Artifact checks permit that
+  one local module and reject other scripts or inline code.
 
 The generated data, privacy page, icon and `public/` are ignored. Restart the
 preview after changing an owning source outside `website/` so it is regenerated.
@@ -66,6 +68,12 @@ GitHub Pages supplies public CORS headers; the app uses ordinary CORS fetches
 rather than requesting another extension host permission.
 
 ## Synthetic screenshots
+
+Clicking a homepage screenshot opens a native modal viewer. Close it with the
+visible Close button, Escape, or a click outside the viewer. The browser manages
+focus and returns it to the thumbnail. A bounds-checked fallback supplies outside
+clicks where `closedby` is unavailable. Without JavaScript or native dialog
+support, the original JPEG links remain usable.
 
 The homepage screenshots are browser captures of the invented fixtures in
 `examples/`, using the extension's actual restyling, buttons, arrows, radio-row,

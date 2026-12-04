@@ -1,7 +1,7 @@
 // Validate the actual Zola artifact rather than only its source templates.
 // Check local links, fragments and assets under the configured project path.
 // Ensure every changelog version appears and the guide has current-page state.
-// Catch accidental executable content or remote assets on this static site.
+// Permit only the homepage's local viewer module; reject other executable content.
 // The root site-check target runs this after a successful production build.
 import assert from 'node:assert/strict';
 import { readFile, readdir, stat } from 'node:fs/promises';
@@ -24,10 +24,24 @@ if (!base.pathname.endsWith('/')) base.pathname += '/';
 const files = (await readdir(root, { recursive: true })).filter((p) => p.endsWith('.html'));
 const pages = new Map(await Promise.all(files.map(async (p) => [p, await read(p)])));
 const ids = (html) => new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => decode(m[1])));
+function checkScripts(file, html) {
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+  const expectedScripts = file === 'index.html' ? 1 : 0;
+  assert.equal((html.match(/<script\b/gi) ?? []).length, expectedScripts, `${file}: unexpected script`);
+  assert.equal(scripts.length, expectedScripts, `${file}: malformed script`);
+  for (const [, attributes, body] of scripts) {
+    assert.equal(body.trim(), '', `${file}: inline script`);
+    const source = /^\s+type="module"\s+src="([^"]+)"\s*$/.exec(attributes);
+    assert(source, `${file}: unexpected script attributes`);
+    const url = new URL(decode(source[1]), base);
+    assert.equal(url.origin, base.origin, `${file}: remote script`);
+    assert.equal(url.pathname, new URL('image-viewer.js', base).pathname, `${file}: unexpected module`);
+  }
+}
 for (const [file, html] of pages) {
   assert.equal((html.match(/<h1\b/g) ?? []).length, 1, `${file}: one h1 required`);
   assert.equal((html.match(/<main\b/g) ?? []).length, 1, `${file}: one main required`);
-  assert(!/<script\b/i.test(html), `${file}: unexpected script`);
+  checkScripts(file, html);
   const here = new URL(file === 'index.html' ? '' : file.replace(/index\.html$/, ''), base);
   for (const m of html.matchAll(/\b(href|src)="([^"]+)"/g)) {
     const url = new URL(decode(m[2]), here);
@@ -72,4 +86,15 @@ for (const r of announcements) {
   assert.deepEqual(feed.releases.find((v) => v.version === r.version).highlights, r.items);
 }
 assert(!/(?:@import|url\()\s*["']?https?:/i.test(await read('style.css')), 'Unexpected remote CSS asset');
-console.log(`Checked ${files.length} pages, local links and fragments, assets, and all release entries through ${version}`);
+// The viewer exception must not admit remote, inline, additional or malformed code.
+const moduleTag = home.match(/<script\b[\s\S]*?<\/script>/i)[0];
+for (const invalid of [
+  '<script type="module" src="https://example.org/image-viewer.js"></script>',
+  moduleTag.replace('</script>', 'void 0;</script>'),
+  moduleTag.replace('image-viewer.js', 'other.js'),
+  moduleTag + moduleTag,
+  moduleTag.replace('type="module"', 'type="module" onload="void 0"'),
+  moduleTag.replace('</script>', ''),
+]) assert.throws(() => checkScripts('index.html', home.replace(moduleTag, invalid)));
+assert.throws(() => checkScripts('guide/index.html', home));
+console.log(`Checked ${files.length} pages, local links and fragments, assets, viewer script policy, and all release entries through ${version}`);
