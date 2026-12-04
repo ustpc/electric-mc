@@ -48,10 +48,12 @@ function App() {
             <p>Chrome needs your permission to save into <b>{st.dir.name}</b>.</p>
             <p>
               <button
-                onClick={async () => {
-                  const ok = (await st.dir.requestPermission?.({ mode: 'readwrite' })) === 'granted';
-                  if (ok) void run(st.dir, st.items);
-                  else setSt({ kind: 'error', text: `Chrome didn’t allow saving into ${st.dir.name}.` });
+                onClick={() => {
+                  const { dir, items } = st;
+                  void Promise.resolve(dir.requestPermission?.({ mode: 'readwrite' })).then((p) => {
+                    if (p === 'granted') void run(dir, items);
+                    else setSt({ kind: 'error', text: `Chrome didn’t allow saving into ${dir.name}.` });
+                  });
                 }}
               >
                 Allow saving into {st.dir.name}
