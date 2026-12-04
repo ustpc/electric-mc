@@ -33,6 +33,8 @@ export default defineConfig({
     // Test builds may also write a live log file through tools/log-host.
     permissions: ['storage', 'sidePanel', 'downloads', 'tabs', 'contextMenus', ...(STORE ? [] : ['nativeMessaging', 'declarativeNetRequestWithHostAccess'])],
     host_permissions: ['https://*.manuscriptcentral.com/*'],
+    // The project's website (the store listing points there too).
+    homepage_url: 'https://ustpc.github.io/electric-mc/',
     icons: { 16: 'icon/16.png', 32: 'icon/32.png', 48: 'icon/48.png', 128: 'icon/128.png' },
     action: {
       default_title: `Electric MC v${pkg.version}`,

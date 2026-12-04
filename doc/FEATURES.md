@@ -50,6 +50,10 @@ pitch to associate editors.
   so you always know what came from MC and what came from us.
 - **One switch per site.** Right-click the toolbar icon, or use the
   side panel, to turn Electric MC off for a site.
+- **The website, one click away.** Right-click the toolbar icon for "View
+  E-MC website", or use the link at the top of the side panel:
+  https://ustpc.github.io/electric-mc/ has the guide, release notes and
+  privacy policy.
 - **A side panel only where it belongs.** Everything known about the
   manuscript on screen, which pops out into its own window. It shows on
   MC tabs only and stays out of the way on every other site.

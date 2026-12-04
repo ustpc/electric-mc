@@ -4,7 +4,7 @@
 
 import { brokenProbes, NEEDS, type ProbeName, type ProbeStore } from '../../lib/probes';
 import { canKeepBackPages } from '../../lib/backcache';
-import { WHATS_NEW_URL, RELEASE_NOTES_URL } from '../../lib/releasefeed';
+import { WEBSITE_URL, WHATS_NEW_URL, RELEASE_NOTES_URL } from '../../lib/releasefeed';
 import { render } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { buildExport, type Level, type LogEntry } from '../../lib/log';
@@ -240,6 +240,7 @@ function App() {
         </div>
         <div class="row" style="margin-top:6px">
           <SiteSwitch url={url} />
+          <a href={`${WEBSITE_URL}/`} target="_blank" rel="noreferrer" style="margin-left:auto" title="Guide, release notes and privacy policy">E-MC website</a>
         </div>
         <StaleTab tabId={tabId} url={url} />
         <McChanged />
@@ -906,6 +907,8 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
         <a href="#" onClick={(e) => { e.preventDefault(); void chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }); }}>Welcome and getting started</a>
         {' · '}
         <a href="#" onClick={(e) => { e.preventDefault(); void chrome.tabs.create({ url: chrome.runtime.getURL('whatsnew.html') }); }}>What's new</a>
+        {' · '}
+        <a href={`${WEBSITE_URL}/`} target="_blank" rel="noreferrer">E-MC website</a>
         {' · '}
         <a href={WHATS_NEW_URL} target="_blank" rel="noreferrer">What's new online</a>
         {' · '}

@@ -6,6 +6,7 @@
 
 import { pageAfterInstall } from '../lib/whatsnew';
 import { downloadDir } from '../lib/downloaddir';
+import { WEBSITE_URL } from '../lib/releasefeed';
 import { saveToDownloads } from '../lib/savepdfs';
 import type { DownloadResult } from '../lib/bulkdownload';
 import { defineBackground } from 'wxt/utils/define-background';
@@ -58,9 +59,14 @@ export default defineBackground(() => {
     if (page) bg(chrome.tabs.create({ url: chrome.runtime.getURL(page) }).then(() => {}));
     // Right-click the toolbar icon to switch the extension off or on for this site.
     chrome.contextMenus.create({ id: MENU_TOGGLE, title: 'Turn off on this site', contexts: ['action'] }, () => void chrome.runtime.lastError);
+    chrome.contextMenus.create({ id: MENU_WEBSITE, title: 'View E-MC website', contexts: ['action'] }, () => void chrome.runtime.lastError);
   });
 
   chrome.contextMenus.onClicked.addListener((info, tab) => {
+    if (info.menuItemId === MENU_WEBSITE) {
+      bg(chrome.tabs.create({ url: `${WEBSITE_URL}/` }).then(() => {}));
+      return;
+    }
     if (info.menuItemId !== MENU_TOGGLE || !tab?.url) return;
     bg((async () => {
       const host = new URL(tab.url!).hostname;
@@ -181,6 +187,7 @@ async function downloadAll(items: { id: string; url: string }[]): Promise<Downlo
 }
 
 const MENU_TOGGLE = 'toggle-site';
+const MENU_WEBSITE = 'website';
 const ICON = (dir: string) => ({ 16: `${dir}/16.png`, 32: `${dir}/32.png`, 48: `${dir}/48.png`, 128: `${dir}/128.png` });
 
 /** Add roles seen on a site; roles are never forgotten (except by Clear all data). */

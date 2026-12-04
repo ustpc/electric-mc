@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.121 (2026-12-04)
+
+- The E-MC website (https://ustpc.github.io/electric-mc/) is one click away: "View E-MC website" when you right-click the toolbar icon, an "E-MC website" link at the top of the side panel and in Settings > About, and the manifest's homepage (Chrome's own extension details link to it). No new permissions: the right-click menu was already there.
+- Store listing doc: the homepage is now the website.
+
 ## 0.0.120 (2026-12-04)
 
 - New: "Download all submissions" on MC's manuscript lists. A button to the right of "Export to CSV", and a "[ Download … ]" link to the right of the list's title ("Awaiting AE Assignment"), save the PDF of every row that has a View Submission link, one after another, each named `<ID>.pdf`. The words follow the count: "Download 1 submission", "Download both submissions", "Download 7 submissions". Neither appears when the list has nothing to download. Only the rows MC is showing are counted; to get them all, show all rows in MC's "Manuscripts 1-10 of N" control first.
