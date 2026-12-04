@@ -19,6 +19,8 @@ Electric MC widens the page, replaces many picture buttons with readable text, a
 
 The **Page** tab shows details read from the page you have open. **Seen** is a searchable list built from pages visited in this browser; it is not a complete journal database. Click a manuscript ID in Seen to open its latest observed version through MC's search; the active MC page must have a search box. Earlier-version AE names and milestones appear after you open those versions yourself.
 
+To get every submission on a list at once, use **Download N submissions** beside the list's title or next to **Export to CSV**. Electric MC opens each submission's View Submission page in a background tab, saves the PDF as `<ID>.pdf` and closes the tab, half a second apart; you'll see tabs open and close. Files go to Downloads unless you pick a folder with **Settings → Set download directory**. Only the rows MC is showing are downloaded: choose to show all rows in MC's **Manuscripts** control first.
+
 PDFs open at 150% by default. **Settings → Page layout → Open PDFs at** changes that. The word count estimates the article's body text, excluding recognized cover pages, line numbers and references. Check the count's explanation: scans and unusual layouts can limit it.
 
 ## Know which actions are automatic
