@@ -7,7 +7,7 @@
 import { pageAfterInstall } from '../lib/whatsnew';
 import { downloadDir } from '../lib/downloaddir';
 import { WEBSITE_URL } from '../lib/releasefeed';
-import { runDownloadAll, saveToDownloads } from '../lib/savepdfs';
+import { runDownloadAll, saveToDownloads, startDownloadAll } from '../lib/savepdfs';
 import { PdfTabs } from '../lib/pdftabs';
 import type { DownloadResult } from '../lib/bulkdownload';
 import { defineBackground } from 'wxt/utils/define-background';
@@ -129,8 +129,13 @@ export default defineBackground(() => {
       return true; // reply comes later
     }
     if (msg.type === 'download-all') {
-      downloadAll(msg.items).then(reply, (e: unknown) => reply({ saved: 0, failed: msg.items.map((i) => i.id), where: '', error: String(e) } satisfies DownloadResult));
-      return true; // reply when the PDFs are saved
+      // Answer at once and report the result to the tab later: a batch can
+      // take longer than the five minutes Chrome allows one message.
+      reply({ started: true });
+      void startDownloadAll(msg.items, downloadAll, (result) => {
+        if (tabId !== undefined) chrome.tabs.sendMessage(tabId, { type: 'download-all-done', job: msg.job, result } satisfies Msg, { frameId: sender.frameId ?? 0 }).catch(() => {});
+      });
+      return false;
     }
     if (msg.type === 'parsed' && tabId !== undefined) {
       bg(onParsed(tabId, msg.result, msg.reason, msg.title));

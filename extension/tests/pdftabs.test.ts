@@ -44,7 +44,7 @@ describe('PdfTabs', () => {
   });
 });
 
-import { runDownloadAll } from '../lib/savepdfs';
+import { runDownloadAll, startDownloadAll } from '../lib/savepdfs';
 
 describe('runDownloadAll', () => {
   const base = () => {
@@ -79,5 +79,14 @@ describe('runDownloadAll', () => {
   it('says so when no tab showed a PDF', async () => {
     const r = await runDownloadAll([{ id: 'A-2', url: 'https://mc/bad' }], base());
     expect(r.error).toMatch(/no PDF/);
+  });
+});
+
+describe('startDownloadAll', () => {
+  it('reports the result, or the error as a failed result', async () => {
+    const got: unknown[] = [];
+    await startDownloadAll([{ id: 'A-1', url: 'u' }], async () => ({ saved: 1, failed: [], where: 'Downloads' }), (r) => got.push(r));
+    await startDownloadAll([{ id: 'A-2', url: 'u' }], async () => { throw new Error('boom'); }, (r) => got.push(r));
+    expect(got).toEqual([{ saved: 1, failed: [], where: 'Downloads' }, { saved: 0, failed: ['A-2'], where: '', error: 'Error: boom' }]);
   });
 });

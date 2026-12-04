@@ -64,10 +64,27 @@ export async function saveToDownloads(
   return { saved, failed, where: 'Downloads' };
 }
 
+type Folder = { getFileHandle(name: string, o?: { create?: boolean }): Promise<{ createWritable(): Promise<{ write(d: Blob): Promise<void>; close(): Promise<void> }> }> };
+
+/** A name not yet used in the folder: <ID>.pdf, else <ID> (1).pdf, … (never overwrite a PDF someone may have annotated). */
+export async function freeName(dir: Folder, name: string): Promise<string> {
+  const stem = name.replace(/\.pdf$/, '');
+  for (let n = 0; n < 1000; n++) {
+    const candidate = n ? `${stem} (${n}).pdf` : name;
+    try {
+      await dir.getFileHandle(candidate);
+    } catch (e) {
+      if ((e as Error).name === 'NotFoundError') return candidate;
+      throw e;
+    }
+  }
+  throw new Error('no free file name');
+}
+
 /** Fetch each PDF and write it into the picked folder, in turn (an extension page; `dir` from lib/downloaddir.ts). */
 export async function saveToFolder(
   items: DownloadItem[],
-  dir: { getFileHandle(name: string, o?: { create?: boolean }): Promise<{ createWritable(): Promise<{ write(d: Blob): Promise<void>; close(): Promise<void> }> }> },
+  dir: Folder,
   progress: (done: number, id: string) => void = () => {},
   get: typeof fetch = fetch,
 ): Promise<{ saved: number; failed: string[] }> {
@@ -80,7 +97,7 @@ export async function saveToFolder(
       const blob = await r.blob();
       const magic = new TextDecoder().decode(await blob.slice(0, 5).arrayBuffer());
       if (!r.ok || magic !== '%PDF-') throw new Error('not a PDF');
-      const w = await (await dir.getFileHandle(pdfName(it.id), { create: true })).createWritable();
+      const w = await (await dir.getFileHandle(await freeName(dir, pdfName(it.id)), { create: true })).createWritable();
       await w.write(blob);
       await w.close();
       saved++;
@@ -102,6 +119,17 @@ export interface DownloadAllDeps {
   toDownloads(items: DownloadItem[], note: (event: string, data: Record<string, unknown>) => void): Promise<DownloadResult>;
   log(level: 'info' | 'warn', event: string, data: Record<string, unknown>): Promise<void>;
   pause?(ms: number): Promise<void>;
+}
+
+/** Run a batch and hand its result (or the error, as a result) to `report`. */
+export async function startDownloadAll(items: DownloadItem[], run: (items: DownloadItem[]) => Promise<DownloadResult>, report: (r: DownloadResult) => void): Promise<void> {
+  let r: DownloadResult;
+  try {
+    r = await run(items);
+  } catch (e) {
+    r = { saved: 0, failed: items.map((i) => i.id), where: '', error: String(e) };
+  }
+  report(r);
 }
 
 /** Download all, in the background: each submission through MC's own page, then saved where the person chose. */

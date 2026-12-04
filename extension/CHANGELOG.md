@@ -2,6 +2,15 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.124 (2026-12-04)
+
+Download all, after a code review of PR #105:
+
+- A long batch no longer risks being cut off: the MC tab is answered at once and told the result when the PDFs are saved, instead of one message held open for the whole batch (Chrome stops the background after five minutes on one message).
+- Saving into a picked folder never overwrites a PDF already there: a second copy is saved as `<ID> (1).pdf`, as the Downloads folder already did.
+- With a picked folder, the status on the MC page also lists submissions that failed before saving began (no PDF from MC).
+- Changing the manuscript ID pattern in Settings now also changes which rows the button and the title link download, not only their counts.
+
 ## 0.0.123 (2026-12-04)
 
 - Download all now goes through MC's own pages, the way a person would: each submission's View Submission page opens in a background tab, MC makes the PDF there, E-MC saves it as `<ID>.pdf` and closes the tab (and any window MC opened from it), then goes on to the next after half a second. 0.0.122's log showed why asking for the page directly failed: View Submission answers with a page whose scripts produce the PDF, not the PDF itself. A tab that shows no PDF within 90 seconds is closed and the submission reported as failed.

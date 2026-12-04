@@ -125,9 +125,10 @@ export function showDownloadAll(doc: Document, idPattern: string | undefined, se
       btn = doc.createElement('button');
       btn.type = 'button';
       btn.setAttribute('data-electric-mc', BUTTON);
-      btn.addEventListener('click', start(() => submissions(doc, idPattern)));
       cell.appendChild(btn);
     }
+    // Set on every run, so a changed ID pattern in Settings is used.
+    btn.onclick = start(() => submissions(doc, idPattern));
     label(btn, downloadLabel(all.length));
   }
 
@@ -145,11 +146,11 @@ export function showDownloadAll(doc: Document, idPattern: string | undefined, se
       span.append(' [ ');
       const a = doc.createElement('a');
       a.href = '#';
-      a.addEventListener('click', start(() => gridSubmissions(takeActionGrids(doc, idPattern).find((g) => g.table === table)?.rows ?? [])));
       span.append(a, ' ]');
       title.after(span);
     }
     const a = span.querySelector('a')!;
+    a.onclick = start(() => gridSubmissions(takeActionGrids(doc, idPattern).find((g) => g.table === table)?.rows ?? []));
     label(a, downloadLabel(subs.length));
   }
   return all.length;
@@ -203,7 +204,7 @@ export async function downloadAll(doc: Document, subs: Submission[], send: Send)
   doc.documentElement.setAttribute('data-emc-dl-busy', '');
   setStatus(doc, `Downloading ${items.length === 1 ? '1 submission' : `${items.length} submissions`}…`);
   const r = await new Promise<DownloadResult>((resolve) => {
-    send({ type: 'download-all', site: doc.location?.pathname.split('/')[1] ?? '', items }, (res) => resolve(res ?? { saved: 0, failed: items.map((i) => i.id), where: '', error: 'No answer from the extension.' }));
+    send({ type: 'download-all', site: doc.location?.pathname.split('/')[1] ?? '', items, job: crypto.randomUUID() }, (res) => resolve(res ?? { saved: 0, failed: items.map((i) => i.id), where: '', error: 'No answer from the extension.' }));
   });
   r.failed = [...missing, ...r.failed];
   finish(doc, r);
@@ -310,11 +311,12 @@ export function skeleton(page: Document, scripts: string): Record<string, unknow
 function finish(doc: Document, r: DownloadResult): void {
   doc.documentElement.removeAttribute('data-emc-dl-busy');
   const where = r.where ? ` to ${r.where}` : '';
+  const failed = r.failed.length ? `; ${r.failed.length} failed (${r.failed.join(', ')})` : '';
   const text = r.inTab
-    ? `Saving to ${r.where} (see the Electric MC tab)`
+    ? `Saving to ${r.where} (see the Electric MC tab)${failed}`
     : r.error && !r.saved
     ? `Download failed: ${r.error}`
-    : `Saved ${r.saved}${where}${r.failed.length ? `; ${r.failed.length} failed (${r.failed.join(', ')})` : ''}`;
+    : `Saved ${r.saved}${where}${failed}`;
   setStatus(doc, text);
   doc.defaultView?.setTimeout(() => setStatus(doc, null), 10_000);
 }

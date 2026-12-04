@@ -5,6 +5,7 @@ import { BUTTON, LINK, downloadAll, pdfUrl, urlShape, downloadLabel, gridTitle, 
 import { staticHref } from '../lib/click';
 import { saveToDownloads, saveToFolder } from '../lib/savepdfs';
 import { pdfName } from '../lib/downloaddir';
+import { ask } from '../lib/features/downloadall';
 
 const row = (id: string, view = true, onclick = "popWindow('cacm?DOWNLOAD=TRUE&amp;PARAMS=xik_X" + id + "','_proof')") => `
   <tr><td class="tablelightcolor"><p class="listcontents"><a href="#">${id}</a></p></td>
@@ -138,15 +139,42 @@ describe('download all: URLs and saving', () => {
   });
 
   it('writes PDFs into a picked folder and skips anything else', async () => {
-    const written: Record<string, number> = {};
+    const written: Record<string, number> = { 'A-1.pdf': 3 };
     const dir = {
-      getFileHandle: async (name: string) => ({
-        createWritable: async () => ({ write: async (b: Blob) => void (written[name] = b.size), close: async () => {} }),
-      }),
+      getFileHandle: async (name: string, o?: { create?: boolean }) => {
+        if (!o?.create && !(name in written)) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
+        return { createWritable: async () => ({ write: async (b: Blob) => void (written[name] = b.size), close: async () => {} }) };
+      },
     };
     const get = (async (url: string) => new Response(url.endsWith('ok') ? '%PDF-1.7 test' : '<html>login</html>', { status: 200 })) as typeof fetch;
     const r = await saveToFolder([{ id: 'A-1', url: 'https://x/ok' }, { id: 'A-2', url: 'https://x/login' }], dir, () => {}, get);
     expect(r).toEqual({ saved: 1, failed: ['A-2'] });
-    expect(Object.keys(written)).toEqual(['A-1.pdf']);
+    // An existing A-1.pdf is kept; the new copy gets a free name.
+    expect(written).toEqual({ 'A-1.pdf': 3, 'A-1 (1).pdf': 13 });
+  });
+
+  it('answers a batch when the done message for its job arrives', async () => {
+    const listeners: ((m: unknown) => void)[] = [];
+    const rt = {
+      sendMessage: vi.fn(async () => ({ started: true })),
+      onMessage: { addListener: (f: (m: unknown) => void) => listeners.push(f), removeListener: (f: (m: unknown) => void) => listeners.splice(listeners.indexOf(f), 1) },
+    };
+    const done = vi.fn();
+    ask({ type: 'download-all', site: 'cacm', items: [], job: 'j1' }, done, rt as never);
+    await Promise.resolve();
+    expect(done).not.toHaveBeenCalled();
+    for (const l of [...listeners]) l({ type: 'download-all-done', job: 'other', result: { saved: 9, failed: [], where: '' } });
+    expect(done).not.toHaveBeenCalled();
+    for (const l of [...listeners]) l({ type: 'download-all-done', job: 'j1', result: { saved: 2, failed: [], where: 'Downloads' } });
+    expect(done).toHaveBeenCalledWith({ saved: 2, failed: [], where: 'Downloads' });
+    expect(listeners).toHaveLength(0);
+  });
+
+  it('shows earlier failures while a folder tab saves', async () => {
+    document.body.innerHTML = page(row('CACM-24-04-1000') + row('CACM-24-04-1001', true, 'mystery()'));
+    const send = vi.fn((m, done) => { if (m.type === 'download-all') done({ saved: 0, failed: [], where: 'Papers', inTab: true }); });
+    showDownloadAll(document, undefined, send);
+    await downloadAll(document, submissions(document), send);
+    expect(document.querySelector(`[data-electric-mc="${BUTTON}"]`)!.textContent).toBe('Saving to Papers (see the Electric MC tab); 1 failed (CACM-24-04-1001)');
   });
 });
