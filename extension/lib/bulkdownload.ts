@@ -201,6 +201,24 @@ export async function downloadAll(doc: Document, subs: Submission[], send: Send)
     return r;
   }
   doc.documentElement.setAttribute('data-emc-dl-busy', '');
+  setStatus(doc, `Finding ${items.length === 1 ? '1 PDF' : `${items.length} PDFs`}…`);
+  // View Submission may open a page that holds the PDF rather than the PDF
+  // itself: follow it here, where MC's cookies always go with the request.
+  const unresolved: string[] = [];
+  for (const it of [...items]) {
+    const found = await pdfUrl(it.url, doc, send);
+    if (found) it.url = found;
+    else {
+      unresolved.push(it.id);
+      items.splice(items.indexOf(it), 1);
+    }
+  }
+  missing.push(...unresolved);
+  if (!items.length) {
+    const r: DownloadResult = { saved: 0, failed: missing, where: '', error: "MC didn't hand back a PDF (see the log)." };
+    finish(doc, r);
+    return r;
+  }
   setStatus(doc, `Downloading ${items.length === 1 ? '1 submission' : `${items.length} submissions`}…`);
   const r = await new Promise<DownloadResult>((resolve) => {
     send({ type: 'download-all', site: doc.location?.pathname.split('/')[1] ?? '', items }, (res) => resolve(res ?? { saved: 0, failed: items.map((i) => i.id), where: '', error: 'No answer from the extension.' }));
@@ -208,6 +226,70 @@ export async function downloadAll(doc: Document, subs: Submission[], send: Send)
   r.failed = [...missing, ...r.failed];
   finish(doc, r);
   return r;
+}
+
+/** A URL's shape for the log: path and parameter names, never values. */
+export function urlShape(u: string): string {
+  try {
+    const x = new URL(u);
+    return `${x.pathname}?${[...x.searchParams.keys()].join('&')}`;
+  } catch {
+    return 'bad-url';
+  }
+}
+
+const PDF_LINK = /DOWNLOAD=|\.pdf\b/i;
+
+/**
+ * The PDF behind `url`: the URL itself when MC answers with a PDF, or the
+ * PDF link inside the page MC answers with (a frame, embed or link). Reads
+ * only the headers of a PDF. Logs what it saw by shape only.
+ */
+export async function pdfUrl(url: string, doc: Document, send: Send, get: typeof fetch = fetch, depth = 0): Promise<string | null> {
+  const ctl = new AbortController();
+  let r: Response;
+  try {
+    r = await get(url, { credentials: 'include', signal: ctl.signal });
+  } catch (e) {
+    send({ type: 'log', level: 'warn', event: 'download all: fetch failed', data: { shape: urlShape(url), error: String(e) } });
+    return null;
+  }
+  const type = r.headers.get('content-type') ?? '';
+  const disposition = r.headers.get('content-disposition') ?? '';
+  if (/pdf|octet-stream/i.test(type) || /\.pdf/i.test(disposition)) {
+    ctl.abort();
+    return r.url || url;
+  }
+  const body = await r.text().catch(() => '');
+  if (body.startsWith('%PDF-')) return r.url || url;
+  const page = new DOMParser().parseFromString(body, 'text/html');
+  const cands: string[] = [];
+  for (const el of Array.from(page.querySelectorAll('frame[src], iframe[src], embed[src], object[data], a[href], meta[http-equiv="refresh" i]'))) {
+    let v = el.getAttribute('src') ?? el.getAttribute('data') ?? el.getAttribute('href') ?? '';
+    if (el.tagName === 'META') v = (el.getAttribute('content') ?? '').replace(/^.*?url=/i, '');
+    if (v && (PDF_LINK.test(v) || /^(FRAME|IFRAME|EMBED|OBJECT)$/.test(el.tagName))) {
+      try {
+        cands.push(new URL(v.replace(/&amp;/g, '&'), r.url || url).href);
+      } catch {
+        /* not a URL */
+      }
+    }
+  }
+  send({
+    type: 'log', level: 'warn', event: 'download all: not a PDF',
+    data: {
+      depth, status: r.status, type: type.split(';')[0], bytes: body.length, shape: urlShape(r.url || url),
+      frames: page.querySelectorAll('frame, iframe').length, embeds: page.querySelectorAll('embed, object').length,
+      forms: page.querySelectorAll('form').length, login: !!page.querySelector('input[type=password]'),
+      candidates: cands.map(urlShape),
+    },
+  });
+  if (depth >= 2) return null;
+  for (const c of cands) {
+    const found = await pdfUrl(c, doc, send, get, depth + 1);
+    if (found) return found;
+  }
+  return null;
 }
 
 function finish(doc: Document, r: DownloadResult): void {

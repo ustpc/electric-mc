@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Placeholder manuscripts only; the layout copies MC's list markup.
 import { describe, expect, it, vi } from 'vitest';
-import { BUTTON, LINK, downloadAll, downloadLabel, gridTitle, removeDownloadAll, showDownloadAll, submissions } from '../lib/bulkdownload';
+import { BUTTON, LINK, downloadAll, pdfUrl, urlShape, downloadLabel, gridTitle, removeDownloadAll, showDownloadAll, submissions } from '../lib/bulkdownload';
 import { staticHref } from '../lib/click';
 import { saveToDownloads, saveToFolder } from '../lib/savepdfs';
 import { pdfName } from '../lib/downloaddir';
@@ -88,12 +88,27 @@ describe('download all: URLs and saving', () => {
     document.body.innerHTML = page(row('CACM-24-04-1000') + row('CACM-24-04-1001', true, 'mystery()'));
     const send = vi.fn((m, done) => { if (m.type === 'download-all') done({ saved: m.items.length, failed: [], where: 'Downloads' }); });
     showDownloadAll(document, undefined, send);
+    vi.stubGlobal('fetch', async () => new Response('%PDF-1.7', { headers: { 'content-type': 'application/pdf' } }));
     const r = await downloadAll(document, submissions(document), send);
     const msg = send.mock.calls.find((c) => c[0].type === 'download-all')![0];
     expect(msg.items.map((i: { id: string }) => i.id)).toEqual(['CACM-24-04-1000']);
     expect(r.saved).toBe(1);
     expect(r.failed).toEqual(['CACM-24-04-1001']);
     expect(document.querySelector(`[data-electric-mc="${BUTTON}"]`)!.textContent).toMatch(/^Saved 1 to Downloads; 1 failed/);
+  });
+
+  it('follows a page that holds the PDF, logging shapes only', async () => {
+    const pages: Record<string, Response> = {
+      'https://mc.manuscriptcentral.com/cacm?PARAMS=xik_1': new Response('<html><frameset><frame src="cacm?DOWNLOAD=TRUE&amp;PARAMS=xik_2"></frameset></html>', { headers: { 'content-type': 'text/html' } }),
+      'https://mc.manuscriptcentral.com/cacm?DOWNLOAD=TRUE&PARAMS=xik_2': new Response('%PDF-1.7', { headers: { 'content-type': 'application/pdf' } }),
+    };
+    const get = (async (u: string) => pages[u] ?? new Response('<html><input type=password></html>', { headers: { 'content-type': 'text/html' } })) as typeof fetch;
+    const logs: unknown[] = [];
+    const send = (m: { type: string; data?: unknown }) => void logs.push(m.data);
+    expect(await pdfUrl('https://mc.manuscriptcentral.com/cacm?PARAMS=xik_1', document, send as never, get)).toBe('https://mc.manuscriptcentral.com/cacm?DOWNLOAD=TRUE&PARAMS=xik_2');
+    expect(JSON.stringify(logs)).not.toContain('xik_');
+    expect(await pdfUrl('https://mc.manuscriptcentral.com/cacm?PARAMS=gone', document, send as never, get)).toBeNull();
+    expect(urlShape('https://mc.manuscriptcentral.com/cacm?DOWNLOAD=TRUE&PARAMS=x')).toBe('/cacm?DOWNLOAD&PARAMS');
   });
 
   it('saves into Downloads in turn and deletes what is not a PDF', async () => {
@@ -116,7 +131,7 @@ describe('download all: URLs and saving', () => {
       erase: vi.fn(async () => []),
       onChanged: { addListener: (f: (d: chrome.downloads.DownloadDelta) => void) => listeners.push(f), removeListener: (f: (d: chrome.downloads.DownloadDelta) => void) => listeners.splice(listeners.indexOf(f), 1) },
     };
-    const r = await saveToDownloads([{ id: 'A-1', url: 'https://x/good' }, { id: 'A-2', url: 'https://x/bad' }], dl as never);
+    const r = await saveToDownloads([{ id: 'A-1', url: 'https://x/good' }, { id: 'A-2', url: 'https://x/bad' }], dl as never, () => {}, async () => {});
     expect(r).toEqual({ saved: 1, failed: ['A-2'], where: 'Downloads' });
     expect(dl.download.mock.calls.map((c) => c[0].filename)).toEqual(['A-1.pdf', 'A-2.pdf']);
     expect(removed).toEqual([2]);

@@ -2,6 +2,12 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.122 (2026-12-04)
+
+- Download all: in 0.0.120 every file failed (Chrome showed each and dropped it, since it wasn't a PDF). The link behind View Submission is now followed in the MC tab first, where MC's login always goes with the request; when MC answers with a page that holds the PDF (a frame or embedded viewer), the PDF's own address inside it is used.
+- Download all: half a second between files.
+- Download all: the log says what MC sent back when it isn't a PDF (status, content type, size, how many frames, whether it's a login page, and the shape of the links in it: path and parameter names only, never values, titles or names), and what Chrome reported for each failed file.
+
 ## 0.0.121 (2026-12-04)
 
 - The E-MC website (https://ustpc.github.io/electric-mc/) is one click away: "View E-MC website" when you right-click the toolbar icon, an "E-MC website" link at the top of the side panel and in Settings > About, and the manifest's homepage (Chrome's own extension details link to it). No new permissions: the right-click menu was already there.

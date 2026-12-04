@@ -181,7 +181,7 @@ async function downloadAll(items: { id: string; url: string }[]): Promise<Downlo
     await chrome.tabs.create({ url: chrome.runtime.getURL(`savepdfs.html?job=${job}`), active: true });
     return { saved: 0, failed: [], where: dir.name, inTab: true };
   }
-  const r = await saveToDownloads(items);
+  const r = await saveToDownloads(items, chrome.downloads, (event, data) => bg(log({ level: 'warn', source: 'background', event, data })));
   await log({ level: 'info', source: 'background', event: 'download all', data: { saved: r.saved, failed: r.failed.length } });
   return r;
 }

@@ -5,7 +5,7 @@
 // picked in Settings (lib/downloaddir.ts): the bundled savepdfs page,
 // which can use the folder's handle.
 
-import type { DownloadItem, DownloadResult } from './bulkdownload';
+import { urlShape, type DownloadItem, type DownloadResult } from './bulkdownload';
 import { pdfName } from './downloaddir';
 
 type Downloads = Pick<typeof chrome.downloads, 'download' | 'search' | 'removeFile' | 'erase'> & {
@@ -32,10 +32,17 @@ function finished(dl: Downloads, id: number): Promise<'complete' | 'interrupted'
 }
 
 /** Save each PDF into Downloads, in turn. */
-export async function saveToDownloads(items: DownloadItem[], dl: Downloads = chrome.downloads): Promise<DownloadResult> {
+export async function saveToDownloads(
+  items: DownloadItem[],
+  dl: Downloads = chrome.downloads,
+  note: (event: string, data: Record<string, unknown>) => void = () => {},
+  pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+): Promise<DownloadResult> {
   let saved = 0;
   const failed: string[] = [];
-  for (const it of items) {
+  for (const [k, it] of items.entries()) {
+    // Half a second between files, so MC isn't asked for ten at once.
+    if (k) await pause(500);
     try {
       const id = await dl.download({ url: it.url, filename: pdfName(it.id), conflictAction: 'uniquify' });
       const state = await finished(dl, id);
@@ -44,10 +51,13 @@ export async function saveToDownloads(items: DownloadItem[], dl: Downloads = chr
         saved++;
         continue;
       }
+      // What Chrome saw, without the file's name or address.
+      note('download all: item failed', { n: k + 1, shape: urlShape(it.url), state, mime: item?.mime ?? null, error: item?.error ?? null, bytes: item?.totalBytes ?? null, danger: item?.danger ?? null });
       if (state === 'complete') await dl.removeFile(id).catch(() => {});
       await dl.erase({ id }).catch(() => {});
       failed.push(it.id);
-    } catch {
+    } catch (e) {
+      note('download all: item failed', { n: k + 1, error: String(e) });
       failed.push(it.id);
     }
   }
