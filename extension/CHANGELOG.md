@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.130 (2026-12-05)
+
+- Side panel: a new **Assigning** tab for assigning editors (co-chairs and the EIC; shown once E-MC has seen either role). On a manuscript it shows the current editor, the AEs of its earlier versions, and Suggested AEs, which 0.0.129 had left only on the developer-only Page tab.
+
 ## 0.0.129 (2026-12-05)
 
 - Side panel: the Page tab (parse details, Suggested AEs, earlier versions' AEs) is now developer only, like Log: it shows only with Developer on, boxed and with the "Developer only" tooltip. Without Developer, the panel opens on Seen.

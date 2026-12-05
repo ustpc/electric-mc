@@ -179,7 +179,7 @@ pitch to associate editors.
   extension's own editor window and saved as a file; no Python needed.
   Shared configs on the server, which the admin publishes and everyone can
   download, are coming.
-- **Suggested AEs for each manuscript (in development).** Open a manuscript and the
+- **Suggested AEs for each manuscript (in development).** On the side panel's Assigning tab (co-chairs and the EIC): open a manuscript and the
   side panel ranks your AEs by how close their published work is to its
   title, abstract and keywords, with each AE's current load and the paper of
   theirs that matched best. AE profiles are built from public OpenAlex and

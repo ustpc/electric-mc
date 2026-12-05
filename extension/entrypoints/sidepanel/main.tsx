@@ -28,7 +28,7 @@ import { installQuickTips } from '../../lib/quicktip';
 const params = new URLSearchParams(location.search);
 const POPOUT = params.has('popout');
 
-type Tab = 'page' | 'seen' | 'eic' | 'notes' | 'log' | 'settings';
+type Tab = 'page' | 'assigning' | 'seen' | 'eic' | 'notes' | 'log' | 'settings';
 const TAB_LABEL: Partial<Record<Tab, string>> = { eic: 'To EIC', notes: 'E-MC notes' };
 // Test builds carry the native-messaging permission; Web Store builds don't.
 const TEST_BUILD = chrome.runtime.getManifest().permissions?.includes('nativeMessaging') ?? false;
@@ -206,6 +206,8 @@ function App() {
   // The To EIC list is for co-chairs: shown once co-chair privileges were seen on any site.
   const roles = useStorage<Record<string, KnownRoles>>('local', KEY.roles, {});
   const coChair = Object.values(roles).some((r) => !!r.coChair);
+  // Assigning editors (co-chairs and the EIC) get the Assigning tab.
+  const assigning = Object.values(roles).some((r) => !!r.coChair || !!r.eic);
   const flash = useCallback((s: string) => {
     setToast(s);
     setTimeout(() => setToast(null), 3500);
@@ -248,7 +250,7 @@ function App() {
         <StaleTab tabId={tabId} url={url} />
         <McChanged />
         <nav>
-          {([...(dev ? ['page'] : []), 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log'] : []), 'settings'] as Tab[]).map((t) => (
+          {([...(dev ? ['page'] : []), ...(assigning ? ['assigning'] : []), 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log'] : []), 'settings'] as Tab[]).map((t) => (
             <button class={`${(tab === 'page' && !dev ? 'seen' : tab) === t ? 'on' : ''}${DEV_ONLY.has(t) ? ' dev-only' : ''}`} onClick={() => setTab(t)} title={DEV_ONLY.has(t) ? 'Developer only' : undefined}>
               {TAB_LABEL[t] ?? t[0]!.toUpperCase() + t.slice(1)}
             </button>
@@ -258,6 +260,7 @@ function App() {
       <main>
         {tab === 'page' && dev && <PageView state={state} tabId={tabId} flash={flash} dev={dev} />}
         {(tab === 'seen' || (tab === 'page' && !dev)) && <SeenView tabId={tabId} url={url} flash={flash} />}
+        {tab === 'assigning' && assigning && <AssigningView state={state} tabId={tabId} />}
         {tab === 'eic' && coChair && <EicView tabId={tabId} url={url} flash={flash} />}
         {tab === 'notes' && <NotesView current={state?.result.manuscript?.baseId ?? state?.result.manuscriptIds[0]?.baseId} title={state?.result.manuscript?.title} site={state?.result.site} />}
         {tab === 'log' && dev && <LogView flash={flash} />}
@@ -285,6 +288,24 @@ const PROBE_LABEL: Partial<Record<ProbeName, string>> = {
   editorBlock: 'the AE/CC lines', taskLinks: 'the task links', navBar: 'the next/previous arrows', aeSelect: 'the Assign AE pull-down',
   recommendsForm: 'the Recommends form', takeActionGrid: 'the Take Action list', searchForm: 'the search bar', searchToggle: 'the "+ Search" toggle', identity: 'who is logged in',
 };
+
+/** For assigning editors (co-chairs, the EIC): who could handle this manuscript. */
+function AssigningView({ state, tabId }: { state: TabState | null; tabId?: number }) {
+  const m = state?.result.manuscript;
+  if (!m) return <p class="muted">Open a manuscript in MC to see suggested AEs and the AEs of its earlier versions.</p>;
+  return (
+    <>
+      <section>
+        <h2>{m.id}</h2>
+        <table>
+          <tr><th>Editor</th><td>{m.handlingEditor ?? '—'}</td></tr>
+          <EarlierAes baseId={m.baseId} current={m.id} />
+        </table>
+      </section>
+      <SuggestedAes manuscript={m} tabId={tabId} pageUrl={state.result.url} />
+    </>
+  );
+}
 
 function PageView({ state, tabId, flash, dev }: { state: TabState | null; tabId?: number; flash: (s: string) => void; dev: boolean }) {
   const [raw, setRaw] = useState(false);
