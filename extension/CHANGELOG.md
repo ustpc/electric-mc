@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.126 (2026-12-05)
+
+- Website: a list of the most important improvements at the top of the homepage, and one-button review featured first under For Assigning Editors. No change to the extension's behavior.
+
 ## 0.0.125 (2026-12-05)
 
 - "One-button reject" is now "one-button review" (the checkbox next to Assign says "review"), since it can be used for any recommendation, not only Reject. It no longer picks Reject on the AE recommendation: you pick the recommendation yourself, write the comments and press Submit, and it makes the same co-chair recommendation ("Immediate Reject" counts as Reject) with the same comments. If the co-chair form has no such choice, it copies the comments in and stops so you can pick and submit by hand. The setting keeps its place in Settings under the new name.

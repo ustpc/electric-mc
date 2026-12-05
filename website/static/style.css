@@ -85,4 +85,8 @@ pre { overflow-x: auto; padding: 1rem; background: var(--pale); }
   .button { border: 2px solid ButtonText; }
   .site-header nav [aria-current="page"] { border-block-end: 2px solid LinkText; }
 }
+
+.highlights { padding-block: 0 2rem; }
+.highlights ul { columns: 2 22rem; column-gap: 3rem; padding-left: 1.2rem; line-height: 1.5; }
+.highlights li { break-inside: avoid; margin-bottom: .6rem; }
 .feature.featured { border-left: 4px solid var(--brown); padding-left: 1.25rem; }
