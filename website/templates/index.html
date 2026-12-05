@@ -48,7 +48,7 @@
 </section>
 <section class="feature-section" aria-labelledby="all-users">
   <h2 id="all-users">Usability improvements for all users</h2>
-  <p>Electric MC modifies the MC pages you already use. These synthetic pages demonstrate its behavior with invented manuscripts and people. Journal layouts vary. Click any screenshot to inspect it at full size.</p>
+  <p>Electric MC modifies the MC pages you already use. These synthetic pages demonstrate its behavior with invented manuscripts and people. Journal layouts vary. Click any screenshot to enlarge it.</p>
   <article class="feature" id="larger-fonts">
     <h3>Make the fonts bigger</h3>
     <p>Choose a body text size from 12 to 18 pixels in <strong>Settings</strong>. Headings and other text scale with it. The example changes MC's 11-pixel body text to 16 pixels; keeping MC's original size is also an option.</p>
@@ -99,12 +99,12 @@
   <article class="feature" id="editorial-team">
     <h3>Organize and annotate your editorial team</h3>
     <p>The <strong>Team</strong> window stores Associate Editors, section heads, columnists, their areas of expertise and your notes. The <strong>AE menu</strong> configuration groups and labels MC's <strong>Assign Associate Editor</strong> pull-down using that team database, while preserving MC's assignment counts and selected account.</p>
-    <figure class="screenshot"><a href="{{ get_url(path='screenshots/team-after.jpg') }}"><img src="{{ get_url(path='screenshots/team-after.jpg') }}" width="1280" height="620" loading="lazy" alt="Open Assign Associate Editor menu with one section head, two Associate Editors and two Columnists, labeled with their areas."></a><figcaption>Synthetic team: Pat Editor is a section head; Robin Editor and Taylor Editor are Associate Editors; Morgan Columnist and Casey Columnist write columns. You supply the team records and menu configuration.</figcaption></figure>
+    <figure class="screenshot"><a data-screenshot href="{{ get_url(path='screenshots/team-after.jpg') }}"><img src="{{ get_url(path='screenshots/team-after.jpg') }}" width="1280" height="620" loading="lazy" alt="Open Assign Associate Editor menu with one section head, two Associate Editors and two Columnists, labeled with their areas."></a><figcaption>Synthetic team: Pat Editor is a section head; Robin Editor and Taylor Editor are Associate Editors; Morgan Columnist and Casey Columnist write columns. You supply the team records and menu configuration.</figcaption></figure>
   </article>
   <article class="feature" id="seen-manuscripts">
     <h3>List the articles you have seen</h3>
     <p>The side panel's <strong>Seen</strong> tab lists manuscripts encountered in this browser, with their title, last observed status and visit time. Filter by ID or title. Click a manuscript ID to open it through MC's search from a page with a search box. This is your browser's observed history, rather than a complete journal inventory.</p>
-    <figure class="screenshot"><a href="{{ get_url(path='screenshots/seen-after.jpg') }}"><img src="{{ get_url(path='screenshots/seen-after.jpg') }}" width="1280" height="720" loading="lazy" alt="Electric MC's Seen tab docked along the right edge beside a synthetic manuscript page, listing three manuscripts with ID links, titles, statuses and visit times."></a><figcaption>The Seen tab in the sidebar beside the journal page, populated entirely with synthetic manuscript records.</figcaption></figure>
+    <figure class="screenshot"><a data-screenshot href="{{ get_url(path='screenshots/seen-after.jpg') }}"><img src="{{ get_url(path='screenshots/seen-after.jpg') }}" width="1280" height="720" loading="lazy" alt="Electric MC's Seen tab docked along the right edge beside a synthetic manuscript page, listing three manuscripts with ID links, titles, statuses and visit times."></a><figcaption>The Seen tab in the sidebar beside the journal page, populated entirely with synthetic manuscript records.</figcaption></figure>
   </article>
   <article class="feature" id="remembered-actions">
     <h3>Remember and show actions applied to each article</h3>
@@ -120,4 +120,9 @@
     <div class="latest"><p class="eyebrow">Latest in Chrome Store</p><h2>Version {{ store.version }}</h2><p class="small">Store updated <time datetime="{{ store.updated }}">{{ store.updated }}</time><br>Listing checked <time datetime="{{ store.checked }}">{{ store.checked }}</time></p><p>The store release can lag behind the source. Check the listing for current availability.</p><a href="{{ config.extra.install_url }}">Open Electric MC in the Chrome Web Store</a></div>
   </div>
 </section>
+<dialog id="image-viewer" class="image-viewer" closedby="any" aria-label="Enlarged screenshot" aria-describedby="image-viewer-caption">
+  <form method="dialog"><button type="submit" autofocus>Close <span aria-hidden="true">×</span></button></form>
+  <figure><figcaption id="image-viewer-caption"></figcaption></figure>
+</dialog>
+<script type="module" src="{{ get_url(path='image-viewer.js', cachebust=true) }}"></script>
 {% endblock content %}

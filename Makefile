@@ -21,6 +21,7 @@ site-build: site-data ## Build the Zola site into website/public
 
 site-check: site-build ## Check Markdown links and the built site's links, assets and release content
 	$(ZOLA) --root website check --skip-external-links
+	node --check website/static/image-viewer.js
 	node website/scripts/check.mjs
 
 site-serve: site-data ## Preview the website at http://127.0.0.1:1111
