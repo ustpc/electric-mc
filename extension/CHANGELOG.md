@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.129 (2026-12-05)
+
+- Side panel: the Page tab (parse details, Suggested AEs, earlier versions' AEs) is now developer only, like Log: it shows only with Developer on, boxed and with the "Developer only" tooltip. Without Developer, the panel opens on Seen.
+
 ## 0.0.128 (2026-12-05)
 
 - Side panel: tabs that only show with Developer on (Log) have a dashed box around them and the tooltip "Developer only".

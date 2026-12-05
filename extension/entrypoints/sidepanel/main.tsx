@@ -193,7 +193,7 @@ function logFromPanel(level: Level, event: string, data?: unknown) {
 }
 
 /** Tabs shown only with Developer on in Settings; they get a box and a tooltip. */
-const DEV_ONLY = new Set<Tab>(['log']);
+const DEV_ONLY = new Set<Tab>(['page', 'log']);
 
 function App() {
   const [tab, setTab] = useState<Tab>('page');
@@ -248,16 +248,16 @@ function App() {
         <StaleTab tabId={tabId} url={url} />
         <McChanged />
         <nav>
-          {(['page', 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log'] : []), 'settings'] as Tab[]).map((t) => (
-            <button class={`${tab === t ? 'on' : ''}${DEV_ONLY.has(t) ? ' dev-only' : ''}`} onClick={() => setTab(t)} title={DEV_ONLY.has(t) ? 'Developer only' : undefined}>
+          {([...(dev ? ['page'] : []), 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log'] : []), 'settings'] as Tab[]).map((t) => (
+            <button class={`${(tab === 'page' && !dev ? 'seen' : tab) === t ? 'on' : ''}${DEV_ONLY.has(t) ? ' dev-only' : ''}`} onClick={() => setTab(t)} title={DEV_ONLY.has(t) ? 'Developer only' : undefined}>
               {TAB_LABEL[t] ?? t[0]!.toUpperCase() + t.slice(1)}
             </button>
           ))}
         </nav>
       </header>
       <main>
-        {tab === 'page' && <PageView state={state} tabId={tabId} flash={flash} dev={dev} />}
-        {tab === 'seen' && <SeenView tabId={tabId} url={url} flash={flash} />}
+        {tab === 'page' && dev && <PageView state={state} tabId={tabId} flash={flash} dev={dev} />}
+        {(tab === 'seen' || (tab === 'page' && !dev)) && <SeenView tabId={tabId} url={url} flash={flash} />}
         {tab === 'eic' && coChair && <EicView tabId={tabId} url={url} flash={flash} />}
         {tab === 'notes' && <NotesView current={state?.result.manuscript?.baseId ?? state?.result.manuscriptIds[0]?.baseId} title={state?.result.manuscript?.title} site={state?.result.site} />}
         {tab === 'log' && dev && <LogView flash={flash} />}
