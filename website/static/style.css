@@ -85,3 +85,4 @@ pre { overflow-x: auto; padding: 1rem; background: var(--pale); }
   .button { border: 2px solid ButtonText; }
   .site-header nav [aria-current="page"] { border-block-end: 2px solid LinkText; }
 }
+.feature.featured { border-left: 4px solid var(--brown); padding-left: 1.25rem; }
