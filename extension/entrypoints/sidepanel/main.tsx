@@ -192,6 +192,9 @@ function logFromPanel(level: Level, event: string, data?: unknown) {
   void chrome.runtime.sendMessage({ type: 'log', level, event, data }).catch(() => {});
 }
 
+/** Tabs shown only with Developer on in Settings; they get a box and a tooltip. */
+const DEV_ONLY = new Set<Tab>(['log']);
+
 function App() {
   const [tab, setTab] = useState<Tab>('page');
   const [toast, setToast] = useState<string | null>(null);
@@ -246,7 +249,7 @@ function App() {
         <McChanged />
         <nav>
           {(['page', 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log'] : []), 'settings'] as Tab[]).map((t) => (
-            <button class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+            <button class={`${tab === t ? 'on' : ''}${DEV_ONLY.has(t) ? ' dev-only' : ''}`} onClick={() => setTab(t)} title={DEV_ONLY.has(t) ? 'Developer only' : undefined}>
               {TAB_LABEL[t] ?? t[0]!.toUpperCase() + t.slice(1)}
             </button>
           ))}

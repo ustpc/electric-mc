@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.128 (2026-12-05)
+
+- Side panel: tabs that only show with Developer on (Log) have a dashed box around them and the tooltip "Developer only".
+
 ## 0.0.127 (2026-12-05)
 
 - Every text button E-MC adds (Edit, Pick, Search, Save and the other replaced MC picture buttons, Download all submissions, and one-button review) is now brown with white text, so E-MC's controls are easy to tell apart from MC's. Commit Decision and Create and Add stay bold.

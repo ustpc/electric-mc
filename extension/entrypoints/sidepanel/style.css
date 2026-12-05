@@ -58,3 +58,4 @@ input.search { box-sizing: border-box; width: 100%; font: inherit; padding: 5px 
 .suggest .closest { font-size: 11px; }
 label.file { display: inline-block; position: relative; overflow: hidden; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
 label.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+nav button.dev-only { border: 1px dashed var(--muted); }
