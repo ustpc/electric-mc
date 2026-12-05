@@ -53,7 +53,7 @@ Use **AE menu** or **Settings → AE assignment menu** to arrange and label the 
 
 Co-chairs also get a **To EIC** list of observed recommendations awaiting action. It updates when you revisit the relevant MC pages.
 
-**One-button reject is experimental.** On supported co-chair workflows, opening the PDF and checking the reject box enables it. It assigns the manuscript to your own AE entry and prepares Reject. After you write comments and submit as AE, it copies those comments and automatically submits the co-chair recommendation. Use MC's manual workflow if your journal differs or you need to control each submission.
+**One-button review is experimental.** On supported co-chair workflows, opening the PDF and checking the review box enables it. It assigns the manuscript to your own AE entry and opens the AE recommendation, with nothing picked. After you pick a recommendation, write comments and submit as AE, it picks the same recommendation, copies those comments and automatically submits the co-chair recommendation. Use MC's manual workflow if your journal differs or you need to control each submission.
 
 ## Settings, privacy and troubleshooting
 

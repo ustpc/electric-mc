@@ -1,17 +1,18 @@
-// One-button reject, for a co-chair who rejects a paper without sending it
-// out. MC's CACM workflow only lets the paper leave the Assign AE queue
-// through an AE's recommendation, so the co-chair assigns the paper to the
-// AE account of the login they're using, recommends Reject as that AE, then
-// makes the co-chair recommendation. This does the clicking. Next to MC's
-// Assign button we add "| [ ] reject [one-button reject]"; the button works
-// only once the PDF has been opened on this visit to the paper and the box
-// is checked. Pressing it assigns the paper to the logged-in person's AE
-// entry, switches to the AE center, opens the paper by search, sets the
-// reviewers needed to 0 when MC shows such a field, opens Make
-// Recommendation, picks Reject and puts the cursor in the comments. The
-// person writes the comments and presses Submit. Then it switches back to the
-// Co-Chair Center, opens the paper, opens the co-chair recommendation, picks
-// Reject, copies both comment boxes and presses Submit. Every step happens
+// One-button review, for a co-chair who decides on a paper without sending
+// it out (most often a reject). MC's CACM workflow only lets the paper leave
+// the Assign AE queue through an AE's recommendation, so the co-chair assigns
+// the paper to the AE account of the login they're using, recommends as that
+// AE, then makes the same co-chair recommendation. This does the clicking.
+// Next to MC's Assign button we add "| [ ] review [one-button review]"; the
+// button works only once the PDF has been opened on this visit to the paper
+// and the box is checked. Pressing it assigns the paper to the logged-in
+// person's AE entry, switches to the AE center, opens the paper by search,
+// sets the reviewers needed to 0 when MC shows such a field, opens Make
+// Recommendation and puts the cursor in the comments. Nothing is picked: the
+// person picks the recommendation, writes the comments and presses Submit.
+// Then it switches back to the Co-Chair Center, opens the paper, opens the
+// co-chair recommendation, picks the same choice, copies both comment boxes
+// and presses Submit. Every step happens
 // in the visible tab, one page at a time; the state is in sessionStorage
 // (this tab only). Anything unexpected stops the run and says why in the
 // banner.
@@ -21,7 +22,7 @@ import { isShown } from './shown';
 import { findAeSelect, mcText, parseOption } from './aeload';
 import { cancelAdvance, taskLinks } from './advance';
 import { EMC_COLOR } from './ui';
-import { commentBoxes, recommendsRole } from './recommendform';
+import { choiceLabel, choiceRadios, commentBoxes, recommendsRole } from './recommendform';
 import { tabGet, tabSet } from './tabstate';
 import { foldName, labelKey, textOf } from './text';
 import type { McIdentity } from './identity';
@@ -39,6 +40,8 @@ export interface RunState {
   tries?: number;
   toAuthor?: string;
   toEditor?: string;
+  /** The AE's choice, as MC labels it ("Reject", "Minor Revision" …). */
+  choice?: string;
   /** Set when the reviewers-needed field was found and set. */
   reviewers?: 'set' | 'saved' | 'not found';
 }
@@ -128,19 +131,28 @@ export function ownOption(select: HTMLSelectElement, who: McIdentity): HTMLOptio
   return hits.length === 1 ? hits[0]! : null;
 }
 
-/** The radio button whose row says Reject (not "Reject & Resubmit"), if exactly one. */
-export function rejectRadio(doc: Document): HTMLInputElement | null {
-  const hits = rejectRadios(doc).filter((r) => isShown(r));
-  return hits.length === 1 ? hits[0]! : null;
+/** A choice's key for matching the AE's choice on the co-chair form ("Immediate Reject" matches "Reject"). */
+export function choiceKey(radio: HTMLInputElement): string {
+  return labelKey(choiceLabel(radio)).replace(/^immediate /, '');
 }
 
-/** Every Reject radio on the page, shown or not. */
-function rejectRadios(doc: Document): HTMLInputElement[] {
-  return Array.from(doc.querySelectorAll<HTMLInputElement>('input[type=radio]')).filter((r) => {
-    const row = r.closest('tr');
-    const t = row ? labelKey(textOf(row)) : '';
-    return /^(immediate )?reject\b/.test(t) && !/resubmit|revis/.test(t) && t.length < 40;
+/** The recommendation choices on the page (short labelled rows), shown or not. */
+function allChoices(doc: Document): HTMLInputElement[] {
+  return choiceRadios(doc).filter((r) => {
+    const k = choiceKey(r);
+    return k.length > 0 && k.length < 40;
   });
+}
+
+/** The recommendation choices shown on the page. */
+export function shownChoices(doc: Document): HTMLInputElement[] {
+  return allChoices(doc).filter((r) => isShown(r));
+}
+
+/** The shown choice with this key, if exactly one. */
+export function matchingChoice(doc: Document, key: string): HTMLInputElement | null {
+  const hits = shownChoices(doc).filter((r) => choiceKey(r) === key);
+  return hits.length === 1 ? hits[0]! : null;
 }
 
 /**
@@ -167,15 +179,15 @@ function submitControls(doc: Document): HTMLElement[] {
 
 /** What the run saw on a page where it couldn't find the form: counts only, for the banner and the log. */
 export function formCounts(doc: Document, role: 'ae' | 'cc'): string {
-  const radios = rejectRadios(doc);
+  const radios = allChoices(doc);
   const subs = submitControls(doc);
   const shown = (xs: Element[]) => xs.filter((x) => isShown(x)).length;
-  return `form ${recommendsRole(doc) ?? 'none'} (wanted ${role === 'cc' ? 'cc' : 'other'}), Reject choices ${shown(radios)} shown of ${radios.length}, Submit ${shown(subs)} shown of ${subs.length}`;
+  return `form ${recommendsRole(doc) ?? 'none'} (wanted ${role === 'cc' ? 'cc' : 'other'}), choices ${shown(radios)} shown of ${radios.length}, Submit ${shown(subs)} shown of ${subs.length}`;
 }
 
-/** Whether MC sent the role's Recommends form back, with Reject, after a Submit: it didn't take it. */
+/** Whether MC sent the role's Recommends form back, with its choices, after a Submit: it didn't take it. */
 export function formCameBack(doc: Document, page: Page, id: string, role: 'ae' | 'cc'): boolean {
-  return (!page.manuscript || page.manuscript === id) && !!recommendSubmit(doc, role) && !!rejectRadio(doc);
+  return (!page.manuscript || page.manuscript === id) && !!recommendSubmit(doc, role) && shownChoices(doc).length > 0;
 }
 
 /** A link to a role's center ("Associate Editor Center", "Co-Chair Center"). */
@@ -254,7 +266,7 @@ function fill(box: HTMLTextAreaElement | null, text: string | undefined) {
 // ---------- the controls next to Assign ----------
 
 /**
- * Put "| [ ] reject [one-button reject]" after MC's Assign button. `ready`
+ * Put "| [ ] review [one-button review]" after MC's Assign button. `ready`
  * says whether the PDF was opened; `start` runs when the button is pressed.
  */
 export function addControls(doc: Document, ready: boolean, start: () => void): boolean {
@@ -272,7 +284,7 @@ export function addControls(doc: Document, ready: boolean, start: () => void): b
   const wrap = doc.createElement('span');
   wrap.setAttribute('data-electric-mc', UI);
   wrap.style.cssText = `margin-left:8px;white-space:nowrap;color:${EMC_COLOR}`;
-  wrap.innerHTML = `<span style="margin:0 6px;color:#999">|</span><label style="cursor:pointer"><input type="checkbox" data-ob="arm"> reject</label> <button type="button" data-ob="go" disabled>one-button reject</button>`;
+  wrap.innerHTML = `<span style="margin:0 6px;color:#999">|</span><label style="cursor:pointer"><input type="checkbox" data-ob="arm"> review</label> <button type="button" data-ob="go" disabled>one-button review</button>`;
   assign.insertAdjacentElement('afterend', wrap);
   const box = wrap.querySelector<HTMLInputElement>('[data-ob="arm"]')!;
   const go = wrap.querySelector<HTMLButtonElement>('[data-ob="go"]')!;
@@ -293,7 +305,7 @@ export function refreshControls(doc: Document, ready: boolean): void {
   const armed = wrap.querySelector<HTMLInputElement>('[data-ob="arm"]')!.checked;
   const go = wrap.querySelector<HTMLButtonElement>('[data-ob="go"]')!;
   go.disabled = !(ready && armed);
-  go.title = !ready ? 'Open the PDF first (on this visit to the paper).' : !armed ? 'Check "reject" first.' : 'Assign to your AE account, recommend Reject as AE, then as co-chair.';
+  go.title = !ready ? 'Open the PDF first (on this visit to the paper).' : !armed ? 'Check "review" first.' : 'Assign to your AE account; you pick the recommendation as AE, and the same is made as co-chair.';
 }
 
 // ---------- banner ----------
@@ -365,14 +377,14 @@ const LABEL: Record<Step, string> = {
 };
 
 export function bannerText(s: RunState): string {
-  return `One-button reject mode (${s.id}): ${LABEL[s.step]}.`;
+  return `One-button review mode (${s.id}): ${LABEL[s.step]}.`;
 }
 
 /** Stop the run and say why. */
 export function stopRun(doc: Document, s: RunState, why: string, hooks: Hooks): void {
   writeRun(doc, null);
-  hooks.log('one-button reject stopped', { step: s.step, why });
-  showBanner(doc, `One-button reject stopped (${s.id}): ${why} Nothing more will be done; carry on by hand.`, 'stop');
+  hooks.log('one-button review stopped', { step: s.step, why });
+  showBanner(doc, `One-button review stopped (${s.id}): ${why} Nothing more will be done; carry on by hand.`, 'stop');
 }
 
 /**
@@ -384,13 +396,13 @@ export function stepRun(doc: Document, page: Page, aeName: string | undefined, h
   if (!s) return;
   const cancel = () => {
     writeRun(doc, null);
-    hooks.log('one-button reject cancelled', { step: s.step });
+    hooks.log('one-button review cancelled', { step: s.step });
     hideBanner(doc);
   };
   const next = (step: Step, extra: Partial<RunState> = {}) => {
     const n: RunState = { ...s, ...extra, step, tries: 0 };
     writeRun(doc, n);
-    hooks.log('one-button reject step', { step });
+    hooks.log('one-button review step', { step });
     showBanner(doc, bannerText(n), 'run', cancel);
     return n;
   };
@@ -424,12 +436,11 @@ export function stepRun(doc: Document, page: Page, aeName: string | undefined, h
       if (!page.isDetails) return; // search results; Take Action follows
       if (wrongPaper) return stopRun(doc, s, `MC opened ${page.manuscript} instead.`, hooks);
       const role = s.step === 'ae-details' ? 'ae' : 'cc';
-      const reject = rejectRadio(doc);
       const submit = recommendSubmit(doc, role);
-      if (reject && submit) {
-        pageClick(reject);
+      if (submit && shownChoices(doc).length) {
         const boxes = commentBoxes(doc);
         if (role === 'ae') {
+          // Nothing is picked: the person chooses the recommendation.
           next('ae-form');
           const box = boxes.toAuthor ?? boxes.toEditor;
           box?.focus();
@@ -438,14 +449,17 @@ export function stepRun(doc: Document, page: Page, aeName: string | undefined, h
         }
         fill(boxes.toAuthor, s.toAuthor);
         fill(boxes.toEditor, s.toEditor);
+        const same = s.choice ? matchingChoice(doc, labelKey(s.choice).replace(/^immediate /, '')) : null;
+        if (!same) return stopRun(doc, s, `the co-chair form has no "${s.choice ?? '?'}" choice. The comments are copied in; pick the recommendation and press Submit yourself.`, hooks);
+        pageClick(same);
         next('cc-sent');
         // Let MC's own handlers see the choice and text before Submit.
         setTimeout(() => pageClick(submit), 600);
         return;
       }
-      if ((s.tries ?? 0) >= 3) return stopRun(doc, s, `couldn't find the Recommends form with a Reject choice (${formCounts(doc, role)}).`, hooks);
+      if ((s.tries ?? 0) >= 3) return stopRun(doc, s, `couldn't find the Recommends form with its choices (${formCounts(doc, role)}).`, hooks);
       // The form is on the page but not readable: pressing the task again won't help.
-      if (recommendsRole(doc) && (s.tries ?? 0) >= 1) return stopRun(doc, s, `couldn't find the Recommends form with a Reject choice (${formCounts(doc, role)}).`, hooks);
+      if (recommendsRole(doc) && (s.tries ?? 0) >= 1) return stopRun(doc, s, `couldn't find the Recommends form with its choices (${formCounts(doc, role)}).`, hooks);
       const task = recommendTask(doc, role);
       if (!task) {
         // MC shows the AE's Make Recommendation task only once the reviews
@@ -456,18 +470,18 @@ export function stepRun(doc: Document, page: Page, aeName: string | undefined, h
           const save = reviewersField(doc) ? reviewersSave(doc) : null;
           if (save && setReviewersToZero(doc)) {
             writeRun(doc, { ...s, reviewers: 'saved', tries: (s.tries ?? 0) + 1 });
-            hooks.log('one-button reject reviewers', { reviewers: 'saved' });
+            hooks.log('one-button review reviewers', { reviewers: 'saved' });
             pageClick(save);
             return;
           }
           why = !reviewersField(doc) ? ' (and no "reviews required" box to set to 0)' : !save ? ' (no Save next to the "reviews required" box)' : ' (the "reviews required" box would not take 0)';
-          hooks.log('one-button reject reviewers', { reviewers: why.trim() });
+          hooks.log('one-button review reviewers', { reviewers: why.trim() });
         }
         // The co-chair's task can lag the AE's Submit, and a slow connection
         // can leave the page short: open the paper again, twice at most.
         if (role === 'cc' && (s.tries ?? 0) < 2) {
           writeRun(doc, { ...s, tries: (s.tries ?? 0) + 1 });
-          hooks.log('one-button reject retry', { step: s.step, why: 'no co-chair recommendation task yet' });
+          hooks.log('one-button review retry', { step: s.step, why: 'no co-chair recommendation task yet' });
           if (hooks.openBySearch(s.id)) return;
         }
         return stopRun(doc, s, `no ${role === 'ae' ? 'Make Recommendation' : 'co-chair recommendation'} task on the paper${role === 'ae' && s.reviewers === 'saved' ? ', even with the reviews required set to 0' : why}.`, hooks);
@@ -485,8 +499,8 @@ export function stepRun(doc: Document, page: Page, aeName: string | undefined, h
       if (formCameBack(doc, page, s.id, 'ae')) {
         const n: RunState = { ...s, step: 'ae-form', tries: 0 };
         writeRun(doc, n);
-        hooks.log('one-button reject step', { step: 'ae-form', why: 'MC sent the AE form back' });
-        showBanner(doc, `One-button reject mode (${s.id}): MC didn't take that Submit. Fix what it says, then press Submit again.`, 'run', cancel);
+        hooks.log('one-button review step', { step: 'ae-form', why: 'MC sent the AE form back' });
+        showBanner(doc, `One-button review mode (${s.id}): MC didn't take that Submit. Fix what it says, then press Submit again.`, 'run', cancel);
         return;
       }
       const link = centerLink(doc, 'cc');
@@ -497,7 +511,7 @@ export function stepRun(doc: Document, page: Page, aeName: string | undefined, h
     }
     case 'cc-sent': {
       if (formCameBack(doc, page, s.id, 'cc')) {
-        return stopRun(doc, s, "MC sent the co-chair form back instead of taking the Submit. Check what it says and press Submit yourself; the AE's Reject is already in.", hooks);
+        return stopRun(doc, s, "MC sent the co-chair form back instead of taking the Submit. Check what it says and press Submit yourself; the AE's recommendation is already in.", hooks);
       }
       // MC leaves the paper open on its next task (Make Immediate Decision);
       // go back to the Manuscript Information tab, and say done there.
@@ -516,8 +530,8 @@ export function stepRun(doc: Document, page: Page, aeName: string | undefined, h
 
 function finish(doc: Document, s: RunState, hooks: Hooks): void {
   writeRun(doc, null);
-  hooks.log('one-button reject done', {});
-  showBanner(doc, `One-button reject done (${s.id}): rejected as AE and as co-chair.`, 'done');
+  hooks.log('one-button review done', {});
+  showBanner(doc, `One-button review done (${s.id}): ${s.choice ?? 'recommended'} as AE and as co-chair.`, 'done');
 }
 
 /**
@@ -533,18 +547,17 @@ export function infoTabLink(doc: Document): HTMLElement | null {
 
 /**
  * The person's Submit on the AE form, after the page's guards let it
- * through. Keeps the comments for the co-chair step; a choice other than
- * Reject ends the run. The run goes on to the co-chair step on the next page
+ * through. Keeps the choice and the comments for the co-chair step. The run goes on to the co-chair step on the next page
  * only if MC took the Submit (see 'ae-sent' in stepRun).
  */
 export function noteAeSubmit(doc: Document, hooks: Hooks): void {
   const s = readRun(doc);
   if (!s || s.step !== 'ae-form') return;
-  const reject = rejectRadio(doc);
-  if (!reject?.checked) return stopRun(doc, s, 'you picked something other than Reject.', hooks);
+  const picked = shownChoices(doc).find((r) => r.checked);
+  if (!picked) return; // MC (or the no-choice guard) won't take it either; wait for the next Submit
   const boxes = commentBoxes(doc);
-  writeRun(doc, { ...s, step: 'ae-sent', tries: 0, toAuthor: boxes.toAuthor?.value, toEditor: boxes.toEditor?.value });
-  hooks.log('one-button reject step', { step: 'ae-sent' });
+  writeRun(doc, { ...s, step: 'ae-sent', tries: 0, toAuthor: boxes.toAuthor?.value, toEditor: boxes.toEditor?.value, choice: choiceLabel(picked) });
+  hooks.log('one-button review step', { step: 'ae-sent' });
   // Our own next page is the Co-Chair Center, not the next paper. Auto-advance
   // notes the press in a listener that may run after this one, so clear again
   // once every listener has run.

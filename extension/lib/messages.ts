@@ -66,7 +66,7 @@ export interface Settings {
   highlightRevisions: boolean;
   /** Put MC's flag labels next to flag icons, as learned from the Flag This Manuscript panel (lib/flags.ts). On by default. */
   flagLabels: boolean;
-  /** "| [ ] reject [one-button reject]" next to MC's Assign AE button (lib/onebutton.ts). On by default. */
+  /** "| [ ] review [one-button review]" next to MC's Assign AE button (lib/onebutton.ts). On by default. */
   oneButtonReject: boolean;
   /** On a revision, show earlier versions' AEs and dates, from versions already opened (no background lookup). */
   lookupEarlierVersions: boolean;

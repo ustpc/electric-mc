@@ -179,11 +179,11 @@ person's name, email address and account ID in the setup call for MC's
 analytics service (Pendo, which MC uses; the extension never contacts it).
 The extension reads them from the page and keeps them per MC site in
 `chrome.storage.local`, whether or not a notes server is set: they sign your
-notes, find your own entry in the AE pull-down for one-button reject, and
+notes, find your own entry in the AE pull-down for one-button review, and
 pick the page to land on after login. Clear all data removes them.
 
-**One-button reject** (extension 0.0.78; on by default since 0.0.80). While a run is in
-progress, the comments you wrote to the author and to the editor are kept in
+**One-button review** (called one-button reject before 0.0.125; extension 0.0.78; on by default since 0.0.80). While a run is in
+progress, the recommendation you picked (MC's label, such as "Reject") and the comments you wrote to the author and to the editor are kept in
 that tab's `sessionStorage` (cleared when the tab closes), so they can be
 copied from the AE recommendation into the co-chair
 recommendation on the next pages. The log records each step without any text
@@ -419,6 +419,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-05 | One-button reject renamed one-button review (0.0.125); during a run the tab's sessionStorage also keeps MC's label for the recommendation you picked, so the co-chair recommendation can match it. |
 | 2026-12-03 | Documented the optional, user-requested public release-note download: no cookies, referrer or manuscript information; offline summaries remain bundled. |
 | 2026-12-01 | Clarified current versus planned features, optional-server limitations, confidential full logs, parsed field excerpts, two-hour run expiry and copies outside Clear all data. Added a static documentation website designed for GitHub Pages with no scripts, remote assets or analytics; visiting it gives it no access to extension or MC data. |
 | 2026-10-18 | First draft. Added AE recruitment, on-device-only AI and vector matching, and co-chair-only emails. Preferences sync through the Chrome profile (extension 0.2.6); manuscript data stays local. |

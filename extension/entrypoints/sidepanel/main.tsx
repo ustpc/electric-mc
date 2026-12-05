@@ -273,7 +273,7 @@ function McChanged() {
   return (
     <p class="mc-changed" style="color:#b45309;font-weight:700;margin:6px 0">
       MC changed: {broken.map((b) => `${PROBE_LABEL[b.probe] ?? b.probe} not found on ${b.page}`).join('; ')}.
-      {broken.some((b) => NEEDS.oneButtonReject!.includes(b.probe)) ? ' One-button reject stays off there until it is back.' : ''}
+      {broken.some((b) => NEEDS.oneButtonReject!.includes(b.probe)) ? ' One-button review stays off there until it is back.' : ''}
     </p>
   );
 }
@@ -867,7 +867,7 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
       </label>
       <h2 style="margin-top:12px">Features</h2>
       {box('highlightRevisions', 'Highlight revisions (bold, yellow row) in manuscript lists')}
-      {box('oneButtonReject', 'One-button reject next to MC\'s Assign button (co-chairs)')}
+      {box('oneButtonReject', 'One-button review next to MC\'s Assign button (co-chairs)')}
       {box('flagLabels', 'Name MC\'s flag icons (learned from the Flag This Manuscript panel)')}
       {box('pdfWordCount', "Count the words in manuscript PDFs (the body only: no cover page, line numbers or references)")}
       {box('autoLogin', 'Log me in once my password manager fills the login form')}
