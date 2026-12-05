@@ -37,6 +37,7 @@ import { pageLook } from '../lib/features/look';
 import { autoAdvance } from '../lib/features/advance';
 import { backLinkExperiment } from '../lib/features/backexp';
 import { queueMarks } from '../lib/features/queuemarks';
+import { downloadAllSubmissions } from '../lib/features/downloadall';
 import { recordIdentity, recordRoles } from '../lib/features/recorders';
 import { runProbes } from '../lib/probes';
 import { sampleDue, snapshotHtml } from '../lib/pagesample';
@@ -99,7 +100,7 @@ async function start() {
   const recorders: Feature[] = diagKeep([versionHistory(), aeAssignMenu(), recordRoles(), recordIdentity()]);
   const actions: Feature[] = diagKeep([oneButtonReject()]);
   const navigation: Feature[] = diagKeep([autoAdvance(), backLinkExperiment()]);
-  const queue: Feature[] = diagKeep([queueMarks(), eicList()]);
+  const queue: Feature[] = diagKeep([queueMarks(), eicList(), downloadAllSubmissions()]);
   const look: Feature[] = diagKeep([flagLabels(), pageLook()]);
   if (DIAG.size) send({ type: 'log', level: 'warn', event: 'diagnostic build', data: { off: [...DIAG] } });
   const features = [...recorders, ...actions, ...navigation, ...queue, ...look];

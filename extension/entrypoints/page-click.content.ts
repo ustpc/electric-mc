@@ -5,7 +5,7 @@
 // It also restarts MC's logout countdown after a keepalive (lib/pagetimer.ts).
 
 import { defineContentScript } from 'wxt/utils/define-content-script';
-import { CLICK_ATTR, CLICK_EVENT } from '../lib/click';
+import { CLICK_ATTR, CLICK_EVENT, RESOLVE_ATTR, RESOLVE_EVENT, RESOLVED_ATTR } from '../lib/click';
 import { RESTART_EVENT, RESTARTED_ATTR, watchLongTimers } from '../lib/pagetimer';
 
 export default defineContentScript({
@@ -29,6 +29,37 @@ export default defineContentScript({
       if (!el) return;
       el.removeAttribute(CLICK_ATTR);
       el.click();
+    });
+    // Where a link would go (lib/click.ts resolveHref): click it with
+    // navigation held back and window.open caught, and report the URL.
+    document.addEventListener(RESOLVE_EVENT, (e) => {
+      const token = (e as CustomEvent<string>).detail;
+      const el = document.querySelector<HTMLAnchorElement>(`[${RESOLVE_ATTR}="${CSS.escape(String(token))}"]`);
+      if (!el) return;
+      let opened = '';
+      const open = window.open;
+      const fake = { focus() {}, close() {}, blur() {}, closed: false } as unknown as Window;
+      window.open = ((url?: string | URL) => {
+        if (url && !opened) opened = String(url);
+        return fake;
+      }) as typeof window.open;
+      const hold = (ev: Event) => ev.preventDefault();
+      el.addEventListener('click', hold);
+      try {
+        el.click();
+      } catch {
+        /* MC's handler threw; whatever it set is still read below */
+      } finally {
+        el.removeEventListener('click', hold);
+        window.open = open;
+      }
+      let url = opened || el.getAttribute('href') || '';
+      try {
+        url = url ? new URL(url, location.href).href : '';
+      } catch {
+        url = '';
+      }
+      if (url && url !== location.href && !/^javascript:/i.test(url)) el.setAttribute(RESOLVED_ATTR, url);
     });
   },
 });

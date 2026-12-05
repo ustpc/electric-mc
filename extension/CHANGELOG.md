@@ -2,6 +2,61 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.130 (2026-12-05)
+
+- Side panel: a new **Assigning** tab for assigning editors (co-chairs and the EIC; shown once E-MC has seen either role). On a manuscript it shows the current editor, the AEs of its earlier versions, and Suggested AEs, which 0.0.129 had left only on the developer-only Page tab.
+
+## 0.0.129 (2026-12-05)
+
+- Side panel: the Page tab (parse details, Suggested AEs, earlier versions' AEs) is now developer only, like Log: it shows only with Developer on, boxed and with the "Developer only" tooltip. Without Developer, the panel opens on Seen.
+
+## 0.0.128 (2026-12-05)
+
+- Side panel: tabs that only show with Developer on (Log) have a dashed box around them and the tooltip "Developer only".
+
+## 0.0.127 (2026-12-05)
+
+- Every text button E-MC adds (Edit, Pick, Search, Save and the other replaced MC picture buttons, Download all submissions, and one-button review) is now brown with white text, so E-MC's controls are easy to tell apart from MC's. Commit Decision and Create and Add stay bold.
+
+## 0.0.126 (2026-12-05)
+
+- Website: a list of the most important improvements at the top of the homepage, and one-button review featured first under For Assigning Editors. No change to the extension's behavior.
+
+## 0.0.125 (2026-12-05)
+
+- "One-button reject" is now "one-button review" (the checkbox next to Assign says "review"), since it can be used for any recommendation, not only Reject. It no longer picks Reject on the AE recommendation: you pick the recommendation yourself, write the comments and press Submit, and it makes the same co-chair recommendation ("Immediate Reject" counts as Reject) with the same comments. If the co-chair form has no such choice, it copies the comments in and stops so you can pick and submit by hand. The setting keeps its place in Settings under the new name.
+
+## 0.0.124 (2026-12-04)
+
+Download all, after a code review of PR #105:
+
+- A long batch no longer risks being cut off: the MC tab is answered at once and told the result when the PDFs are saved, instead of one message held open for the whole batch (Chrome stops the background after five minutes on one message).
+- Saving into a picked folder never overwrites a PDF already there: a second copy is saved as `<ID> (1).pdf`, as the Downloads folder already did.
+- With a picked folder, the status on the MC page also lists submissions that failed before saving began (no PDF from MC).
+- Changing the manuscript ID pattern in Settings now also changes which rows the button and the title link download, not only their counts.
+
+## 0.0.123 (2026-12-04)
+
+- Download all now goes through MC's own pages, the way a person would: each submission's View Submission page opens in a background tab, MC makes the PDF there, E-MC saves it as `<ID>.pdf` and closes the tab (and any window MC opened from it), then goes on to the next after half a second. 0.0.122's log showed why asking for the page directly failed: View Submission answers with a page whose scripts produce the PDF, not the PDF itself. A tab that shows no PDF within 90 seconds is closed and the submission reported as failed.
+- The log's "not a PDF" entry also gives a structure-only outline of such a page (tag counts, ids, classes, the functions its scripts call, address shapes); no text, names or parameter values.
+
+## 0.0.122 (2026-12-04)
+
+- Download all: in 0.0.120 every file failed (Chrome showed each and dropped it, since it wasn't a PDF). The link behind View Submission is now followed in the MC tab first, where MC's login always goes with the request; when MC answers with a page that holds the PDF (a frame or embedded viewer), the PDF's own address inside it is used.
+- Download all: half a second between files.
+- Download all: the log says what MC sent back when it isn't a PDF (status, content type, size, how many frames, whether it's a login page, and the shape of the links in it: path and parameter names only, never values, titles or names), and what Chrome reported for each failed file.
+
+## 0.0.121 (2026-12-04)
+
+- The E-MC website (https://ustpc.github.io/electric-mc/) is one click away: "View E-MC website" when you right-click the toolbar icon, an "E-MC website" link at the top of the side panel and in Settings > About, and the manifest's homepage (Chrome's own extension details link to it). No new permissions: the right-click menu was already there.
+- Store listing doc: the homepage is now the website.
+
+## 0.0.120 (2026-12-04)
+
+- New: "Download all submissions" on MC's manuscript lists. A button to the right of "Export to CSV", and a "[ Download … ]" link to the right of the list's title ("Awaiting AE Assignment"), save the PDF of every row that has a View Submission link, one after another, each named `<ID>.pdf`. The words follow the count: "Download 1 submission", "Download both submissions", "Download 7 submissions". Neither appears when the list has nothing to download. Only the rows MC is showing are counted; to get them all, show all rows in MC's "Manuscripts 1-10 of N" control first.
+- Settings: "Set download directory" picks the folder the PDFs go to (Downloads by default); "Use Downloads" goes back. A picked folder is written through a small Electric MC tab, the only place Chrome lets an extension write there. Clear all data forgets the folder.
+- A saved file that isn't a PDF (MC's login page after a logout, say) is deleted again and reported as failed. No new permissions: `downloads` was already granted.
+
 ## 0.0.119 (2026-12-03)
 
 - What's New: download and read the complete release history on request. Bundled summaries still work offline, and opening the page makes no request. Downloads send no manuscript information, cookies or referrer, validate a versioned JSON feed, and display notes as text. Errors remain visible with the bundled notes available.

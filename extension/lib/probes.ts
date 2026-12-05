@@ -4,7 +4,7 @@
 // page name (CURRENT_PAGE): a probe that has passed often on a page and
 // then fails on several loads in a row means MC changed that page. The
 // side panel says so, and the automations that need it refuse to run
-// (one-button reject today). The learning rule is pure (applyProbes) and
+// (one-button review today). The learning rule is pure (applyProbes) and
 // lives here with its thresholds.
 
 import { findNavBar, taskLinks } from './advance';

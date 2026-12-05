@@ -1,4 +1,4 @@
-// One-button reject (lib/onebutton.ts): the controls next to Assign on a
+// One-button review (lib/onebutton.ts): the controls next to Assign on a
 // details page, and each step of a run as its pages load. It doesn't start
 // where MC seems to have changed a page part the run needs (lib/probes.ts).
 
@@ -29,7 +29,7 @@ export function oneButtonReject(): Feature {
     const key = `${ctx.doc.location?.href}|${why}`;
     if (key === said) return;
     said = key;
-    console.info('[electric-mc] one-button reject not shown:', why);
+    console.info('[electric-mc] one-button review not shown:', why);
     ctx.send({ type: 'log', level: 'info', event: 'one-button not shown', data: why });
   };
 
@@ -46,12 +46,12 @@ export function oneButtonReject(): Feature {
       }
       const blocked = blockedBy(await ctx.get<ProbeStore>(KEY.probes), currentPage(doc), 'oneButtonReject');
       if (blocked.length) {
-        showBanner(doc, `One-button reject didn't start: MC seems to have changed this page (${blocked.join(', ')} not found lately). Do it by hand.`, 'stop');
+        showBanner(doc, `One-button review didn't start: MC seems to have changed this page (${blocked.join(', ')} not found lately). Do it by hand.`, 'stop');
         return;
       }
       const why = startRun(doc, id, readIdentity(doc));
-      if (why) showBanner(doc, `One-button reject didn't start: ${why}`, 'stop');
-      else hooks(ctx).log('one-button reject started', {});
+      if (why) showBanner(doc, `One-button review didn't start: ${why}`, 'stop');
+      else hooks(ctx).log('one-button review started', {});
     })());
     if (!shown) skip(ctx, findAeSelect(doc) ? 'no Assign control next to the AE pull-down' : 'no AE pull-down on the page');
   };
@@ -90,7 +90,7 @@ export function oneButtonReject(): Feature {
       // (isPageCompletelyLoaded): take the run's next step once it has.
       if (doc.readyState === 'complete' || !doc.defaultView) step();
       else {
-        ctx.send({ type: 'log', level: 'info', event: 'one-button reject waits for the page', data: { readyState: doc.readyState } });
+        ctx.send({ type: 'log', level: 'info', event: 'one-button review waits for the page', data: { readyState: doc.readyState } });
         // Checked again when it fires: the setting (or E-MC on this site) may be off by then.
         doc.defaultView.addEventListener('load', () => {
           if (latest()?.settings.oneButtonReject) step();

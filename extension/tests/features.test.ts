@@ -179,7 +179,7 @@ describe('moved features', () => {
   });
 });
 
-describe('one-button reject on a slow connection', () => {
+describe('one-button review on a slow connection', () => {
   it("waits for MC's page to finish loading before taking the run's next step", () => {
     document.body.innerHTML = '<p>MC page</p>';
     const send = vi.fn();
@@ -187,7 +187,7 @@ describe('one-button reject on a slow connection', () => {
     Object.defineProperty(document, 'readyState', { value: 'interactive', configurable: true });
     try {
       f.onPage({ ...ctx({ pageType: 'queue-list' } as Partial<ParseResult>), send, settings: { ...DEFAULT_SETTINGS, oneButtonReject: true }, reason: 'load' });
-      const waits = () => send.mock.calls.filter(([m]) => (m as { event?: string }).event === 'one-button reject waits for the page').length;
+      const waits = () => send.mock.calls.filter(([m]) => (m as { event?: string }).event === 'one-button review waits for the page').length;
       expect(waits()).toBe(1);
     } finally {
       delete (document as { readyState?: unknown }).readyState;

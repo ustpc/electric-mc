@@ -52,11 +52,11 @@ html:not([${ON}]) [data-electric-mc="${KIND}"] { display: none !important; }
   display: inline-block; box-sizing: border-box; margin: 2px; padding: 0.25em 0.8em;
   font-family: Verdana, Arial, Helvetica, sans-serif; font-size: var(${SIZE_VAR}, 13px); font-weight: 400;
   font-style: normal; line-height: 1.3; white-space: nowrap; cursor: pointer;
-  color: #1f2937; background: #f3f4f6; border: 1px solid #9ca3af; border-radius: 0.35em;
+  color: #fff; background: ${EMC_COLOR}; border: 1px solid ${EMC_COLOR}; border-radius: 0.35em;
   text-decoration: none !important; user-select: none; vertical-align: middle;
 }
-[data-electric-mc="${KIND}"]:hover { background: #e5e7eb; border-color: #6b7280; }
-[data-electric-mc="${KIND}"]:focus-visible { outline: 2px solid ${EMC_COLOR}; outline-offset: 2px; }
+[data-electric-mc="${KIND}"]:hover { background: #92400e; border-color: #92400e; }
+[data-electric-mc="${KIND}"]:focus-visible { outline: 2px solid #1f2937; outline-offset: 2px; }
 [data-electric-mc="${KIND}"][data-primary] {
   font-weight: 700;
   color: #fff; background: ${EMC_COLOR}; border-color: ${EMC_COLOR};

@@ -10,6 +10,7 @@ import type { Role } from './roles';
 import type { McIdentity } from './identity';
 import type { NoteOp } from './notes';
 import type { ProbeResults } from './probes';
+import type { DownloadItem, DownloadResult } from './bulkdownload';
 
 export type Msg =
   | { type: 'parsed'; result: ParseResult; reason: string; title: string | null }
@@ -23,6 +24,8 @@ export type Msg =
   | { type: 'identity'; site: string; identity: McIdentity }
   | { type: 'pdf-opened' }
   | { type: 'page-sample'; name: string; url: string; html: string }
+  | { type: 'download-all'; site: string; items: DownloadItem[]; job: string }
+  | { type: 'download-all-done'; job: string; result: DownloadResult }
   | { type: 'probes'; page: string; results: ProbeResults }
   // Side panel → background: change one manuscript's notes; replies { ok } or { error }.
   | { type: 'notes'; m: string; op: NoteOp }
@@ -63,7 +66,7 @@ export interface Settings {
   highlightRevisions: boolean;
   /** Put MC's flag labels next to flag icons, as learned from the Flag This Manuscript panel (lib/flags.ts). On by default. */
   flagLabels: boolean;
-  /** "| [ ] reject [one-button reject]" next to MC's Assign AE button (lib/onebutton.ts). On by default. */
+  /** "| [ ] review [one-button review]" next to MC's Assign AE button (lib/onebutton.ts). On by default. */
   oneButtonReject: boolean;
   /** On a revision, show earlier versions' AEs and dates, from versions already opened (no background lookup). */
   lookupEarlierVersions: boolean;

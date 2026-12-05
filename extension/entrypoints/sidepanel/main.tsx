@@ -4,7 +4,7 @@
 
 import { brokenProbes, NEEDS, type ProbeName, type ProbeStore } from '../../lib/probes';
 import { canKeepBackPages } from '../../lib/backcache';
-import { WHATS_NEW_URL, RELEASE_NOTES_URL } from '../../lib/releasefeed';
+import { WEBSITE_URL, WHATS_NEW_URL, RELEASE_NOTES_URL } from '../../lib/releasefeed';
 import { render } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { buildExport, type Level, type LogEntry } from '../../lib/log';
@@ -16,6 +16,7 @@ import { canDelete, canEdit, nowS, sessionNote, titleHash, type Note, type NoteO
 import { authorLabel, mcName, type McIdentity } from '../../lib/identity';
 import { banKey, deleteNote, forgetKeys, listNotes, myKeyId, putNote, type Me } from '../../lib/notesClient';
 import { forgetTeamFile } from '../../lib/teamStore';
+import { downloadDir, forgetDownloadDir, pickDownloadDir } from '../../lib/downloaddir';
 import type { KnownRoles } from '../../lib/roles';
 import { eicSummary, waitsForEic, type EicItem } from '../../lib/recommend';
 import { LIVE_LOG_KEY, type LiveLogState } from '../../lib/livelog';
@@ -27,7 +28,7 @@ import { installQuickTips } from '../../lib/quicktip';
 const params = new URLSearchParams(location.search);
 const POPOUT = params.has('popout');
 
-type Tab = 'page' | 'seen' | 'eic' | 'notes' | 'log' | 'settings';
+type Tab = 'page' | 'assigning' | 'seen' | 'eic' | 'notes' | 'log' | 'settings';
 const TAB_LABEL: Partial<Record<Tab, string>> = { eic: 'To EIC', notes: 'E-MC notes' };
 // Test builds carry the native-messaging permission; Web Store builds don't.
 const TEST_BUILD = chrome.runtime.getManifest().permissions?.includes('nativeMessaging') ?? false;
@@ -191,6 +192,9 @@ function logFromPanel(level: Level, event: string, data?: unknown) {
   void chrome.runtime.sendMessage({ type: 'log', level, event, data }).catch(() => {});
 }
 
+/** Tabs shown only with Developer on in Settings; they get a box and a tooltip. */
+const DEV_ONLY = new Set<Tab>(['page', 'log']);
+
 function App() {
   const [tab, setTab] = useState<Tab>('page');
   const [toast, setToast] = useState<string | null>(null);
@@ -202,6 +206,8 @@ function App() {
   // The To EIC list is for co-chairs: shown once co-chair privileges were seen on any site.
   const roles = useStorage<Record<string, KnownRoles>>('local', KEY.roles, {});
   const coChair = Object.values(roles).some((r) => !!r.coChair);
+  // Assigning editors (co-chairs and the EIC) get the Assigning tab.
+  const assigning = Object.values(roles).some((r) => !!r.coChair || !!r.eic);
   const flash = useCallback((s: string) => {
     setToast(s);
     setTimeout(() => setToast(null), 3500);
@@ -239,20 +245,22 @@ function App() {
         </div>
         <div class="row" style="margin-top:6px">
           <SiteSwitch url={url} />
+          <a href={`${WEBSITE_URL}/`} target="_blank" rel="noreferrer" style="margin-left:auto" title="Guide, release notes and privacy policy">E-MC website</a>
         </div>
         <StaleTab tabId={tabId} url={url} />
         <McChanged />
         <nav>
-          {(['page', 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log'] : []), 'settings'] as Tab[]).map((t) => (
-            <button class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+          {([...(dev ? ['page'] : []), ...(assigning ? ['assigning'] : []), 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log'] : []), 'settings'] as Tab[]).map((t) => (
+            <button class={`${(tab === 'page' && !dev ? 'seen' : tab) === t ? 'on' : ''}${DEV_ONLY.has(t) ? ' dev-only' : ''}`} onClick={() => setTab(t)} title={DEV_ONLY.has(t) ? 'Developer only' : undefined}>
               {TAB_LABEL[t] ?? t[0]!.toUpperCase() + t.slice(1)}
             </button>
           ))}
         </nav>
       </header>
       <main>
-        {tab === 'page' && <PageView state={state} tabId={tabId} flash={flash} dev={dev} />}
-        {tab === 'seen' && <SeenView tabId={tabId} url={url} flash={flash} />}
+        {tab === 'page' && dev && <PageView state={state} tabId={tabId} flash={flash} dev={dev} />}
+        {(tab === 'seen' || (tab === 'page' && !dev)) && <SeenView tabId={tabId} url={url} flash={flash} />}
+        {tab === 'assigning' && assigning && <AssigningView state={state} tabId={tabId} />}
         {tab === 'eic' && coChair && <EicView tabId={tabId} url={url} flash={flash} />}
         {tab === 'notes' && <NotesView current={state?.result.manuscript?.baseId ?? state?.result.manuscriptIds[0]?.baseId} title={state?.result.manuscript?.title} site={state?.result.site} />}
         {tab === 'log' && dev && <LogView flash={flash} />}
@@ -271,7 +279,7 @@ function McChanged() {
   return (
     <p class="mc-changed" style="color:#b45309;font-weight:700;margin:6px 0">
       MC changed: {broken.map((b) => `${PROBE_LABEL[b.probe] ?? b.probe} not found on ${b.page}`).join('; ')}.
-      {broken.some((b) => NEEDS.oneButtonReject!.includes(b.probe)) ? ' One-button reject stays off there until it is back.' : ''}
+      {broken.some((b) => NEEDS.oneButtonReject!.includes(b.probe)) ? ' One-button review stays off there until it is back.' : ''}
     </p>
   );
 }
@@ -280,6 +288,24 @@ const PROBE_LABEL: Partial<Record<ProbeName, string>> = {
   editorBlock: 'the AE/CC lines', taskLinks: 'the task links', navBar: 'the next/previous arrows', aeSelect: 'the Assign AE pull-down',
   recommendsForm: 'the Recommends form', takeActionGrid: 'the Take Action list', searchForm: 'the search bar', searchToggle: 'the "+ Search" toggle', identity: 'who is logged in',
 };
+
+/** For assigning editors (co-chairs, the EIC): who could handle this manuscript. */
+function AssigningView({ state, tabId }: { state: TabState | null; tabId?: number }) {
+  const m = state?.result.manuscript;
+  if (!m) return <p class="muted">Open a manuscript in MC to see suggested AEs and the AEs of its earlier versions.</p>;
+  return (
+    <>
+      <section>
+        <h2>{m.id}</h2>
+        <table>
+          <tr><th>Editor</th><td>{m.handlingEditor ?? '—'}</td></tr>
+          <EarlierAes baseId={m.baseId} current={m.id} />
+        </table>
+      </section>
+      <SuggestedAes manuscript={m} tabId={tabId} pageUrl={state.result.url} />
+    </>
+  );
+}
 
 function PageView({ state, tabId, flash, dev }: { state: TabState | null; tabId?: number; flash: (s: string) => void; dev: boolean }) {
   const [raw, setRaw] = useState(false);
@@ -787,6 +813,36 @@ async function clearAllData() {
   await chrome.storage.session.remove(Object.keys(session).filter((k) => k.startsWith('tab:')));
   await forgetKeys().catch(() => {});
   await forgetTeamFile().catch(() => {});
+  await forgetDownloadDir().catch(() => {});
+}
+
+/** Where "Download all submissions" saves PDFs (lib/downloaddir.ts): Downloads unless a folder was picked. */
+function DownloadDirSetting({ flash }: { flash: (s: string) => void }) {
+  const [dir, setDir] = useState<string | null>(null);
+  useEffect(() => void downloadDir().then((d) => setDir(d?.name ?? null)), []);
+  return (
+    <p>
+      Downloaded submissions go to <b>{dir ?? 'Downloads'}</b>.{' '}
+      <button
+        class="act"
+        onClick={() => {
+          pickDownloadDir().then((name) => {
+            if (!name) return;
+            setDir(name);
+            flash(`Submissions will be saved in ${name}`);
+          }, (e: unknown) => flash(`Couldn't set the folder: ${String(e)}`));
+        }}
+      >
+        Set download directory
+      </button>
+      {dir && (
+        <>
+          {' '}
+          <button class="act" onClick={() => void forgetDownloadDir().then(() => { setDir(null); flash('Submissions will be saved in Downloads'); })}>Use Downloads</button>
+        </>
+      )}
+    </p>
+  );
 }
 
 function SettingsView({ flash }: { flash: (s: string) => void }) {
@@ -835,7 +891,7 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
       </label>
       <h2 style="margin-top:12px">Features</h2>
       {box('highlightRevisions', 'Highlight revisions (bold, yellow row) in manuscript lists')}
-      {box('oneButtonReject', 'One-button reject next to MC\'s Assign button (co-chairs)')}
+      {box('oneButtonReject', 'One-button review next to MC\'s Assign button (co-chairs)')}
       {box('flagLabels', 'Name MC\'s flag icons (learned from the Flag This Manuscript panel)')}
       {box('pdfWordCount', "Count the words in manuscript PDFs (the body only: no cover page, line numbers or references)")}
       {box('autoLogin', 'Log me in once my password manager fills the login form')}
@@ -846,6 +902,7 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
         Your name on notes (MC's name is shown with it when they differ)
         <input class="search" value={s.displayName} onChange={(e) => update({ displayName: (e.target as HTMLInputElement).value.trim() })} />
       </label>
+      <DownloadDirSetting flash={flash} />
       <AeMenuSettings flash={flash} advanced={adv} />
       {s.disabledHosts.length > 0 && <p>Off on: {s.disabledHosts.join(', ')}</p>}
       <label class="chk" style="margin-top:12px"><input type="checkbox" checked={adv} onChange={(e) => update({ showAdvanced: (e.target as HTMLInputElement).checked })} />Show advanced settings</label>
@@ -874,6 +931,8 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
         <a href="#" onClick={(e) => { e.preventDefault(); void chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }); }}>Welcome and getting started</a>
         {' · '}
         <a href="#" onClick={(e) => { e.preventDefault(); void chrome.tabs.create({ url: chrome.runtime.getURL('whatsnew.html') }); }}>What's new</a>
+        {' · '}
+        <a href={`${WEBSITE_URL}/`} target="_blank" rel="noreferrer">E-MC website</a>
         {' · '}
         <a href={WHATS_NEW_URL} target="_blank" rel="noreferrer">What's new online</a>
         {' · '}

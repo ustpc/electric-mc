@@ -5,6 +5,11 @@
 // other's updates.
 
 import { pageAfterInstall } from '../lib/whatsnew';
+import { downloadDir } from '../lib/downloaddir';
+import { WEBSITE_URL } from '../lib/releasefeed';
+import { runDownloadAll, saveToDownloads, startDownloadAll } from '../lib/savepdfs';
+import { PdfTabs } from '../lib/pdftabs';
+import type { DownloadResult } from '../lib/bulkdownload';
 import { defineBackground } from 'wxt/utils/define-background';
 import { appendCapped, type LogEntry } from '../lib/log';
 import { PdfZoom } from '../lib/pdfzoom';
@@ -55,9 +60,14 @@ export default defineBackground(() => {
     if (page) bg(chrome.tabs.create({ url: chrome.runtime.getURL(page) }).then(() => {}));
     // Right-click the toolbar icon to switch the extension off or on for this site.
     chrome.contextMenus.create({ id: MENU_TOGGLE, title: 'Turn off on this site', contexts: ['action'] }, () => void chrome.runtime.lastError);
+    chrome.contextMenus.create({ id: MENU_WEBSITE, title: 'View E-MC website', contexts: ['action'] }, () => void chrome.runtime.lastError);
   });
 
   chrome.contextMenus.onClicked.addListener((info, tab) => {
+    if (info.menuItemId === MENU_WEBSITE) {
+      bg(chrome.tabs.create({ url: `${WEBSITE_URL}/` }).then(() => {}));
+      return;
+    }
     if (info.menuItemId !== MENU_TOGGLE || !tab?.url) return;
     bg((async () => {
       const host = new URL(tab.url!).hostname;
@@ -76,6 +86,8 @@ export default defineBackground(() => {
   const popupTabs = new PopupTabs();
   const syncBackPages = () => bg(getSettings().then((s) => setBackPages(s.backPages, popupTabs.excluded(Date.now()))).catch(() => {}));
   syncBackPages();
+  // Download all: a window MC opens from one of its tabs joins that tab's group.
+  chrome.tabs.onCreated.addListener((t) => pdfTabs.created(t));
   chrome.tabs.onCreated.addListener((tab) => {
     if (tab.id === undefined) return;
     const id = tab.id;
@@ -116,6 +128,15 @@ export default defineBackground(() => {
       );
       return true; // reply comes later
     }
+    if (msg.type === 'download-all') {
+      // Answer at once and report the result to the tab later: a batch can
+      // take longer than the five minutes Chrome allows one message.
+      reply({ started: true });
+      void startDownloadAll(msg.items, downloadAll, (result) => {
+        if (tabId !== undefined) chrome.tabs.sendMessage(tabId, { type: 'download-all-done', job: msg.job, result } satisfies Msg, { frameId: sender.frameId ?? 0 }).catch(() => {});
+      });
+      return false;
+    }
     if (msg.type === 'parsed' && tabId !== undefined) {
       bg(onParsed(tabId, msg.result, msg.reason, msg.title));
     } else if (msg.type === 'roles') {
@@ -130,6 +151,8 @@ export default defineBackground(() => {
       bg(rememberVersion(msg.baseId, msg.id, msg.ae, msg.status, msg.info));
     } else if (msg.type === 'ae-load') {
       bg(rememberAeLoad(msg.journal, msg.entries));
+    } else if (msg.type === 'pdf-opened' && tabId !== undefined && pdfTabs.pdfOpened(tabId, sender.url ?? sender.tab?.url)) {
+      // One of Download all's tabs: its PDF is being saved; no zoom.
     } else if (msg.type === 'pdf-opened' && tabId !== undefined) {
       bg(getSettings().then((s) => pdfZoom.opened(tabId, s.pdfZoom)));
     } else if (msg.type === 'probes') {
@@ -155,7 +178,29 @@ export default defineBackground(() => {
   });
 });
 
+/**
+ * "Download all submissions": into Downloads from here, one after another;
+ * into a folder picked in Settings through the bundled savepdfs page,
+ * which alone can write there (lib/savepdfs.ts).
+ */
+const pdfTabs = new PdfTabs({ create: (o) => chrome.tabs.create(o), remove: (id) => chrome.tabs.remove(id) });
+
+function downloadAll(list: { id: string; url: string }[]): Promise<DownloadResult> {
+  return runDownloadAll(list, {
+    open: (url) => pdfTabs.open(url),
+    folder: async () => (await downloadDir().catch(() => undefined))?.name,
+    toFolder: async (items) => {
+      const job = crypto.randomUUID();
+      await chrome.storage.session.set({ [`dljob:${job}`]: items });
+      await chrome.tabs.create({ url: chrome.runtime.getURL(`savepdfs.html?job=${job}`), active: true });
+    },
+    toDownloads: (items, note) => saveToDownloads(items, chrome.downloads, note),
+    log: (level, event, data) => log({ level, source: 'background', event, data }),
+  });
+}
+
 const MENU_TOGGLE = 'toggle-site';
+const MENU_WEBSITE = 'website';
 const ICON = (dir: string) => ({ 16: `${dir}/16.png`, 32: `${dir}/32.png`, 48: `${dir}/48.png`, 128: `${dir}/128.png` });
 
 /** Add roles seen on a site; roles are never forgotten (except by Clear all data). */

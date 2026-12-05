@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// One-button reject: the controls next to Assign and a whole run through
+// One-button review: the controls next to Assign and a whole run through
 // synthetic pages. Synthetic markup and names only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addControls, findAssignButton, formCounts, isPdfLink, noteAeSubmit, ownOption, readRun, recommendSubmit, rejectRadio, startRun, stepRun, writeRun } from '../lib/onebutton';
+import { addControls, findAssignButton, formCounts, isPdfLink, noteAeSubmit, ownOption, readRun, matchingChoice, recommendSubmit, shownChoices, startRun, stepRun, writeRun } from '../lib/onebutton';
 import { findAeSelect } from '../lib/aeload';
 
 const WHO = { email: 'cochair@example.org', firstName: 'Opinions', lastName: 'Co-Chair' };
@@ -81,9 +81,12 @@ describe('controls next to Assign', () => {
     expect(isPdfLink(document.getElementById('h'))).toBe(false);
   });
 
-  it('picks Reject, not Reject & Resubmit', () => {
+  it('matches Reject, not Reject & Resubmit, and Immediate Reject as Reject', () => {
     document.body.innerHTML = FORM('Associate Editor Recommends');
-    expect(rejectRadio(document)?.id).toBe('rej');
+    expect(matchingChoice(document, 'reject')?.id).toBe('rej');
+    expect(matchingChoice(document, 'reject & resubmit')?.id).toBe('rr');
+    document.body.innerHTML = FORM('Co-Chair Recommends').replace('<td>Reject</td>', '<td>Immediate Reject</td>');
+    expect(matchingChoice(document, 'reject')?.id).toBe('rej');
   });
 });
 
@@ -120,19 +123,20 @@ describe('a whole run', () => {
     stepRun(document, { manuscript: ID, isDetails: true }, 'Co-Chair, Opinions', h);
     expect(ids.at(-1)).toBe('task');
 
-    // The form: Reject picked, cursor in the comments.
+    // The form: nothing picked, cursor in the comments.
     document.body.innerHTML = DETAILS('Co-Chair, Opinions', FORM('Associate Editor Recommends'));
     stepRun(document, { manuscript: ID, isDetails: true }, 'Co-Chair, Opinions', h);
-    expect((document.getElementById('rej') as HTMLInputElement).checked).toBe(true);
+    expect(shownChoices(document).some((r) => r.checked)).toBe(false);
     expect(document.activeElement?.getAttribute('name')).toBe('T1_REVIEWER_COMMENTS_TO_AUTHOR');
-    expect(document.querySelector('[data-electric-mc="one-button-banner"]')!.textContent).toContain('One-button reject mode');
+    expect(document.querySelector('[data-electric-mc="one-button-banner"]')!.textContent).toContain('One-button review mode');
 
-    // The person writes and submits.
+    // The person picks Reject & Resubmit, writes and submits.
+    (document.getElementById('rr') as HTMLInputElement).checked = true;
     (document.querySelector('[name$=TO_AUTHOR]') as HTMLTextAreaElement).value = 'Synthetic comment to the author.';
     (document.querySelector('[name$=TO_EDITOR]') as HTMLTextAreaElement).value = 'Synthetic note.';
     sessionStorage.setItem('emc-advance', '{}');
     noteAeSubmit(document, h);
-    expect(readRun(document)).toMatchObject({ step: 'ae-sent', toAuthor: 'Synthetic comment to the author.', toEditor: 'Synthetic note.' });
+    expect(readRun(document)).toMatchObject({ step: 'ae-sent', choice: 'Reject & Resubmit', toAuthor: 'Synthetic comment to the author.', toEditor: 'Synthetic note.' });
     expect(sessionStorage.getItem('emc-advance')).toBeNull();
 
     // Back to the Co-Chair Center, search, open the co-chair task.
@@ -152,7 +156,8 @@ describe('a whole run', () => {
     document.body.innerHTML = DETAILS('Co-Chair, Opinions', FORM('Co-Chair Recommends'));
     clicks(ids);
     stepRun(document, { manuscript: ID, isDetails: true }, 'Co-Chair, Opinions', h);
-    expect((document.getElementById('rej') as HTMLInputElement).checked).toBe(true);
+    expect((document.getElementById('rr') as HTMLInputElement).checked).toBe(true);
+    expect((document.getElementById('rej') as HTMLInputElement).checked).toBe(false);
     expect((document.querySelector('[name$=TO_AUTHOR]') as HTMLTextAreaElement).value).toBe('Synthetic comment to the author.');
     expect((document.querySelector('[name$=TO_EDITOR]') as HTMLTextAreaElement).value).toBe('Synthetic note.');
     expect(ids.at(-1)).not.toBe('submit');
@@ -218,9 +223,9 @@ describe('a whole run', () => {
     const hidden = `<div style="display:none"><table><tr><td><b>Immediate Decision</b></td></tr>
       <tr><td><input type="radio" name="d"></td><td>Reject</td></tr><tr><td><a href="#">Submit</a></td></tr></table></div>`;
     document.body.innerHTML = FORM('AE Recommends') + hidden;
-    expect(rejectRadio(document)?.id).toBe('rej');
+    expect(matchingChoice(document, 'reject')?.id).toBe('rej');
     expect(recommendSubmit(document, 'ae')?.id).toBe('submit');
-    expect(formCounts(document, 'ae')).toBe('form other (wanted other), Reject choices 1 shown of 2, Submit 1 shown of 2');
+    expect(formCounts(document, 'ae')).toBe('form other (wanted other), choices 3 shown of 4, Submit 1 shown of 2');
     document.body.innerHTML = FORM('AE Recommends').replace('<a href="#" id="submit">Submit</a>', '<a href="#" id="submit"><img src="/images/en_US/buttons/submit.gif"></a>');
     expect(recommendSubmit(document, 'ae')?.id).toBe('submit');
   });
@@ -234,13 +239,25 @@ describe('a whole run', () => {
     expect(document.querySelector('[data-electric-mc="one-button-banner"]')!.textContent).toContain('Submit 0 shown of 0');
   });
 
-  it('stops when the AE step was not Reject', () => {
+  it('waits when nothing is picked at the AE Submit, and keeps any choice', () => {
     const h = hooks();
     writeRun(document, { id: 'XYZJ-26-09-9011', step: 'ae-form', at: Date.now(), ae: 'Co-Chair, Opinions' });
     document.body.innerHTML = FORM('Associate Editor Recommends');
+    noteAeSubmit(document, h);
+    expect(readRun(document)?.step).toBe('ae-form');
     (document.getElementById('acc') as HTMLInputElement).checked = true;
     noteAeSubmit(document, h);
+    expect(readRun(document)).toMatchObject({ step: 'ae-sent', choice: 'Accept' });
+  });
+
+  it('stops at the co-chair form, comments copied, when it lacks the AE\'s choice', () => {
+    const h = hooks();
+    writeRun(document, { id: 'XYZJ-26-09-9011', step: 'cc-details', at: Date.now(), ae: 'Co-Chair, Opinions', choice: 'Minor Revision', toAuthor: 'Synthetic.' });
+    document.body.innerHTML = DETAILS('Co-Chair, Opinions', FORM('Co-Chair Recommends'));
+    stepRun(document, { manuscript: 'XYZJ-26-09-9011', isDetails: true }, 'Co-Chair, Opinions', h);
     expect(readRun(document)).toBeNull();
+    expect((document.querySelector('[name$=TO_AUTHOR]') as HTMLTextAreaElement).value).toBe('Synthetic.');
+    expect(document.querySelector('[data-electric-mc="one-button-banner"]')!.textContent).toContain('no "Minor Revision" choice');
   });
 
   it('presses Submit only on its own role\'s form', () => {
@@ -308,7 +325,7 @@ describe('a whole run', () => {
     stepRun(document, { manuscript: 'XYZJ-26-09-9011', isDetails: true }, 'Co-Chair, Opinions', h);
     expect(readRun(document)).toBeNull();
     expect(document.querySelector('[data-electric-mc="one-button-banner"]')!.textContent).toContain('stopped');
-    expect(h.log).toHaveBeenCalledWith('one-button reject stopped', expect.anything());
+    expect(h.log).toHaveBeenCalledWith('one-button review stopped', expect.anything());
   });
   it('goes back to Manuscript Information when MC leaves a task open, then says done', () => {
     const h = hooks();
