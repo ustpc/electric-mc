@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.127 (2026-12-05)
+
+- Every text button E-MC adds (Edit, Pick, Search, Save and the other replaced MC picture buttons, Download all submissions, and one-button review) is now brown with white text, so E-MC's controls are easy to tell apart from MC's. Commit Decision and Create and Add stay bold.
+
 ## 0.0.126 (2026-12-05)
 
 - Website: a list of the most important improvements at the top of the homepage, and one-button review featured first under For Assigning Editors. No change to the extension's behavior.

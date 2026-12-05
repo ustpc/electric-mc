@@ -10,6 +10,7 @@
 // folder picked in Settings). Only IDs and MC's URLs are passed on; nothing
 // leaves the browser.
 
+import { EMC_COLOR } from './ui';
 import { resolveHref } from './click';
 import { takeActionGrids } from './grid';
 import type { Msg } from './messages';
@@ -88,10 +89,11 @@ const CSS = `
   display: inline-block; box-sizing: border-box; margin: 2px 2px 2px 8px; padding: 0.25em 0.8em;
   font-family: Verdana, Arial, Helvetica, sans-serif; font-size: var(--emc-textbtn-size, 13px); font-weight: 400;
   line-height: 1.3; white-space: nowrap; cursor: pointer; vertical-align: middle;
-  color: #1f2937; background: #f3f4f6; border: 1px solid #9ca3af; border-radius: 0.35em;
+  color: #fff; background: ${EMC_COLOR}; border: 1px solid ${EMC_COLOR}; border-radius: 0.35em;
 }
-[data-electric-mc="${BUTTON}"]:hover { background: #e5e7eb; border-color: #6b7280; }
+[data-electric-mc="${BUTTON}"]:hover { background: #92400e; border-color: #92400e; }
 [data-electric-mc="${BUTTON}"][disabled] { cursor: progress; opacity: .7; }
+[data-electric-mc="${BUTTON}"]:focus-visible { outline: 2px solid #1f2937; outline-offset: 2px; }
 [data-electric-mc="${LINK}"] { font-weight: 400; white-space: nowrap; }
 [data-electric-mc="${LINK}"] a { cursor: pointer; }
 `;

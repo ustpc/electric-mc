@@ -284,7 +284,7 @@ export function addControls(doc: Document, ready: boolean, start: () => void): b
   const wrap = doc.createElement('span');
   wrap.setAttribute('data-electric-mc', UI);
   wrap.style.cssText = `margin-left:8px;white-space:nowrap;color:${EMC_COLOR}`;
-  wrap.innerHTML = `<span style="margin:0 6px;color:#999">|</span><label style="cursor:pointer"><input type="checkbox" data-ob="arm"> review</label> <button type="button" data-ob="go" disabled>one-button review</button>`;
+  wrap.innerHTML = `<span style="margin:0 6px;color:#999">|</span><label style="cursor:pointer"><input type="checkbox" data-ob="arm"> review</label> <button type="button" data-ob="go" disabled style="font:inherit;font-family:Verdana,Arial,Helvetica,sans-serif;padding:0.25em 0.8em;color:#fff;background:${EMC_COLOR};border:1px solid ${EMC_COLOR};border-radius:0.35em;cursor:pointer">one-button review</button>`;
   assign.insertAdjacentElement('afterend', wrap);
   const box = wrap.querySelector<HTMLInputElement>('[data-ob="arm"]')!;
   const go = wrap.querySelector<HTMLButtonElement>('[data-ob="go"]')!;
@@ -305,6 +305,8 @@ export function refreshControls(doc: Document, ready: boolean): void {
   const armed = wrap.querySelector<HTMLInputElement>('[data-ob="arm"]')!.checked;
   const go = wrap.querySelector<HTMLButtonElement>('[data-ob="go"]')!;
   go.disabled = !(ready && armed);
+  go.style.opacity = go.disabled ? '0.45' : '1';
+  go.style.cursor = go.disabled ? 'not-allowed' : 'pointer';
   go.title = !ready ? 'Open the PDF first (on this visit to the paper).' : !armed ? 'Check "review" first.' : 'Assign to your AE account; you pick the recommendation as AE, and the same is made as co-chair.';
 }
 
