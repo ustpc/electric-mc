@@ -34,6 +34,7 @@ import { oneButtonReject } from '../lib/features/onebutton';
 import { eicList } from '../lib/features/eic';
 import { flagLabels } from '../lib/features/flags';
 import { pageLook } from '../lib/features/look';
+import { searchFocus } from '../lib/features/searchfocus';
 import { autoAdvance } from '../lib/features/advance';
 import { backLinkExperiment } from '../lib/features/backexp';
 import { queueMarks } from '../lib/features/queuemarks';
@@ -99,7 +100,7 @@ async function start() {
   // those that change how the page looks last.
   const recorders: Feature[] = diagKeep([versionHistory(), aeAssignMenu(), recordRoles(), recordIdentity()]);
   const actions: Feature[] = diagKeep([oneButtonReject()]);
-  const navigation: Feature[] = diagKeep([autoAdvance(), backLinkExperiment()]);
+  const navigation: Feature[] = diagKeep([autoAdvance(), backLinkExperiment(), searchFocus()]);
   const queue: Feature[] = diagKeep([queueMarks(), eicList(), downloadAllSubmissions()]);
   const look: Feature[] = diagKeep([flagLabels(), pageLook()]);
   if (DIAG.size) send({ type: 'log', level: 'warn', event: 'diagnostic build', data: { off: [...DIAG] } });

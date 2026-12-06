@@ -1,7 +1,7 @@
 # Electric MC features
 
 Electric MC addresses longstanding usability issues observed in ScholarOne Manuscripts (previously known as Manuscript Central). This list feeds the announcement, the Chrome Web Store page and the
-pitch to associate editors. 
+pitch to associate editors. The website's [Minor UI improvements](https://ustpc.github.io/electric-mc/improvements/) page groups the small ones.
 
 ## For everyone who uses Manuscript Central
 
@@ -59,6 +59,8 @@ pitch to associate editors.
   MC tabs only and stays out of the way on every other site.
 - **Click the ID to open a manuscript.** No more aiming for the
   little Take Action button.
+- **"+ Search" is ready to type in (now).** Pressing MC's "+ Search" puts
+  the cursor in the search box, so you can type or paste an ID at once.
 - **One search result opens itself (optional).** When a search finds
   exactly one manuscript, the extension presses its Take Action for you.
 - **Click anywhere in a choice row.** In MC's recommendation and decision

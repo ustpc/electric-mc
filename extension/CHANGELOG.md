@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.131 (2026-12-06)
+
+- Pressing MC's "+ Search" in the breadcrumb bar now puts the cursor in the search box once it opens, with any old text selected, so you can type or paste an ID at once. Only your own press does this: the keepalive's presses leave the focus alone, and a press that closes the bar does nothing.
+- Website: a new [Minor UI improvements](https://ustpc.github.io/electric-mc/improvements/) page lists every small improvement, grouped (logging in, reading the page, moving around, forms, PDFs, lists, the side panel), with the version that brought each one. The homepage and the menu link to it.
+
 ## 0.0.130 (2026-12-05)
 
 - Side panel: a new **Assigning** tab for assigning editors (co-chairs and the EIC; shown once E-MC has seen either role). On a manuscript it shows the current editor, the AEs of its earlier versions, and Suggested AEs, which 0.0.129 had left only on the developer-only Page tab.
