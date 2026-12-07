@@ -5,7 +5,7 @@
 // counts survive, that a second run changes nothing, and that clearing puts
 // MC's menu back exactly.
 import { describe, expect, it } from 'vitest';
-import { applyAeMenu, clearAeMenu, defaultAeMenu, groupCounts, labelFor, parseAeMenu, sameName, type AeMenuConfig } from '../lib/aemenu';
+import { applyAeMenu, clearAeMenu, defaultAeMenu, groupCounts, labelFor, parseAeMenu, personFor, sameName, type AeMenuConfig } from '../lib/aemenu';
 import { readAeLoad } from '../lib/aeload';
 import { emptyTeam, type Team, type TeamPerson } from '../lib/team';
 import shipped from '../config/ae-menu.json';
@@ -161,5 +161,31 @@ describe('AE menu', () => {
     expect(sameName('Van Reviewer, Robin', 'Robin Van Reviewer')).toBe(true);
     expect(sameName('Editor, Benjamin', 'Editor, R. Benjamin')).toBe(true);
     expect(sameName('Éditeur, Anne-Cécile', 'Editeur, Anne')).toBe(true);
+  });
+
+  it('takes a nickname when the family name is the team\'s only one and no one else in the menu has it', () => {
+    const t: Team = { ...team, people: [...team.people, person('p5', 'Tim', 'Gray', { ae: true }), person('p6', 'Len', 'Hale', { ae: true }), person('p7', 'Jo', 'Hale')] };
+    expect(personFor('Gray, Timothy', t)?.id).toBe('p5');
+    expect(personFor('Gray, Timothy', t, ['Gray, Timothy', 'Adams, Alex'])?.id).toBe('p5');
+    // Another Gray in the same pull-down might be the one MC means.
+    expect(personFor('Gray, Timothy', t, ['Gray, Timothy', 'Gray, Robin'])).toBeUndefined();
+    // Two team members named Hale: no guess.
+    expect(personFor('Hale, Leonard', t)).toBeUndefined();
+    // A given name that fits still wins, as before.
+    expect(personFor('Hale, Len', t)?.id).toBe('p6');
+    expect(groupCounts(['Gray, Timothy', 'Diaz, Dana'], { ...defaultAeMenu(), label: '' }, t).at(-1)).toBe(1);
+  });
+
+  it('puts a nickname-matched AE in the AE group of the real pull-down', () => {
+    const t: Team = { ...team, people: [...team.people, person('p5', 'Tim', 'Gray', { ae: true })] };
+    document.head.innerHTML = '';
+    document.body.innerHTML = `<table><tr><td>Assign Associate Editor</td><td><select id="ae" name="AE_SELECT">
+      <option value="">Select...</option><option value="1">Gray, Timothy (2)</option><option value="2">Diaz, Dana (0)</option>
+    </select></td></tr></table>`;
+    const sel = document.getElementById('ae') as HTMLSelectElement;
+    applyAeMenu(document, { ...defaultAeMenu(), label: '' }, t);
+    const groupOfOption = (v: string) => (sel.querySelector(`option[value="${v}"]`)!.parentElement as HTMLOptGroupElement).label;
+    expect(groupOfOption('1')).not.toBe(defaultAeMenu().rest.label);
+    expect(groupOfOption('2')).toBe(defaultAeMenu().rest.label);
   });
 });

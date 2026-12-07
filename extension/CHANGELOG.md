@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.133 (2026-12-07)
+
+- AE menu: an editor whose MC name uses a different first name than the team file ("Editor, Timothy" for a team's "Tim Editor") now lands in the team's groups instead of "Other AEs", when exactly one person on the team has that family name and no one else in the pull-down shares it. Before, a nickname always sent the person to "Other AEs". The Team window already matched names this way.
+
 ## 0.0.132 (2026-12-07)
 
 Fixes from Copilot's review of PR #105:
