@@ -195,6 +195,23 @@ Clear all data does not clear MC-origin sessionStorage in open tabs, downloaded
 files, browser history or Chrome's page cache. Close MC tabs to discard their
 per-tab automation state.
 
+**Download all submissions** (extension 0.0.120). When you press it, the
+extension opens each listed submission's View Submission page from MC in a
+background tab, takes the PDF MC produces there and closes the tab. It uses
+the `downloads` permission it already had; nothing goes anywhere but MC and
+your own disk. The PDFs are confidential copies of the manuscripts: they go
+to your Downloads folder, or to a folder you pick with "Set download
+directory", and stay there until you delete them yourself. Clear all data
+does **not** delete them. A picked folder is remembered as a File System
+Access handle in the extension's IndexedDB (the handle, not the files);
+"Use Downloads" or Clear all data forgets it, and Chrome asks again before
+writing there after a restart. While a batch is handed to the folder-saving
+tab, the manuscript IDs and PDF addresses wait in `chrome.storage.session`
+(memory only, gone when Chrome closes); the saving tab removes them when it
+starts, and Clear all data removes any left behind. The log records counts,
+IDs that failed and the shape of an unexpected page (tag and parameter
+names), never titles, names or parameter values.
+
 **Page checks** (extension 0.0.79). On each MC page the extension checks
 whether the page parts its features rely on are there, and keeps, per MC page
 name, how often each check passed or failed, in `chrome.storage.local`. Only
@@ -421,6 +438,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-07 | Documented Download all submissions (0.0.120): where PDFs go, that Clear all data doesn't delete them, the folder handle in IndexedDB and the short-lived job in session storage (from Copilot's review of PR #105). |
 | 2026-12-05 | One-button reject renamed one-button review (0.0.125); during a run the tab's sessionStorage also keeps MC's label for the recommendation you picked, so the co-chair recommendation can match it. |
 | 2026-12-04 | Added a local screenshot viewer to the public website; no analytics, storage, third-party code or extension/MC access. |
 | 2026-12-03 | Documented the optional, user-requested public release-note download: no cookies, referrer or manuscript information; offline summaries remain bundled. |

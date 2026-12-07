@@ -56,7 +56,8 @@ export async function pickDownloadDir(win: Window = window): Promise<string | nu
     if ((e as Error).name === 'AbortError') return null;
     throw e;
   }
-  await store('readwrite', (s) => s.put(dir, KEY));
+  const stored = await store('readwrite', (s) => s.put(dir, KEY));
+  if (stored === undefined) throw new Error("couldn't remember the folder (browser storage unavailable)");
   return dir.name;
 }
 

@@ -81,12 +81,24 @@ export async function freeName(dir: Folder, name: string): Promise<string> {
   throw new Error('no free file name');
 }
 
+/** Run `fn` holding a lock that every Electric MC page shares. */
+export type Lock = (fn: () => Promise<void>) => Promise<void>;
+
+const LOCK_NAME = 'emc-save-pdfs';
+
+/** The Web Locks API where there is one (extension pages), else run at once. */
+export const webLock: Lock = (fn) => {
+  const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+  return locks ? locks.request(LOCK_NAME, fn) : fn();
+};
+
 /** Fetch each PDF and write it into the picked folder, in turn (an extension page; `dir` from lib/downloaddir.ts). */
 export async function saveToFolder(
   items: DownloadItem[],
   dir: Folder,
   progress: (done: number, id: string) => void = () => {},
   get: typeof fetch = fetch,
+  lock: Lock = webLock,
 ): Promise<{ saved: number; failed: string[] }> {
   let saved = 0;
   const failed: string[] = [];
@@ -97,9 +109,13 @@ export async function saveToFolder(
       const blob = await r.blob();
       const magic = new TextDecoder().decode(await blob.slice(0, 5).arrayBuffer());
       if (!r.ok || magic !== '%PDF-') throw new Error('not a PDF');
-      const w = await (await dir.getFileHandle(await freeName(dir, pdfName(it.id)), { create: true })).createWritable();
-      await w.write(blob);
-      await w.close();
+      // Two saving tabs could pick the same free name; choosing it and writing
+      // the file hold one lock shared by every Electric MC page.
+      await lock(async () => {
+        const w = await (await dir.getFileHandle(await freeName(dir, pdfName(it.id)), { create: true })).createWritable();
+        await w.write(blob);
+        await w.close();
+      });
       saved++;
     } catch {
       failed.push(it.id);
@@ -107,6 +123,27 @@ export async function saveToFolder(
   }
   progress(items.length, '');
   return { saved, failed };
+}
+
+/**
+ * Hand a batch to the folder-saving page: the items wait in session storage
+ * under a job key the page removes when it starts. If its tab can't open,
+ * the job is removed here.
+ */
+export async function handToFolder(
+  items: DownloadItem[],
+  session: { set(v: Record<string, unknown>): Promise<void>; remove(k: string): Promise<void> },
+  openTab: (job: string) => Promise<unknown>,
+  job: string = crypto.randomUUID(),
+): Promise<void> {
+  const key = `dljob:${job}`;
+  await session.set({ [key]: items });
+  try {
+    await openTab(job);
+  } catch (e) {
+    await session.remove(key);
+    throw e;
+  }
 }
 
 export interface DownloadAllDeps {

@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BUTTON, LINK, downloadAll, pdfUrl, urlShape, downloadLabel, gridTitle, removeDownloadAll, showDownloadAll, submissions } from '../lib/bulkdownload';
 import { staticHref } from '../lib/click';
-import { saveToDownloads, saveToFolder } from '../lib/savepdfs';
+import { handToFolder, saveToDownloads, saveToFolder } from '../lib/savepdfs';
 import { pdfName } from '../lib/downloaddir';
 import { ask } from '../lib/features/downloadall';
 
@@ -151,6 +151,59 @@ describe('download all: URLs and saving', () => {
     expect(r).toEqual({ saved: 1, failed: ['A-2'] });
     // An existing A-1.pdf is kept; the new copy gets a free name.
     expect(written).toEqual({ 'A-1.pdf': 3, 'A-1 (1).pdf': 13 });
+  });
+
+  it('hands a batch to the saving tab, and drops it if the tab cannot open', async () => {
+    const store: Record<string, unknown> = {};
+    const session = { set: async (v: Record<string, unknown>) => void Object.assign(store, v), remove: async (k: string) => void delete store[k] };
+    const items = [{ id: 'A-1', url: 'https://x/1' }];
+    const opened: string[] = [];
+    await handToFolder(items, session, async (job) => void opened.push(job), 'j1');
+    expect(opened).toEqual(['j1']);
+    expect(store).toEqual({ 'dljob:j1': items });
+    await expect(handToFolder(items, session, async () => { throw new Error('no tab'); }, 'j2')).rejects.toThrow('no tab');
+    expect(Object.keys(store)).toEqual(['dljob:j1']);
+  });
+
+  it('two saving tabs at once never pick the same file name', async () => {
+    const written: Record<string, number> = {};
+    const tick = () => new Promise((r) => setTimeout(r, 1));
+    const dir = {
+      getFileHandle: async (name: string, o?: { create?: boolean }) => {
+        await tick();
+        if (!o?.create && !(name in written)) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
+        return { createWritable: async () => ({ write: async (b: Blob) => { await tick(); written[name] = b.size; }, close: async () => { await tick(); } }) };
+      },
+    };
+    const get = (async () => new Response('%PDF-1.7 test', { status: 200 })) as typeof fetch;
+    // One lock for both runs, as navigator.locks gives every extension page.
+    let chain = Promise.resolve();
+    const lock = (fn: () => Promise<void>) => (chain = chain.then(fn, fn));
+    await Promise.all([
+      saveToFolder([{ id: 'A-1', url: 'https://x/1' }], dir, () => {}, get, lock),
+      saveToFolder([{ id: 'A-1', url: 'https://x/2' }], dir, () => {}, get, lock),
+    ]);
+    expect(Object.keys(written).sort()).toEqual(['A-1 (1).pdf', 'A-1.pdf']);
+  });
+
+  it("an earlier batch's status reset leaves a newer batch alone", async () => {
+    vi.useFakeTimers();
+    try {
+      document.body.innerHTML = page(row('CACM-24-04-1000'));
+      let answer: ((r: unknown) => void) | undefined;
+      const send = vi.fn((m, done) => { if (m.type === 'download-all') { if (answer) answer = done; else done({ saved: 1, failed: [], where: 'Downloads' }); } });
+      showDownloadAll(document, undefined, send);
+      await downloadAll(document, submissions(document), send);
+      vi.advanceTimersByTime(5_000);
+      answer = () => {};
+      void downloadAll(document, submissions(document), send);
+      await vi.advanceTimersByTimeAsync(6_000);
+      const btn = document.querySelector<HTMLButtonElement>(`[data-electric-mc="${BUTTON}"]`)!;
+      expect(btn.textContent).toBe('Downloading 1 submission…');
+      expect(btn.disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('answers a batch when the done message for its job arrives', async () => {

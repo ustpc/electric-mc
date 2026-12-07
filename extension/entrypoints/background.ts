@@ -7,7 +7,7 @@
 import { pageAfterInstall } from '../lib/whatsnew';
 import { downloadDir } from '../lib/downloaddir';
 import { WEBSITE_URL } from '../lib/releasefeed';
-import { runDownloadAll, saveToDownloads, startDownloadAll } from '../lib/savepdfs';
+import { runDownloadAll, saveToDownloads, startDownloadAll, handToFolder } from '../lib/savepdfs';
 import { PdfTabs } from '../lib/pdftabs';
 import type { DownloadResult } from '../lib/bulkdownload';
 import { defineBackground } from 'wxt/utils/define-background';
@@ -189,11 +189,7 @@ function downloadAll(list: { id: string; url: string }[]): Promise<DownloadResul
   return runDownloadAll(list, {
     open: (url) => pdfTabs.open(url),
     folder: async () => (await downloadDir().catch(() => undefined))?.name,
-    toFolder: async (items) => {
-      const job = crypto.randomUUID();
-      await chrome.storage.session.set({ [`dljob:${job}`]: items });
-      await chrome.tabs.create({ url: chrome.runtime.getURL(`savepdfs.html?job=${job}`), active: true });
-    },
+    toFolder: (items) => handToFolder(items, chrome.storage.session, (job) => chrome.tabs.create({ url: chrome.runtime.getURL(`savepdfs.html?job=${job}`), active: true })),
     toDownloads: (items, note) => saveToDownloads(items, chrome.downloads, note),
     log: (level, event, data) => log({ level, source: 'background', event, data }),
   });

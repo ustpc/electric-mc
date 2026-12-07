@@ -320,5 +320,14 @@ function finish(doc: Document, r: DownloadResult): void {
     ? `Download failed: ${r.error}`
     : `Saved ${r.saved}${where}${failed}`;
   setStatus(doc, text);
-  doc.defaultView?.setTimeout(() => setStatus(doc, null), 10_000);
+  // Cleared 10 s later, unless a newer batch has started since (it owns the status then).
+  doc.defaultView?.setTimeout(() => {
+    if (!doc.documentElement.hasAttribute('data-emc-dl-busy') && controlsShow(doc, text)) setStatus(doc, null);
+  }, 10_000);
+}
+
+/** Whether the controls still show `text` (no newer batch replaced it). */
+function controlsShow(doc: Document, text: string): boolean {
+  const c = doc.querySelector<HTMLElement>(`[data-electric-mc="${BUTTON}"], [data-electric-mc="${LINK}"] a`);
+  return !c || c.dataset.emcStatus === text;
 }

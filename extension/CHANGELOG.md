@@ -2,6 +2,15 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.132 (2026-12-07)
+
+Fixes from Copilot's review of PR #105:
+- Download all into a picked folder: two batches saving at once could choose the same free file name and overwrite one another's PDF. Choosing the name and writing the file now hold one lock shared by every Electric MC page.
+- Download all: an earlier batch's status reset, 10 seconds after it finished, could clear a newer batch's "Downloading…" and re-enable its button mid-batch. It now leaves a newer batch alone.
+- Set download directory said the folder was set even when the browser couldn't store it, and PDFs then went to Downloads. It now says it couldn't set the folder.
+- A batch handed to the folder-saving tab is dropped if that tab can't open, and Clear all data also removes any such batch left behind.
+- Privacy Policy: a section on Download all (where the PDFs go, that Clear all data doesn't delete them, the folder handle and the short-lived batch).
+
 ## 0.0.131 (2026-12-06)
 
 - Pressing MC's "+ Search" in the breadcrumb bar now puts the cursor in the search box once it opens, with any old text selected, so you can type or paste an ID at once. Only your own press does this: the keepalive's presses leave the focus alone, and a press that closes the bar does nothing.
