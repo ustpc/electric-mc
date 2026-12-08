@@ -86,7 +86,7 @@ author and reviewer names are confidential.
 
 **Additional fields:**
 
-- **Homepage URL:** `https://github.com/ustpc/electric-mc`
+- **Homepage URL:** `https://ustpc.github.io/electric-mc/` (the project website; the manifest's `homepage_url` matches)
 - **Support URL:** `https://github.com/ustpc/electric-mc/issues`
 - **Official URL:** none (it needs a site verified in Google Search Console).
 - **Mature content:** off.

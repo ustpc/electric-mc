@@ -2,7 +2,7 @@
 // Recommends" or "… Decision" heading and whose it is, the choices (radio
 // rows) and the one picked, the Submit or Commit Decision control, and the
 // comment boxes. The guards (needchoice, authorcomment), the To EIC
-// recorder (recommend), auto-advance and one-button reject all read the
+// recorder (recommend), auto-advance and one-button review all read the
 // form through here, so they can't disagree about it.
 
 import { labelKey, textOf } from './text';

@@ -1,7 +1,7 @@
 # Electric MC features
 
 Electric MC addresses longstanding usability issues observed in ScholarOne Manuscripts (previously known as Manuscript Central). This list feeds the announcement, the Chrome Web Store page and the
-pitch to associate editors. 
+pitch to associate editors. The website's [Minor UI improvements](https://ustpc.github.io/electric-mc/improvements/) page groups the small ones.
 
 ## For everyone who uses Manuscript Central
 
@@ -36,11 +36,6 @@ pitch to associate editors.
   which pushes the rest of the reviewer page a screen down, starts closed
   (MC shows it open). A setting keeps it open or removes it entirely; its
   "View full interactive search" line shows only when the box is open.
-- **A warning on MC's broken Prophy button.** MC's Prophy reviewer
-  suggestions have a create-account "+Add" that loses the manuscript (MC
-  then shows "Details for null" and later adds fail). E-MC outlines it and
-  asks before it opens, pointing to the Web of Science "+Add" or
-  "+ Add New Reviewer", which work.
 - **A welcome, and news when it matters.** A Welcome page with
   getting-started steps opens when you install Electric MC, and a What's
   New page opens after updates with changes worth knowing about (not after
@@ -50,11 +45,17 @@ pitch to associate editors.
   so you always know what came from MC and what came from us.
 - **One switch per site.** Right-click the toolbar icon, or use the
   side panel, to turn Electric MC off for a site.
+- **The website, one click away.** Right-click the toolbar icon for "View
+  E-MC website", or use the link at the top of the side panel:
+  https://ustpc.github.io/electric-mc/ has the guide, release notes and
+  privacy policy.
 - **A side panel only where it belongs.** Everything known about the
   manuscript on screen, which pops out into its own window. It shows on
   MC tabs only and stays out of the way on every other site.
 - **Click the ID to open a manuscript.** No more aiming for the
   little Take Action button.
+- **"+ Search" is ready to type in (now).** Pressing MC's "+ Search" puts
+  the cursor in the search box, so you can type or paste an ID at once.
 - **One search result opens itself (optional).** When a search finds
   exactly one manuscript, the extension presses its Take Action for you.
 - **Click anywhere in a choice row.** In MC's recommendation and decision
@@ -79,6 +80,11 @@ pitch to associate editors.
 - **PDFs at a readable size (now).** Manuscript PDFs open in Chrome's
   viewer at 150% by default, or the zoom you pick in Settings (125 to 200%,
   or Chrome's fit to width); only that tab is zoomed.
+- **Download all submissions (now).** On a manuscript list, a button
+  next to "Export to CSV" and a "[ Download … ]" link beside the list's
+  title save every listed submission's PDF, one after another, as
+  `<ID>.pdf`. They go to Downloads, or to a folder you pick with "Set
+  download directory" in Settings.
 - **Word counts on PDFs (now).** A manuscript PDF shows its body's word
   count in a box over the viewer: no cover page, line numbers, headers or
   references. A PDF with two copies of the article (clean and marked up) is
@@ -119,11 +125,12 @@ pitch to associate editors.
   Co-Chair Recommends and the extension keeps it in a To EIC list and marks
   the manuscript in the queue grid, which MC itself doesn't, until the EIC
   acts. One click copies the list for the EIC.
-- **One-button reject (testing).** Next to MC's Assign button, after you've
-  opened the PDF: check "reject" and press "one-button reject". The
-  extension assigns the paper to your own AE entry, takes you to the AE
-  recommendation with Reject picked, and after you write your comments and
-  press Submit it makes the co-chair recommendation with the same comments
+- **One-button review (testing).** Next to MC's Assign button, after you've
+  opened the PDF: check "review" and press "one-button review". The
+  extension assigns the paper to your own AE entry and takes you to the AE
+  recommendation. Nothing is picked for you: after you pick the
+  recommendation (Reject, Minor Revision, …), write your comments and press
+  Submit, it makes the same co-chair recommendation with the same comments
   and submits it. A banner shows each step; anything unexpected stops it.
 - **Flags, named (now).** MC's flag icons carry no words. The extension
   learns each one's label from the "Flag This Manuscript" panel and writes
@@ -169,7 +176,7 @@ pitch to associate editors.
   extension's own editor window and saved as a file; no Python needed.
   Shared configs on the server, which the admin publishes and everyone can
   download, are coming.
-- **Suggested AEs for each manuscript (in development).** Open a manuscript and the
+- **Suggested AEs for each manuscript (in development).** On the side panel's Assigning tab (co-chairs and the EIC): open a manuscript and the
   side panel ranks your AEs by how close their published work is to its
   title, abstract and keywords, with each AE's current load and the paper of
   theirs that matched best. AE profiles are built from public OpenAlex and

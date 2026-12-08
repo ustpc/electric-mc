@@ -19,11 +19,13 @@
   {% set guide_url = get_url(path="@/guide.md") %}
   {% set releases_url = get_url(path="@/releases.md") %}
   {% set whats_new_url = get_url(path="@/whats-new.md") %}
+  {% set improvements_url = get_url(path="@/improvements.md") %}
   <a class="skip-link" href="#content">Skip to content</a>
   <header class="site-header">
     <a class="brand" href="{{ get_url(path='@/_index.md') }}"><img src="{{ get_url(path='icon.png') }}" alt="" width="40" height="40">Electric MC</a>
     <nav aria-label="Primary">
       <a href="{{ guide_url }}"{% if here == guide_url %} aria-current="page"{% endif %}>User guide</a>
+      <a href="{{ improvements_url }}"{% if here == improvements_url %} aria-current="page"{% endif %}>UI improvements</a>
       <a href="{{ whats_new_url }}"{% if here == whats_new_url %} aria-current="page"{% endif %}>What's new</a>
       <a href="{{ releases_url }}"{% if here == releases_url %} aria-current="page"{% endif %}>Release notes</a>
       <a href="{{ config.extra.repository }}">GitHub</a>

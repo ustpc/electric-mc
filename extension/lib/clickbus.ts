@@ -5,7 +5,7 @@
 //            the author): a guard stops it with stopImmediatePropagation(),
 //            and then nothing in a later phase, nor MC, sees it;
 //   record - notes what a press that went through means (the choice
-//            submitted, one-button reject's AE Submit, a PDF opened);
+//            submitted, one-button review's AE Submit, a PDF opened);
 //   act    - follow-ups (auto-advance, clicking a radio row).
 // Within a phase, handlers run in the order they were added.
 

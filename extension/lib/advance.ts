@@ -200,7 +200,7 @@ interface Pending {
 const read = <T>(view: Window, key: TabKey): T | null => tabGet<T>(view, key);
 const write = (view: Window, key: TabKey, value: unknown): void => tabSet(view, key, value);
 
-/** Forget a pending advance and task carry-over (one-button reject leads elsewhere). */
+/** Forget a pending advance and task carry-over (one-button review leads elsewhere). */
 export function cancelAdvance(where: Document | Window): void {
   tabSet(where, 'advance', null);
   tabSet(where, 'carryTask', null);

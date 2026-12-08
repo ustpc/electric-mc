@@ -17,6 +17,8 @@ import { pageClick } from './click';
 import { EMC_COLOR } from './ui';
 
 const MARK = 'data-emc-textbtn';
+/** MC's own words beside a checkbox that got a text button, hidden with it. */
+const TEXT_MARK = 'data-emc-textbtn-text';
 const ON = 'data-emc-textbtn-on';
 const STYLE_ID = 'emc-textbtn-style';
 const KIND = 'textbtn';
@@ -46,17 +48,17 @@ export const BUTTON_LABELS: Record<string, string> = {
 const PRIMARY = new Set(['commit_decision', 'create_add']);
 
 const CSS = `
-html[${ON}] img[${MARK}] { display: none !important; }
+html[${ON}] img[${MARK}], html[${ON}] input[${MARK}], html[${ON}] [${TEXT_MARK}] { display: none !important; }
 html:not([${ON}]) [data-electric-mc="${KIND}"] { display: none !important; }
 [data-electric-mc="${KIND}"] {
   display: inline-block; box-sizing: border-box; margin: 2px; padding: 0.25em 0.8em;
   font-family: Verdana, Arial, Helvetica, sans-serif; font-size: var(${SIZE_VAR}, 13px); font-weight: 400;
   font-style: normal; line-height: 1.3; white-space: nowrap; cursor: pointer;
-  color: #1f2937; background: #f3f4f6; border: 1px solid #9ca3af; border-radius: 0.35em;
+  color: #fff; background: ${EMC_COLOR}; border: 1px solid ${EMC_COLOR}; border-radius: 0.35em;
   text-decoration: none !important; user-select: none; vertical-align: middle;
 }
-[data-electric-mc="${KIND}"]:hover { background: #e5e7eb; border-color: #6b7280; }
-[data-electric-mc="${KIND}"]:focus-visible { outline: 2px solid ${EMC_COLOR}; outline-offset: 2px; }
+[data-electric-mc="${KIND}"]:hover { background: #92400e; border-color: #92400e; }
+[data-electric-mc="${KIND}"]:focus-visible { outline: 2px solid #1f2937; outline-offset: 2px; }
 [data-electric-mc="${KIND}"][data-primary] {
   font-weight: 700;
   color: #fff; background: ${EMC_COLOR}; border-color: ${EMC_COLOR};
@@ -144,10 +146,12 @@ export function textButtons(doc: Document, on: boolean, fontSize = 0): { buttons
     observers.get(doc)?.disconnect();
     observers.delete(doc);
     for (const img of Array.from(doc.querySelectorAll<HTMLImageElement>(`img[${MARK}]`))) unmark(img);
+    for (const box of Array.from(doc.querySelectorAll<HTMLInputElement>(`input[${MARK}]`))) unmarkBox(box);
     return { buttons: 0 };
   }
   let buttons = 0;
   for (const img of Array.from(doc.querySelectorAll<HTMLImageElement>(SELECTOR))) if (sync(img)) buttons++;
+  buttons += checkboxButtons(doc);
   // Images that change their picture (Create Draft E-Mail turns into its
   // "done" image) between runs.
   if (!observers.has(doc) && typeof MutationObserver !== 'undefined') {
@@ -160,4 +164,105 @@ export function textButtons(doc: Document, on: boolean, fontSize = 0): { buttons
   html.style.setProperty(SIZE_VAR, `${buttonFontPx(fontSize)}px`);
   html.setAttribute(ON, '');
   return { buttons };
+}
+
+// Checkboxes MC labels with plain words and uses as a button: "Invite All"
+// beside Save on the reviewer invitation list (0.0.134). The checkbox and
+// its words are hidden and a text button shows its state ("☑ Invite All");
+// a press is passed on to the checkbox, so MC's own handler runs.
+
+/** Checkbox label (lower case) to the text button's words. */
+export const CHECKBOX_LABELS: Record<string, string> = {
+  'invite all': 'Invite All',
+};
+
+const words = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** The element or text node holding a checkbox's words: its <label>, or the text right after it. */
+function labelOf(box: HTMLInputElement): { node: Node; text: string } | null {
+  const wrap = box.closest('label');
+  if (wrap) return { node: wrap, text: words(wrap.textContent) };
+  if (box.id) {
+    const forLabel = Array.from(box.ownerDocument.querySelectorAll<HTMLLabelElement>('label[for]')).find((l) => l.htmlFor === box.id);
+    if (forLabel) return { node: forLabel, text: words(forLabel.textContent) };
+  }
+  let n = box.nextSibling;
+  while (n && n.nodeType === Node.TEXT_NODE && !words(n.textContent)) n = n.nextSibling;
+  if (n instanceof HTMLElement && n.getAttribute('data-electric-mc') === KIND) n = n.nextSibling;
+  if (n instanceof HTMLElement && n.hasAttribute(TEXT_MARK)) return { node: n, text: words(n.textContent) };
+  if (n && (n.nodeType === Node.TEXT_NODE || (n instanceof HTMLElement && /^(SPAN|FONT|B)$/.test(n.tagName) && !n.querySelector('input, img, a'))))
+    return { node: n, text: words(n.textContent) };
+  return null;
+}
+
+function boxButtonFor(box: HTMLInputElement): HTMLElement | null {
+  const next = box.nextElementSibling;
+  return next instanceof HTMLElement && next.getAttribute('data-electric-mc') === KIND ? next : null;
+}
+
+const boxLabel = (box: HTMLInputElement, label: string) => `${box.checked ? '☑' : '☐'} ${label}`;
+
+function unmarkBox(box: HTMLInputElement): void {
+  box.removeAttribute(MARK);
+  boxButtonFor(box)?.remove();
+  for (const t of Array.from(box.ownerDocument.querySelectorAll<HTMLElement>(`[${TEXT_MARK}]`))) {
+    if (t.tagName === 'SPAN' && t.getAttribute(TEXT_MARK) === 'wrap') t.replaceWith(...Array.from(t.childNodes));
+    else t.removeAttribute(TEXT_MARK);
+  }
+}
+
+/** Give each known checkbox its text button. Returns how many have one. */
+function checkboxButtons(doc: Document): number {
+  let n = 0;
+  for (const box of Array.from(doc.querySelectorAll<HTMLInputElement>('input[type=checkbox]'))) {
+    if (box.closest('[data-electric-mc]')) continue;
+    const found = labelOf(box);
+    const label = found ? CHECKBOX_LABELS[found.text] : undefined;
+    if (!found || !label) continue;
+    let btn = boxButtonFor(box);
+    if (!btn) {
+      btn = doc.createElement('span');
+      btn.setAttribute('data-electric-mc', KIND);
+      btn.setAttribute('role', 'checkbox');
+      btn.tabIndex = 0;
+      const press = (e: Event) => {
+        e.preventDefault();
+        e.stopPropagation();
+        pageClick(box);
+        // MC's handler has run (or runs at once in the page): show the new state.
+        doc.defaultView?.setTimeout(() => refresh(), 0);
+      };
+      const refresh = () => {
+        btn!.textContent = boxLabel(box, label);
+        btn!.setAttribute('aria-checked', String(box.checked));
+      };
+      btn.addEventListener('click', press);
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') press(e);
+      });
+      box.addEventListener('change', refresh);
+      box.after(btn);
+    }
+    btn.textContent = boxLabel(box, label);
+    btn.setAttribute('aria-checked', String(box.checked));
+    box.setAttribute(MARK, 'checkbox');
+    // Hide MC's words: a <label> around the box would hide the box's button too, so only its text.
+    if (found.node instanceof HTMLElement && !found.node.contains(box)) found.node.setAttribute(TEXT_MARK, '');
+    else if (found.node.nodeType === Node.TEXT_NODE) {
+      const span = doc.createElement('span');
+      span.setAttribute(TEXT_MARK, 'wrap');
+      found.node.parentNode!.insertBefore(span, found.node);
+      span.appendChild(found.node);
+    } else if (found.node instanceof HTMLElement) {
+      for (const t of Array.from(found.node.childNodes)) {
+        if (t.nodeType !== Node.TEXT_NODE || !words(t.textContent)) continue;
+        const span = doc.createElement('span');
+        span.setAttribute(TEXT_MARK, 'wrap');
+        t.parentNode!.insertBefore(span, t);
+        span.appendChild(t);
+      }
+    }
+    n++;
+  }
+  return n;
 }

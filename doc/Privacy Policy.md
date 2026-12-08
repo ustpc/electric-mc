@@ -181,11 +181,11 @@ person's name, email address and account ID in the setup call for MC's
 analytics service (Pendo, which MC uses; the extension never contacts it).
 The extension reads them from the page and keeps them per MC site in
 `chrome.storage.local`, whether or not a notes server is set: they sign your
-notes, find your own entry in the AE pull-down for one-button reject, and
+notes, find your own entry in the AE pull-down for one-button review, and
 pick the page to land on after login. Clear all data removes them.
 
-**One-button reject** (extension 0.0.78; on by default since 0.0.80). While a run is in
-progress, the comments you wrote to the author and to the editor are kept in
+**One-button review** (called one-button reject before 0.0.125; extension 0.0.78; on by default since 0.0.80). While a run is in
+progress, the recommendation you picked (MC's label, such as "Reject") and the comments you wrote to the author and to the editor are kept in
 that tab's `sessionStorage` (cleared when the tab closes), so they can be
 copied from the AE recommendation into the co-chair
 recommendation on the next pages. The log records each step without any text
@@ -194,6 +194,23 @@ is checked only when the run is next read; it is not a timed deletion.
 Clear all data does not clear MC-origin sessionStorage in open tabs, downloaded
 files, browser history or Chrome's page cache. Close MC tabs to discard their
 per-tab automation state.
+
+**Download all submissions** (extension 0.0.120). When you press it, the
+extension opens each listed submission's View Submission page from MC in a
+background tab, takes the PDF MC produces there and closes the tab. It uses
+the `downloads` permission it already had; nothing goes anywhere but MC and
+your own disk. The PDFs are confidential copies of the manuscripts: they go
+to your Downloads folder, or to a folder you pick with "Set download
+directory", and stay there until you delete them yourself. Clear all data
+does **not** delete them. A picked folder is remembered as a File System
+Access handle in the extension's IndexedDB (the handle, not the files);
+"Use Downloads" or Clear all data forgets it, and Chrome asks again before
+writing there after a restart. While a batch is handed to the folder-saving
+tab, the manuscript IDs and PDF addresses wait in `chrome.storage.session`
+(memory only, gone when Chrome closes); the saving tab removes them when it
+starts, and Clear all data removes any left behind. The log records counts,
+IDs that failed and the shape of an unexpected page (tag and parameter
+names), never titles, names or parameter values.
 
 **Page checks** (extension 0.0.79). On each MC page the extension checks
 whether the page parts its features rely on are there, and keeps, per MC page
@@ -421,6 +438,8 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-07 | Documented Download all submissions (0.0.120): where PDFs go, that Clear all data doesn't delete them, the folder handle in IndexedDB and the short-lived job in session storage (from Copilot's review of PR #105). |
+| 2026-12-05 | One-button reject renamed one-button review (0.0.125); during a run the tab's sessionStorage also keeps MC's label for the recommendation you picked, so the co-chair recommendation can match it. |
 | 2026-12-04 | Added a local screenshot viewer to the public website; no analytics, storage, third-party code or extension/MC access. |
 | 2026-12-03 | Documented the optional, user-requested public release-note download: no cookies, referrer or manuscript information; offline summaries remain bundled. |
 | 2026-12-01 | Clarified current versus planned features, optional-server limitations, confidential full logs, parsed field excerpts, two-hour run expiry and copies outside Clear all data. Added a static documentation website designed for GitHub Pages with no scripts, remote assets or analytics; visiting it gives it no access to extension or MC data. |

@@ -66,6 +66,14 @@ permissions limited to what the features need (flag any new one), the privacy
 fields and policy matching what the extension collects, and a listing that
 describes what it does.
 
+## Read the MC reverse-engineering notes first
+
+Before writing code that reads, restyles or drives a Manuscript Central page,
+read [doc/MC reverse engineering.md](doc/MC%20reverse%20engineering.md). It
+records how MC's pages, hidden fields, pop-ups and features (such as
+manuscript notes) work. When you learn something new about MC, add it there,
+following that file's rules (MC's structure only, never real data).
+
 ## Privacy decisions
 
 Every privacy-relevant design decision is recorded in

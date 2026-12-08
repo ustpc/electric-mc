@@ -17,7 +17,7 @@ export const TAB_KEYS = {
   openedTask: 'emc-opened-task',
   /** lib/search.ts: a manuscript being opened by search. */
   openManuscript: 'emc-open-manuscript',
-  /** lib/onebutton.ts: a one-button reject run. */
+  /** lib/onebutton.ts: a one-button review run. */
   oneButton: 'emc-one-button',
   /** lib/onebutton.ts: the manuscript whose PDF was opened on this visit. */
   oneButtonPdf: 'emc-one-button-pdf',

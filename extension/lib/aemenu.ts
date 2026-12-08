@@ -201,8 +201,20 @@ export function sameName(a: string, b: string): boolean {
   return x.given.some((f) => y.given.some((g) => fits(f, g)));
 }
 
-/** The team member an editor MC names, if exactly one fits. */
-export function personFor(mcName: string, team: Team | null | undefined): TeamPerson | undefined {
+/** Whether two names have the same family name, whatever their given names. */
+function sameSurname(a: string, b: string): boolean {
+  const x = nameParts(a);
+  return x.surname.length > 0 && sameName(`${x.surname.join(' ')},`, b);
+}
+
+/**
+ * The team member an editor MC names, if exactly one fits. When no given
+ * name fits ("Menzies, Timothy" for a team's "Tim Menzies"), a nickname is
+ * taken only when exactly one own team person has that family name and no
+ * other editor in `menu` (the names in the same pull-down) shares it, so a
+ * namesake from another section never lands in the team's groups.
+ */
+export function personFor(mcName: string, team: Team | null | undefined, menu?: readonly string[]): TeamPerson | undefined {
   const people = team?.people ?? [];
   // A role account ("Co-Chair, Opinions") is matched by the name MC gives it, and only by that.
   const byMc = people.filter((p) => p.mcName && sameEditor(p.mcName, mcName));
@@ -210,7 +222,11 @@ export function personFor(mcName: string, team: Team | null | undefined): TeamPe
   const all = people.filter((p) => !p.mcName && sameName(`${p.family}, ${p.given}`, mcName));
   // A person's own account wins over a shared one with the same name.
   const own = all.filter((p) => !p.shared);
-  return own.length === 1 ? own[0] : all.length === 1 ? all[0] : undefined;
+  if (all.length) return own.length === 1 ? own[0] : all.length === 1 ? all[0] : undefined;
+  const namesakes = people.filter((p) => !p.mcName && !p.shared && sameName(`${p.family},`, mcName));
+  if (namesakes.length !== 1) return undefined;
+  const others = (menu ?? []).filter((n) => n !== mcName && sameSurname(n, mcName));
+  return others.length ? undefined : namesakes[0];
 }
 
 /** How a team member is shown: the config's label with its fields filled in. */
@@ -237,10 +253,10 @@ function takes(g: AeMenuGroup, team: Team, p: TeamPerson): boolean {
 }
 
 /** Which group (an index into config.groups, or -1 for the rest) an editor falls in. */
-export function groupOf(mcName: string, config: AeMenuConfig, team: Team | null | undefined): number {
+export function groupOf(mcName: string, config: AeMenuConfig, team: Team | null | undefined, menu?: readonly string[]): number {
   const named = config.groups.findIndex((g) => g.names?.some((n) => sameName(n, mcName)));
   if (named >= 0) return named;
-  const p = team ? personFor(mcName, team) : undefined;
+  const p = team ? personFor(mcName, team, menu) : undefined;
   return p ? config.groups.findIndex((g) => takes(g, team!, p)) : -1;
 }
 
@@ -248,7 +264,7 @@ export function groupOf(mcName: string, config: AeMenuConfig, team: Team | null 
 export function groupCounts(names: string[], config: AeMenuConfig, team: Team | null | undefined): number[] {
   const out = new Array<number>(config.groups.length + 1).fill(0);
   for (const n of names) {
-    const g = groupOf(n, config, team);
+    const g = groupOf(n, config, team, names);
     out[g < 0 ? config.groups.length : g]!++;
   }
   return out;
@@ -378,12 +394,14 @@ export function aeMenuStatus(doc: Document, config: AeMenuConfig, team: Team | n
   const firsts: Array<Item & { rank: number }> = [];
   const pinned: Item[] = [];
   const pinnedTitles = new Set<string>();
+  // Every editor's name in this pull-down, so a nickname match can check for namesakes.
+  const menuNames = options.map((o) => mcText(o)).filter((t) => !PLACEHOLDER.test(t)).map((t) => parseOption(t)?.name ?? t);
   options.forEach((option, mcIndex) => {
     const mc = mcText(option);
     if (PLACEHOLDER.test(mc) || !option.value) return void top.push(option);
     const parsed = parseOption(mc);
     const name = parsed?.name ?? mc;
-    const person = team ? personFor(name, team) : undefined;
+    const person = team ? personFor(name, team, menuNames) : undefined;
     const who = config.label ? person : undefined;
     // MC's count ("(3)") stays after the new label.
     const shown = who ? `${labelFor({ section: who.menuTitle ?? sectionLabel(team!, who.id), given: who.given, family: who.family }, name, config.label)}${mc.slice(name.length)}` : mc;
@@ -394,7 +412,7 @@ export function aeMenuStatus(doc: Document, config: AeMenuConfig, team: Team | n
     }
     const rank = firstNames.findIndex((n) => sameEditor(n, name));
     if (rank >= 0) return void firsts.push({ ...item, rank });
-    const g = groupOf(name, config, team);
+    const g = groupOf(name, config, team, menuNames);
     (g < 0 ? rest : buckets[g]!).push(item);
   });
   const order = (list: Item[]) =>

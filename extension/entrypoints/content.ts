@@ -20,7 +20,6 @@ import { findSearchToggle, keepaliveDue, sendKeepalive } from '../lib/keepalive'
 import { RESTART_EVENT, RESTARTED_ATTR } from '../lib/pagetimer';
 import { watchRecommendations } from '../lib/advance';
 import { watchMissingChoice } from '../lib/needchoice';
-import { markProphyAdd, watchProphyAdd } from '../lib/prophy';
 import { watchAuthorComments } from '../lib/authorcomment';
 import { describePage, watchClicks, watchRequests } from '../lib/devtrace';
 import { abstractAndKeywords } from '../parsers/extract';
@@ -34,9 +33,11 @@ import { oneButtonReject } from '../lib/features/onebutton';
 import { eicList } from '../lib/features/eic';
 import { flagLabels } from '../lib/features/flags';
 import { pageLook } from '../lib/features/look';
+import { searchFocus } from '../lib/features/searchfocus';
 import { autoAdvance } from '../lib/features/advance';
 import { backLinkExperiment } from '../lib/features/backexp';
 import { queueMarks } from '../lib/features/queuemarks';
+import { downloadAllSubmissions } from '../lib/features/downloadall';
 import { recordIdentity, recordRoles } from '../lib/features/recorders';
 import { runProbes } from '../lib/probes';
 import { sampleDue, snapshotHtml } from '../lib/pagesample';
@@ -98,8 +99,8 @@ async function start() {
   // those that change how the page looks last.
   const recorders: Feature[] = diagKeep([versionHistory(), aeAssignMenu(), recordRoles(), recordIdentity()]);
   const actions: Feature[] = diagKeep([oneButtonReject()]);
-  const navigation: Feature[] = diagKeep([autoAdvance(), backLinkExperiment()]);
-  const queue: Feature[] = diagKeep([queueMarks(), eicList()]);
+  const navigation: Feature[] = diagKeep([autoAdvance(), backLinkExperiment(), searchFocus()]);
+  const queue: Feature[] = diagKeep([queueMarks(), eicList(), downloadAllSubmissions()]);
   const look: Feature[] = diagKeep([flagLabels(), pageLook()]);
   if (DIAG.size) send({ type: 'log', level: 'warn', event: 'diagnostic build', data: { off: [...DIAG] } });
   const features = [...recorders, ...actions, ...navigation, ...queue, ...look];
@@ -158,8 +159,6 @@ async function start() {
       runFeatures(look.filter((f) => f.id === 'look'), ctx);
       return;
     }
-    // MC's broken Prophy create-account button gets a dashed outline (lib/prophy.ts).
-    if (!DIAG.has('no-watchers')) step('prophy add', () => markProphyAdd(document, true));
     if (!stopLogin && (r.pageType === 'login' || document.querySelectorAll('input[type=password]').length === 1)) step('login help', setUpLogin);
     runFeatures(recorders, ctx);
     if (reason === 'load') step('follow search', () => followSearch(r));
@@ -239,7 +238,6 @@ async function start() {
     clearTimeout(timer);
     titles.restore();
     featuresOff(features, document);
-    markProphyAdd(document, false);
     overlay?.hide();
     stopLogin?.();
     stopLogin = null;
@@ -266,12 +264,6 @@ async function start() {
   // (lib/needchoice.ts). A guard: a stopped press reaches nothing else.
   if (!DIAG.has('no-watchers')) watchMissingChoice(document, () => !!chrome.runtime?.id && enabled(), (data) =>
     send({ type: 'log', level: 'info', event: 'no recommendation picked', data }),
-  clicks);
-
-  // Ask before MC's Prophy "Add as reviewer (create account)" opens its
-  // popup: MC gives that popup the wrong document ID (lib/prophy.ts).
-  if (!DIAG.has('no-watchers')) watchProphyAdd(document, () => !!chrome.runtime?.id && enabled(), (m) => window.confirm(m), (data) =>
-    send({ type: 'log', level: 'info', event: 'prophy add', data }),
   clicks);
 
   // Ask before a decision or recommendation goes out with no comment to the
