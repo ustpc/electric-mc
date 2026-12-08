@@ -22,7 +22,7 @@ const FORM = (heading: string) => `<table><tr><td><b>${heading}</b></td></tr>
   <tr><td><textarea name="T1_REVIEWER_COMMENTS_TO_EDITOR"></textarea><textarea name="T1_REVIEWER_COMMENTS_TO_AUTHOR"></textarea></td></tr>
   <tr><td><a href="#" id="submit">Submit</a></td></tr></table>`;
 
-const hooks = () => ({ openBySearch: vi.fn(() => true), log: vi.fn() });
+const hooks = () => ({ openBySearch: vi.fn(() => true), log: vi.fn(), currentPage: () => ({ manuscript: 'XYZJ-26-09-9011', isDetails: true }) });
 const clicks = (ids: string[]) => document.querySelectorAll('a[id]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); ids.push(a.id); }));
 
 afterEach(() => {
