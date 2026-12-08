@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.136 (2026-12-08)
+
+- Text buttons: every MC control E-MC replaces with a text button is now listed in one table, `TEXT_BUTTONS` in `lib/textbuttons.ts`, and the code works from it: button pictures, the "Invite All" checkbox, and links drawn as an icon and words.
+- New text buttons: "Save and Send" (bold) and "Cancel and Close Window" at the foot of MC's e-mail pages, and MC's Attach, Cancel, Clear, Finish, Go to Merge, Modify Search, New Search, Next, Previous and Special Characters pictures, which appear on saved MC pages.
+
 ## 0.0.135 (2026-12-08)
 
 - Removed: the warning on MC's Prophy "Add as reviewer (create account)" button (added in 0.0.107). MC may have fixed the bug where that button's popup lost the manuscript, so E-MC no longer outlines the button or asks before it opens. See issue #91.

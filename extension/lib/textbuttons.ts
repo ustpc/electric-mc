@@ -26,29 +26,55 @@ const SIZE_VAR = '--emc-textbtn-size';
 /** MC's own text size, in px. */
 const MC_FONT_PX = 11;
 
-/** MC button image name to the words drawn in it. */
-export const BUTTON_LABELS: Record<string, string> = {
-  add_a_note: 'Add a Note',
-  close_message: 'Close',
-  close_window: 'Close Window',
-  commit_decision: 'Commit Decision',
-  create_add: 'Create and Add',
-  create_draft_email: 'Create Draft E-Mail',
-  edit: 'Edit',
-  export_to_csv: 'Export to CSV',
-  pick: 'Pick',
-  print: 'Print',
-  save: 'Save',
-  search: 'Search',
-  submit: 'Submit',
-  assign: 'Assign',
-};
+/**
+ * Every MC control E-MC replaces with a text button, in one table.
+ *  - image:    an MC button picture, /images/en_US/buttons/<match>.gif
+ *  - checkbox: a checkbox followed by these words (its label)
+ *  - link:     a link with a small icon and these words ("Save and Send")
+ * `primary` buttons are bold. `label` is what the text button says.
+ */
+export interface TextButtonSpec {
+  kind: 'image' | 'checkbox' | 'link';
+  /** Image name for `image`; the control's words, lower case, for the others. */
+  match: string;
+  label: string;
+  primary?: boolean;
+}
 
-/** Buttons drawn larger and in the E-MC color. */
-const PRIMARY = new Set(['commit_decision', 'create_add']);
+export const TEXT_BUTTONS: readonly TextButtonSpec[] = [
+  { kind: 'image', match: 'add_a_note', label: 'Add a Note' },
+  { kind: 'image', match: 'assign', label: 'Assign' },
+  { kind: 'image', match: 'attach', label: 'Attach' },
+  { kind: 'image', match: 'cancel', label: 'Cancel' },
+  { kind: 'image', match: 'clear', label: 'Clear' },
+  { kind: 'image', match: 'close_message', label: 'Close' },
+  { kind: 'image', match: 'close_window', label: 'Close Window' },
+  { kind: 'image', match: 'commit_decision', label: 'Commit Decision', primary: true },
+  { kind: 'image', match: 'create_add', label: 'Create and Add', primary: true },
+  { kind: 'image', match: 'create_draft_email', label: 'Create Draft E-Mail' },
+  { kind: 'image', match: 'edit', label: 'Edit' },
+  { kind: 'image', match: 'export_to_csv', label: 'Export to CSV' },
+  { kind: 'image', match: 'finish', label: 'Finish' },
+  { kind: 'image', match: 'go_to_merge', label: 'Go to Merge' },
+  { kind: 'image', match: 'modify_search', label: 'Modify Search' },
+  { kind: 'image', match: 'new_search', label: 'New Search' },
+  { kind: 'image', match: 'next', label: 'Next' },
+  { kind: 'image', match: 'pick', label: 'Pick' },
+  { kind: 'image', match: 'previous', label: 'Previous' },
+  { kind: 'image', match: 'print', label: 'Print' },
+  { kind: 'image', match: 'save', label: 'Save' },
+  { kind: 'image', match: 'search', label: 'Search' },
+  { kind: 'image', match: 'special_characters', label: 'Special Characters' },
+  { kind: 'image', match: 'submit', label: 'Submit' },
+  { kind: 'checkbox', match: 'invite all', label: 'Invite All' },
+  { kind: 'link', match: 'save and send', label: 'Save and Send', primary: true },
+  { kind: 'link', match: 'cancel and close window', label: 'Cancel and Close Window' },
+];
+
+const spec = (kind: TextButtonSpec['kind'], match: string) => TEXT_BUTTONS.find((b) => b.kind === kind && b.match === match);
 
 const CSS = `
-html[${ON}] img[${MARK}], html[${ON}] input[${MARK}], html[${ON}] [${TEXT_MARK}] { display: none !important; }
+html[${ON}] img[${MARK}], html[${ON}] input[${MARK}], html[${ON}] a[${MARK}], html[${ON}] [${TEXT_MARK}] { display: none !important; }
 html:not([${ON}]) [data-electric-mc="${KIND}"] { display: none !important; }
 [data-electric-mc="${KIND}"] {
   display: inline-block; box-sizing: border-box; margin: 2px; padding: 0.25em 0.8em;
@@ -89,7 +115,8 @@ function unmark(img: HTMLImageElement): void {
 /** Give one image its text button, or take it away. Returns true when it has one. */
 function sync(img: HTMLImageElement): boolean {
   const name = buttonName(img.getAttribute('src'));
-  const label = name ? BUTTON_LABELS[name] : undefined;
+  const b = name ? spec('image', name) : undefined;
+  const label = b?.label;
   if (!name || !label || img.closest('[data-electric-mc]')) {
     if (img.hasAttribute(MARK)) unmark(img);
     return false;
@@ -102,7 +129,7 @@ function sync(img: HTMLImageElement): boolean {
   btn.setAttribute('data-electric-mc', KIND);
   btn.setAttribute('role', 'button');
   btn.textContent = label;
-  if (PRIMARY.has(name)) btn.setAttribute('data-primary', '');
+  if (b?.primary) btn.setAttribute('data-primary', '');
   // Every click goes to the image itself, from the page's own world, so
   // MC's handlers run whether they sit on the image (Create Draft E-Mail)
   // or on the link around it (javascript: links). Inside a link, the link
@@ -147,11 +174,13 @@ export function textButtons(doc: Document, on: boolean, fontSize = 0): { buttons
     observers.delete(doc);
     for (const img of Array.from(doc.querySelectorAll<HTMLImageElement>(`img[${MARK}]`))) unmark(img);
     for (const box of Array.from(doc.querySelectorAll<HTMLInputElement>(`input[${MARK}]`))) unmarkBox(box);
+    for (const a of Array.from(doc.querySelectorAll<HTMLElement>(`a[${MARK}]`))) unmarkLink(a);
     return { buttons: 0 };
   }
   let buttons = 0;
   for (const img of Array.from(doc.querySelectorAll<HTMLImageElement>(SELECTOR))) if (sync(img)) buttons++;
   buttons += checkboxButtons(doc);
+  buttons += linkButtons(doc);
   // Images that change their picture (Create Draft E-Mail turns into its
   // "done" image) between runs.
   if (!observers.has(doc) && typeof MutationObserver !== 'undefined') {
@@ -170,11 +199,6 @@ export function textButtons(doc: Document, on: boolean, fontSize = 0): { buttons
 // beside Save on the reviewer invitation list (0.0.134). The checkbox and
 // its words are hidden and a text button shows its state ("☑ Invite All");
 // a press is passed on to the checkbox, so MC's own handler runs.
-
-/** Checkbox label (lower case) to the text button's words. */
-export const CHECKBOX_LABELS: Record<string, string> = {
-  'invite all': 'Invite All',
-};
 
 const words = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -217,7 +241,8 @@ function checkboxButtons(doc: Document): number {
   for (const box of Array.from(doc.querySelectorAll<HTMLInputElement>('input[type=checkbox]'))) {
     if (box.closest('[data-electric-mc]')) continue;
     const found = labelOf(box);
-    const label = found ? CHECKBOX_LABELS[found.text] : undefined;
+    const b = found ? spec('checkbox', found.text) : undefined;
+    const label = b?.label;
     if (!found || !label) continue;
     let btn = boxButtonFor(box);
     if (!btn) {
@@ -243,6 +268,7 @@ function checkboxButtons(doc: Document): number {
       box.addEventListener('change', refresh);
       box.after(btn);
     }
+    if (b?.primary) btn.setAttribute('data-primary', '');
     btn.textContent = boxLabel(box, label);
     btn.setAttribute('aria-checked', String(box.checked));
     box.setAttribute(MARK, 'checkbox');
@@ -262,6 +288,58 @@ function checkboxButtons(doc: Document): number {
         span.appendChild(t);
       }
     }
+    n++;
+  }
+  return n;
+}
+
+// Links MC draws as a small icon and words ("✓ Save and Send", "☒ Cancel
+// and Close Window" at the foot of its e-mail pages, 0.0.136). The link
+// (and an icon in a link of its own just before it) is hidden, and a text
+// button after it passes a press on to the link.
+
+/** The icon link just before `a`, when MC puts the icon in a link of its own. */
+function iconBefore(a: HTMLElement): HTMLElement | null {
+  let p = a.previousSibling;
+  while (p && p.nodeType === Node.TEXT_NODE && !words(p.textContent)) p = p.previousSibling;
+  return p instanceof HTMLAnchorElement && !words(p.textContent) && p.querySelector('img') ? p : null;
+}
+
+function unmarkLink(a: HTMLElement): void {
+  a.removeAttribute(MARK);
+  const next = a.nextElementSibling;
+  if (next instanceof HTMLElement && next.getAttribute('data-electric-mc') === KIND) next.remove();
+  iconBefore(a)?.removeAttribute(MARK);
+}
+
+/** Give each known icon-and-words link its text button. Returns how many have one. */
+function linkButtons(doc: Document): number {
+  let n = 0;
+  for (const a of Array.from(doc.querySelectorAll<HTMLAnchorElement>('a'))) {
+    if (a.closest('[data-electric-mc]')) continue;
+    const b = spec('link', words(a.textContent));
+    if (!b) continue;
+    let btn = a.nextElementSibling instanceof HTMLElement && a.nextElementSibling.getAttribute('data-electric-mc') === KIND ? a.nextElementSibling : null;
+    if (!btn) {
+      btn = doc.createElement('span');
+      btn.setAttribute('data-electric-mc', KIND);
+      btn.setAttribute('role', 'button');
+      btn.tabIndex = 0;
+      btn.textContent = b.label;
+      if (b.primary) btn.setAttribute('data-primary', '');
+      const press = (e: Event) => {
+        e.preventDefault();
+        e.stopPropagation();
+        pageClick(a);
+      };
+      btn.addEventListener('click', press);
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') press(e);
+      });
+      a.after(btn);
+    }
+    a.setAttribute(MARK, 'link');
+    iconBefore(a)?.setAttribute(MARK, 'icon');
     n++;
   }
   return n;

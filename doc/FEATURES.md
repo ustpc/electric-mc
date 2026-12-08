@@ -27,7 +27,7 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
 - **Text buttons.** MC's picture buttons (Save, Commit Decision,
   Create Draft E-Mail, Close, Print, ...) are drawn as real text buttons
   that grow with the text size, all in one font and size on every page.
-  Commit Decision is bold in the E-MC color. Clicks still go to MC's own buttons. On by default.
+  Commit Decision is bold in the E-MC color. "Save and Send", "Cancel and Close Window" and the "Invite All" checkbox get text buttons too. Every replaced control is listed in one table (`TEXT_BUTTONS` in `extension/lib/textbuttons.ts`). Clicks still go to MC's own buttons. On by default.
 - **Tight mode** (off unless you turn it on). The journal logo folds away
   a second after each page opens, and MC's instructions line ("The tabs
   below organize…") and its empty spacing rows go, so more of the
