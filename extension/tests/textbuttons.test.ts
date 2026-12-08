@@ -65,4 +65,34 @@ describe('text buttons', () => {
     expect(btns()).toHaveLength(0);
     expect(document.documentElement.hasAttribute('data-emc-textbtn-on')).toBe(false);
   });
+
+  it('turns the "Invite All" checkbox beside Save into a text button that shows its state', () => {
+    document.body.innerHTML = '<div id="cell"><input type="checkbox" name="all" checked> Invite All <img src="/images/en_US/buttons/save.gif"></div>';
+    const box = document.querySelector('input')!;
+    const onBox = vi.fn();
+    box.addEventListener('click', onBox);
+    expect(textButtons(document, true).buttons).toBe(2);
+    const invite = btns()[0]!;
+    expect(invite.textContent).toBe('☑ Invite All');
+    expect(invite.getAttribute('aria-checked')).toBe('true');
+    expect(box.hasAttribute('data-emc-textbtn')).toBe(true);
+    expect(document.querySelector('[data-emc-textbtn-text]')!.textContent).toBe(' Invite All ');
+    invite.click();
+    expect(onBox).toHaveBeenCalledTimes(1);
+    expect(box.checked).toBe(false);
+    textButtons(document, true); // a later run keeps one button, with the new state
+    expect(btns().filter((b) => b.textContent?.includes('Invite'))).toHaveLength(1);
+    expect(invite.textContent).toBe('☐ Invite All');
+    textButtons(document, false);
+    expect(btns()).toHaveLength(0);
+    expect(document.querySelector('[data-emc-textbtn-text]')).toBeNull();
+    expect(document.getElementById('cell')!.textContent).toContain('Invite All');
+  });
+
+  it('finds the words in a label, and leaves other checkboxes alone', () => {
+    document.body.innerHTML = '<input type="checkbox" id="a"><label for="a">Invite All</label><label><input type="checkbox"> Something else</label>';
+    textButtons(document, true);
+    expect(btns().map((b) => b.textContent)).toEqual(['☐ Invite All']);
+    expect(document.querySelector('label[for]')!.hasAttribute('data-emc-textbtn-text')).toBe(true);
+  });
 });

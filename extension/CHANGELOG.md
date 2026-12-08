@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.134 (2026-12-08)
+
+- Text buttons: MC's "Invite All" checkbox beside Save on the reviewer invitation list is now a brown text button too. It shows its state ("☑ Invite All" or "☐ Invite All"), and a press goes to MC's own checkbox, so MC does exactly what it did before. Turning text buttons off brings back MC's checkbox and words.
+
 ## 0.0.133 (2026-12-07)
 
 - AE menu: an editor whose MC name uses a different first name than the team file ("Editor, Timothy" for a team's "Tim Editor") now lands in the team's groups instead of "Other AEs", when exactly one person on the team has that family name and no one else in the pull-down shares it. Before, a nickname always sent the person to "Other AEs". The Team window already matched names this way.
