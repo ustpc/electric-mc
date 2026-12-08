@@ -20,7 +20,6 @@ import { findSearchToggle, keepaliveDue, sendKeepalive } from '../lib/keepalive'
 import { RESTART_EVENT, RESTARTED_ATTR } from '../lib/pagetimer';
 import { watchRecommendations } from '../lib/advance';
 import { watchMissingChoice } from '../lib/needchoice';
-import { markProphyAdd, watchProphyAdd } from '../lib/prophy';
 import { watchAuthorComments } from '../lib/authorcomment';
 import { describePage, watchClicks, watchRequests } from '../lib/devtrace';
 import { abstractAndKeywords } from '../parsers/extract';
@@ -160,8 +159,6 @@ async function start() {
       runFeatures(look.filter((f) => f.id === 'look'), ctx);
       return;
     }
-    // MC's broken Prophy create-account button gets a dashed outline (lib/prophy.ts).
-    if (!DIAG.has('no-watchers')) step('prophy add', () => markProphyAdd(document, true));
     if (!stopLogin && (r.pageType === 'login' || document.querySelectorAll('input[type=password]').length === 1)) step('login help', setUpLogin);
     runFeatures(recorders, ctx);
     if (reason === 'load') step('follow search', () => followSearch(r));
@@ -241,7 +238,6 @@ async function start() {
     clearTimeout(timer);
     titles.restore();
     featuresOff(features, document);
-    markProphyAdd(document, false);
     overlay?.hide();
     stopLogin?.();
     stopLogin = null;
@@ -268,12 +264,6 @@ async function start() {
   // (lib/needchoice.ts). A guard: a stopped press reaches nothing else.
   if (!DIAG.has('no-watchers')) watchMissingChoice(document, () => !!chrome.runtime?.id && enabled(), (data) =>
     send({ type: 'log', level: 'info', event: 'no recommendation picked', data }),
-  clicks);
-
-  // Ask before MC's Prophy "Add as reviewer (create account)" opens its
-  // popup: MC gives that popup the wrong document ID (lib/prophy.ts).
-  if (!DIAG.has('no-watchers')) watchProphyAdd(document, () => !!chrome.runtime?.id && enabled(), (m) => window.confirm(m), (data) =>
-    send({ type: 'log', level: 'info', event: 'prophy add', data }),
   clicks);
 
   // Ask before a decision or recommendation goes out with no comment to the

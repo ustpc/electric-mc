@@ -36,11 +36,6 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   which pushes the rest of the reviewer page a screen down, starts closed
   (MC shows it open). A setting keeps it open or removes it entirely; its
   "View full interactive search" line shows only when the box is open.
-- **A warning on MC's broken Prophy button.** MC's Prophy reviewer
-  suggestions have a create-account "+Add" that loses the manuscript (MC
-  then shows "Details for null" and later adds fail). E-MC outlines it and
-  asks before it opens, pointing to the Web of Science "+Add" or
-  "+ Add New Reviewer", which work.
 - **A welcome, and news when it matters.** A Welcome page with
   getting-started steps opens when you install Electric MC, and a What's
   New page opens after updates with changes worth knowing about (not after

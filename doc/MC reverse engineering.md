@@ -39,7 +39,8 @@ Summary; details and counts are in
 - Little AJAX: `scholaroneAJAXServlet` (the "+ Search" toggle). Reports are a
   separate Cognos app.
 - MC's own Prophy "Add as reviewer (create account)" button opens its pop-up
-  with the wrong document ID (MC bug, not E-MC).
+  with the wrong document ID (MC bug, not E-MC; found 2026-11-26). Simson
+  reported it may be fixed (2026-12-08); E-MC's warning was removed in 0.0.135.
 
 ## 2. Manuscript notes
 

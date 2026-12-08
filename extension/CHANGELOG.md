@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.135 (2026-12-08)
+
+- Removed: the warning on MC's Prophy "Add as reviewer (create account)" button (added in 0.0.107). MC may have fixed the bug where that button's popup lost the manuscript, so E-MC no longer outlines the button or asks before it opens. See issue #91.
+
 ## 0.0.134 (2026-12-08)
 
 - Text buttons: MC's "Invite All" checkbox beside Save on the reviewer invitation list is now a brown text button too. It shows its state ("☑ Invite All" or "☐ Invite All"), and a press goes to MC's own checkbox, so MC does exactly what it did before. Turning text buttons off brings back MC's checkbox and words.

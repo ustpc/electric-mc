@@ -38,7 +38,6 @@ The big features (one-button review, word counts, the AE team, notes, Download a
 - **Choose a file and it's attached**, with no separate Attach click ([0.0.25](../releases/#v0.0.25)).
 - **No recommendation without a choice.** MC accepts Submit with nothing picked; Electric MC stops the press and says so ([0.0.76](../releases/#v0.0.76)).
 - **No decision without a word to the author.** Submitting with an empty "Comments to the Author" box asks first ([0.0.73](../releases/#v0.0.73)).
-- **A warning on MC's broken Prophy "+Add".** It loses the manuscript in MC, so Electric MC outlines it and points to the "+Add" buttons that work ([0.0.107](../releases/#v0.0.107)).
 
 ## PDFs
 
