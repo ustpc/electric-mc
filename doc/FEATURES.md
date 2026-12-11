@@ -27,7 +27,7 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
 - **Text buttons.** MC's picture buttons (Save, Commit Decision,
   Create Draft E-Mail, Close, Print, ...) are drawn as real text buttons
   that grow with the text size, all in one font and size on every page.
-  Commit Decision is bold in the E-MC color. Clicks still go to MC's own buttons. On by default.
+  Commit Decision is bold in the E-MC color. "Save and Send", "Cancel and Close Window" and the "Invite All" checkbox get text buttons too. Every replaced control is listed in one table (`TEXT_BUTTONS` in `extension/lib/textbuttons.ts`). Clicks still go to MC's own buttons. On by default.
 - **Tight mode** (off unless you turn it on). The journal logo folds away
   a second after each page opens, and MC's instructions line ("The tabs
   below organize…") and its empty spacing rows go, so more of the
@@ -182,11 +182,22 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   theirs that matched best. AE profiles are built from public OpenAlex and
   DBLP records; the matching runs on your computer with no AI service and
   nothing about the manuscript leaves it.
+- **Manuscript database in a Google Sheet (developer mode, test builds).**
+  The side panel's Dashboards tab connects E-MC to a Google Sheet you own,
+  through a small Apps Script you paste into it (tools/sheets/). Every
+  manuscript you open in MC becomes one row, keyed by its manuscript ID:
+  title, type, authors, abstract, keywords, status, revision count,
+  submission and decision dates, the date accepted, AEs and more. Rows are
+  only added or updated, never blanked. Build views on other sheets with
+  `QUERY()`. Columns that need AI (summary, topics, suggested section) stay
+  empty until AI use is approved; word count isn't collected yet.
 
 ## Privacy
 
-- Nothing leaves your browser unless you set a notes server. Once set, what
-  leaves it is your MC identity and this browser's public key, a hash of
+- Nothing leaves your browser unless you set a notes server or, in
+  developer mode, the manuscript database Sheet. The Sheet gets one row of
+  MC data per manuscript, including its title, authors and abstract, in a
+  Google Sheet you own. A notes server, once set, gets your MC identity and this browser's public key, a hash of
   each manuscript's title (never the title), and your notes. Notes are
   signed in your browser so the server and other readers can tell who wrote
   them, but they are not encrypted: the notes server can read them.

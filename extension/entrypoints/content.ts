@@ -139,7 +139,11 @@ async function start() {
     const popup = !!window.opener;
     const title = settings.rewriteTitle && !popup ? titleFor(r) : null;
     if (settings.rewriteTitle && !popup) titles.set(title);
-    if (changed || reason !== 'mutation') send({ type: 'parsed', result: r, reason, title });
+    if (changed || reason !== 'mutation') {
+      // Developer mode: the whole abstract and keywords for the manuscript database Sheet (lib/sheetdb.ts).
+      const sheet = settings.developer && r.manuscript ? abstractAndKeywords(document) : undefined;
+      send({ type: 'parsed', result: r, reason, title, ...(sheet && (sheet.abstract || sheet.keywords) ? { sheet } : {}) });
+    }
     if (settings.developer) (overlay ??= new Overlay()).show(r, title);
     else overlay?.hide();
     // Any page with one password field gets login help, whatever the classifier
