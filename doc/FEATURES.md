@@ -182,10 +182,20 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   theirs that matched best. AE profiles are built from public OpenAlex and
   DBLP records; the matching runs on your computer with no AI service and
   nothing about the manuscript leaves it.
+- **Manuscript database in a Google Sheet (developer mode, test builds).**
+  The side panel's Dashboards tab connects E-MC to a Google Sheet you own,
+  through a small Apps Script you paste into it (tools/sheets/). Every
+  manuscript you open in MC becomes one row, keyed by its manuscript ID:
+  title, type, authors, abstract, keywords, status, revision count,
+  submission and decision dates, the date accepted, AEs and more. Rows are
+  only added or updated, never blanked. Build views on other sheets with
+  `QUERY()`. Columns that need AI (summary, topics, suggested section) stay
+  empty until AI use is approved; word count isn't collected yet.
 
 ## Privacy
 
-- Nothing leaves your browser unless you set a notes server. Once set, what
+- Nothing leaves your browser unless you set a notes server (or, in developer
+  mode, the manuscript database Sheet, which gets one row of MC data per manuscript). Once set, what
   leaves it is your MC identity and this browser's public key, a hash of
   each manuscript's title (never the title), and your notes. Notes are
   signed in your browser so the server and other readers can tell who wrote

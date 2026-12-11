@@ -29,6 +29,9 @@ export type Msg =
   | { type: 'probes'; page: string; results: ProbeResults }
   // Side panel → background: change one manuscript's notes; replies { ok } or { error }.
   | { type: 'notes'; m: string; op: NoteOp }
+  // Side panel → background, manuscript database Sheet: check the connection (replies ScriptReply), or queue every Seen manuscript and send.
+  | { type: 'sheet-test' }
+  | { type: 'sheet-send-all' }
   // Side panel → content script (via tabs.sendMessage)
   | { type: 'reparse' }
   | { type: 'capture' }
@@ -232,6 +235,10 @@ export const KEY = {
   pageSamples: 'pageSamples',
   /** Probe results learned per MC page name (lib/probes.ts). */
   probes: 'probes',
+  /** The manuscript database Sheet: web app URL, token, last result (lib/sheetdb.ts). Developer mode. */
+  sheetDb: 'sheetDb',
+  /** Rows waiting to be sent to that Sheet, by manuscript ID (lib/sheetsync.ts). */
+  sheetPending: 'sheetPending',
   tab: (id: number) => `tab:${id}`,
 } as const;
 
@@ -243,6 +250,7 @@ export const KEY = {
 export const LOCAL_DATA_KEYS: string[] = [
   KEY.log, KEY.seen, KEY.notes, KEY.lastPrune, KEY.aeLoad, KEY.team, KEY.roster, KEY.roles, KEY.lastActivity,
   KEY.lastKeepalive, KEY.keepaliveAnswered, KEY.eic, KEY.flags, KEY.aeProfiles, KEY.aeMenu, KEY.identity, KEY.matrixHideColumnists, KEY.pageSamples, KEY.probes,
+  KEY.sheetDb, KEY.sheetPending,
 ];
 
 /**

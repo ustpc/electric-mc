@@ -1,0 +1,159 @@
+// The side panel's Dashboards tab (developer mode, 0.0.138): the manuscript
+// database Google Sheet. Where to send rows (the Apps Script web app URL and
+// its token), Chrome's permission to reach it, a connection test, sending
+// every Seen manuscript, and the column list with the AI-only columns marked.
+// Rows are sent by the background (lib/sheetsync.ts).
+
+import { useEffect, useState } from 'preact/hooks';
+import { KEY } from '../../lib/messages';
+import { COLUMNS, SHEET_ORIGINS, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetConfig, type SheetRow } from '../../lib/sheetdb';
+
+const SETUP_URL = 'https://github.com/ustpc/electric-mc/blob/main/tools/sheets/README.md';
+
+const SOURCE: Record<ColumnSource, string> = {
+  mc: 'MC page',
+  emc: 'E-MC',
+  pdf: 'PDF (not yet)',
+  ai: 'AI (not until approved)',
+};
+
+function useLocal<T>(key: string, fallback: T): T {
+  const [v, setV] = useState<T>(fallback);
+  useEffect(() => {
+    let live = true;
+    void chrome.storage.local.get(key).then((got) => live && setV((got[key] as T) ?? fallback));
+    const on = (ch: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === 'local' && key in ch) setV((ch[key]?.newValue as T) ?? fallback);
+    };
+    chrome.storage.onChanged.addListener(on);
+    return () => {
+      live = false;
+      chrome.storage.onChanged.removeListener(on);
+    };
+  }, [key]);
+  return v;
+}
+
+/** Whether this build can ask for the Apps Script hosts at all (test builds only). */
+const canAsk = (): boolean => {
+  const asks = (chrome.runtime.getManifest() as { optional_host_permissions?: string[] }).optional_host_permissions;
+  return Array.isArray(asks) && asks.includes(SHEET_ORIGINS[0]!);
+};
+
+export function DashboardsView({ flash }: { flash: (s: string) => void }) {
+  const cfg = useLocal<SheetConfig | null>(KEY.sheetDb, null);
+  const pending = useLocal<Record<string, SheetRow>>(KEY.sheetPending, {});
+  const [url, setUrl] = useState('');
+  const [token, setToken] = useState('');
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setUrl(cfg?.webAppUrl ?? '');
+    setToken(cfg?.token ?? '');
+  }, [cfg?.webAppUrl, cfg?.token]);
+  useEffect(() => void chrome.permissions.contains({ origins: SHEET_ORIGINS }).then(setAllowed, () => setAllowed(false)), []);
+
+  const save = async () => {
+    if (!validWebAppUrl(url)) return flash('That is not an Apps Script web app URL (https://script.google.com/…/exec).');
+    if (token.trim().length < 16) return flash('Use the long TOKEN you set in the script\'s properties (16 characters or more).');
+    await chrome.storage.local.set({ [KEY.sheetDb]: { ...cfg, webAppUrl: url.trim(), token: token.trim() } satisfies SheetConfig });
+    flash('Saved.');
+  };
+  const allow = async () => {
+    const ok = await chrome.permissions.request({ origins: SHEET_ORIGINS }).catch(() => false);
+    setAllowed(ok);
+    flash(ok ? 'E-MC may now reach Google Apps Script.' : 'Not allowed.');
+  };
+  const run = async (type: 'sheet-test' | 'sheet-send-all') => {
+    setBusy(true);
+    try {
+      const r = (await chrome.runtime.sendMessage({ type })) as (ScriptReply & { sent?: number; queued?: number }) | undefined;
+      if (!r?.ok) flash(`Failed: ${r?.error ?? 'no answer'}`);
+      else if (type === 'sheet-test') flash(`Connected. The sheet has ${r.columns?.length ?? 0} columns.`);
+      else flash(`Sent ${r.sent ?? 0} rows.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const waiting = Object.keys(pending).length;
+  const configured = !!cfg?.webAppUrl;
+
+  return (
+    <>
+      <section>
+        <h2>Manuscript database (Google Sheet)</h2>
+        <p>
+          One row per manuscript, keyed by its manuscript ID, updated from the MC pages you open. Build views on other sheets of the same
+          spreadsheet (<code>QUERY()</code>, <code>FILTER()</code>). <a href={SETUP_URL} target="_blank" rel="noreferrer">How to set up the Sheet and its script</a>.
+        </p>
+        {!canAsk() && <p class="muted">This build can't reach Google Apps Script: the Sheet works in test builds only for now.</p>}
+      </section>
+      <section>
+        <h2>Connection</h2>
+        <p>
+          <label>
+            Web app URL
+            <br />
+            <input type="url" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec" value={url} onInput={(e) => setUrl((e.target as HTMLInputElement).value)} />
+          </label>
+        </p>
+        <p>
+          <label>
+            Token
+            <br />
+            <input type="password" style="width:100%" autocomplete="off" value={token} onInput={(e) => setToken((e.target as HTMLInputElement).value)} />
+          </label>
+        </p>
+        <p style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="act" onClick={() => void save()}>Save</button>
+          {canAsk() && !allowed && (
+            <button class="act" onClick={() => void allow()} title="Chrome asks you to let E-MC reach script.google.com">
+              Allow Google Apps Script
+            </button>
+          )}
+          <button class="act" disabled={!configured || !allowed || busy} onClick={() => void run('sheet-test')}>
+            Test
+          </button>
+          <button class="act" disabled={!configured || !allowed || busy} onClick={() => void run('sheet-send-all')} title="Queue a row for every manuscript in the Seen list and send them">
+            Send all Seen manuscripts
+          </button>
+        </p>
+        <p class="muted">
+          {allowed ? 'Chrome allows E-MC to reach Google Apps Script.' : 'Chrome has not allowed E-MC to reach Google Apps Script yet.'}
+          {cfg?.sheetUrl && (
+            <>
+              {' '}
+              <a href={cfg.sheetUrl} target="_blank" rel="noreferrer">
+                Open the Sheet
+              </a>
+              .
+            </>
+          )}
+        </p>
+        <p class="muted">
+          {cfg?.lastSent ? `Last sent ${new Date(cfg.lastSent).toLocaleString()}; ${cfg.sentRows ?? 0} rows sent in all.` : 'Nothing sent yet.'} {waiting} waiting.
+          {cfg?.lastError && <span style="color:#dc2626"> Last error: {cfg.lastError}</span>}
+        </p>
+      </section>
+      <section>
+        <h2>Columns</h2>
+        <table class="log">
+          <tr>
+            <th align="left">Column</th>
+            <th align="left">From</th>
+            <th align="left">Note</th>
+          </tr>
+          {COLUMNS.map((c) => (
+            <tr class={c.source === 'ai' || c.source === 'pdf' ? 'muted' : ''}>
+              <td>{c.header}</td>
+              <td>{SOURCE[c.source]}</td>
+              <td>{c.note}</td>
+            </tr>
+          ))}
+        </table>
+      </section>
+    </>
+  );
+}

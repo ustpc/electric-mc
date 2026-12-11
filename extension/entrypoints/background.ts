@@ -28,6 +28,8 @@ import type { ParseResult } from '../parsers/types';
 import type { McIdentity } from '../lib/identity';
 import { applyNoteOpToStore, migrateNotes, needsMigration, nowS, type NoteOp, type NotesStore } from '../lib/notes';
 import { bg, isWorkerGone } from '../lib/worker';
+import { SHEET_ORIGINS, callScript, type SheetConfig, type SheetRow } from '../lib/sheetdb';
+import { sheetSync } from '../lib/sheetsync';
 import { applyEic, mergeFlags, mergeSeen, mergeVersion, seenUpdates, type SeenStore } from '../lib/model';
 
 const BADGE: Record<string, string> = {
@@ -127,6 +129,10 @@ export default defineBackground(() => {
         (e: unknown) => reply({ error: String(e) }),
       );
       return true; // reply comes later
+    }
+    if (msg.type === 'sheet-test' || msg.type === 'sheet-send-all') {
+      (msg.type === 'sheet-test' ? sheet.test() : sheetSendAll()).then(reply, (e: unknown) => reply({ ok: false, error: String(e) }));
+      return true;
     }
     if (msg.type === 'download-all') {
       // Answer at once and report the result to the tab later: a batch can
@@ -380,7 +386,36 @@ function remember(r: ParseResult): Promise<void> {
   if (!updates.length) return Promise.resolve();
   return serial(async () => {
     const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
-    await chrome.storage.local.set({ [KEY.seen]: mergeSeen(seen, updates, r.site, r.pageType, new Date().toISOString()) });
+    const next = mergeSeen(seen, updates, r.site, r.pageType, new Date().toISOString());
+    await chrome.storage.local.set({ [KEY.seen]: next });
+    bg(toSheet(updates.map((u) => u.baseId), next, r.manuscript));
   });
+}
+
+// The manuscript database Sheet (developer mode, lib/sheetdb.ts, lib/sheetsync.ts).
+const sheet = sheetSync({
+  load: async () => {
+    const got = await chrome.storage.local.get([KEY.sheetDb, KEY.sheetPending]);
+    return { cfg: got[KEY.sheetDb] as SheetConfig | undefined, pending: (got[KEY.sheetPending] as Record<string, SheetRow> | undefined) ?? {} };
+  },
+  savePending: (p) => chrome.storage.local.set({ [KEY.sheetPending]: p }),
+  saveCfg: (cfg) => chrome.storage.local.set({ [KEY.sheetDb]: cfg }),
+  allowed: () => chrome.permissions.contains({ origins: SHEET_ORIGINS }).catch(() => false),
+  call: (cfg, rows) => callScript(cfg, rows),
+  now: () => new Date().toISOString(),
+  developer: async () => (await getSettings()).developer,
+  version: chrome.runtime.getManifest().version,
+  log: (level, data) => log({ level, source: 'background', event: 'sheet sync', data }),
+  setTimer: (fn, ms) => setTimeout(fn, ms),
+  clearTimer: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
+});
+
+function toSheet(ids: string[], seen: SeenStore, page: ParseResult['manuscript']): Promise<void> {
+  return sheet.queue(ids, seen, page);
+}
+
+async function sheetSendAll() {
+  const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
+  return sheet.sendAll(seen);
 }
 

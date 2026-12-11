@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.138 (2026-12-11)
+
+- Manuscript database Sheet (developer mode, test builds): a new Dashboards tab in the side panel connects E-MC to a Google Sheet through an Apps Script web app you deploy on it (`tools/sheets/Code.gs`, with setup steps in its README). Every manuscript a parsed MC page shows is queued as one row keyed by the manuscript ID and sent a few seconds later; cells E-MC has no value for are left alone. "Send all Seen manuscripts" fills the Sheet from the Seen list. The AI columns (Summary, Topics, Suggested section) stay empty; word count isn't collected yet.
+- New optional permission, test builds only: `https://script.google.com/*` and `https://script.googleusercontent.com/*`, asked for when you press "Allow Google Apps Script". The store build doesn't have it. Privacy Policy updated.
+
 ## 0.0.137 (2026-12-11)
 
 - Text buttons: the "Invite All" checkbox on MC's reviewer invitation page now gets its text button when MC puts the words in the next table cell or inside other markup, not only right beside the box (0.0.136 missed it on the real page).

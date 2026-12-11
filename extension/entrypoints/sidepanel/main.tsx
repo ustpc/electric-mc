@@ -2,6 +2,7 @@
 // current Manuscript Central tab, the seen-manuscripts index, authored notes,
 // the debug log and its export, and capture of page HTML for the validator.
 
+import { DashboardsView } from './Dashboards';
 import { brokenProbes, NEEDS, type ProbeName, type ProbeStore } from '../../lib/probes';
 import { canKeepBackPages } from '../../lib/backcache';
 import { WEBSITE_URL, WHATS_NEW_URL, RELEASE_NOTES_URL } from '../../lib/releasefeed';
@@ -28,7 +29,7 @@ import { installQuickTips } from '../../lib/quicktip';
 const params = new URLSearchParams(location.search);
 const POPOUT = params.has('popout');
 
-type Tab = 'page' | 'assigning' | 'seen' | 'eic' | 'notes' | 'log' | 'settings';
+type Tab = 'page' | 'assigning' | 'seen' | 'eic' | 'notes' | 'log' | 'dashboards' | 'settings';
 const TAB_LABEL: Partial<Record<Tab, string>> = { eic: 'To EIC', notes: 'E-MC notes' };
 // Test builds carry the native-messaging permission; Web Store builds don't.
 const TEST_BUILD = chrome.runtime.getManifest().permissions?.includes('nativeMessaging') ?? false;
@@ -193,7 +194,7 @@ function logFromPanel(level: Level, event: string, data?: unknown) {
 }
 
 /** Tabs shown only with Developer on in Settings; they get a box and a tooltip. */
-const DEV_ONLY = new Set<Tab>(['page', 'log']);
+const DEV_ONLY = new Set<Tab>(['page', 'log', 'dashboards']);
 
 function App() {
   const [tab, setTab] = useState<Tab>('page');
@@ -250,7 +251,7 @@ function App() {
         <StaleTab tabId={tabId} url={url} />
         <McChanged />
         <nav>
-          {([...(dev ? ['page'] : []), ...(assigning ? ['assigning'] : []), 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log'] : []), 'settings'] as Tab[]).map((t) => (
+          {([...(dev ? ['page'] : []), ...(assigning ? ['assigning'] : []), 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log', 'dashboards'] : []), 'settings'] as Tab[]).map((t) => (
             <button class={`${(tab === 'page' && !dev ? 'seen' : tab) === t ? 'on' : ''}${DEV_ONLY.has(t) ? ' dev-only' : ''}`} onClick={() => setTab(t)} title={DEV_ONLY.has(t) ? 'Developer only' : undefined}>
               {TAB_LABEL[t] ?? t[0]!.toUpperCase() + t.slice(1)}
             </button>
@@ -264,6 +265,7 @@ function App() {
         {tab === 'eic' && coChair && <EicView tabId={tabId} url={url} flash={flash} />}
         {tab === 'notes' && <NotesView current={state?.result.manuscript?.baseId ?? state?.result.manuscriptIds[0]?.baseId} title={state?.result.manuscript?.title} site={state?.result.site} />}
         {tab === 'log' && dev && <LogView flash={flash} />}
+        {tab === 'dashboards' && dev && <DashboardsView flash={flash} />}
         {tab === 'settings' && <SettingsView flash={flash} />}
       </main>
       {toast && <div class="toast">{toast}</div>}
@@ -807,7 +809,7 @@ function summary(d: unknown): string {
  * since Chrome needs it to put the panel back.
  */
 async function clearAllData() {
-  if (!window.confirm('Clear all Electric MC data in this browser: the Seen list, your notes, the To EIC list, the roles and flags learned, who is logged in, the log, AE assignment counts, the Opinions roster, the AE profiles, the team database, the AE menu config, the activity times and this browser\'s note-signing keys (a new key is made the next time you post)? Your settings are kept. This cannot be undone.')) return;
+  if (!window.confirm('Clear all Electric MC data in this browser: the Seen list, your notes, the To EIC list, the roles and flags learned, who is logged in, the log, AE assignment counts, the Opinions roster, the AE profiles, the team database, the AE menu config, the manuscript database Sheet settings and unsent rows, the activity times and this browser\'s note-signing keys (a new key is made the next time you post)? Your settings are kept. This cannot be undone.')) return;
   await chrome.storage.local.remove(LOCAL_DATA_KEYS);
   const session = await chrome.storage.session.get(null);
   await chrome.storage.session.remove(Object.keys(session).filter((k) => k.startsWith('tab:') || k.startsWith('dljob:')));

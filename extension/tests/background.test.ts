@@ -73,6 +73,21 @@ describe('background linkage', () => {
     await until(() => !local().eic['XYZJ-26-09-9011']);
   });
 
+  it('queues manuscript rows for the Sheet in developer mode, and answers the Dashboards tab', async () => {
+    env.storage.sync.data.settings = { developer: true };
+    expect(await send({ type: 'sheet-test' })).toEqual({ ok: false, error: 'No web app URL set' });
+    env.storage.local.data.sheetDb = { webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 'secret-secret-secret' };
+    const html = readFileSync(join(__dirname, 'fixtures', 'manuscript.html'), 'utf8');
+    const dom = new JSDOM(html, { url: 'https://mc.manuscriptcentral.com/cacm' });
+    const result = parsePage(dom.window.document, 'https://mc.manuscriptcentral.com/cacm');
+    await send({ type: 'parsed', result, reason: 'load', title: 't' }, 7);
+    await until(() => !!local().sheetPending?.[result.manuscript!.baseId]);
+    expect(local().sheetPending[result.manuscript!.baseId]).toMatchObject({ 'Manuscript ID': result.manuscript!.baseId });
+    // The fake chrome grants no optional permission, so nothing is sent.
+    expect(await send({ type: 'sheet-test' })).toMatchObject({ ok: false, error: expect.stringMatching(/not allowed/) });
+    expect(await send({ type: 'sheet-send-all' })).toMatchObject({ ok: false, queued: 1, sent: 0 });
+  });
+
   it('logs only problems outside developer mode', async () => {
     await send({ type: 'log', level: 'info', event: 'quiet one' }, 1);
     await send({ type: 'log', level: 'warn', event: 'a problem' }, 1);
