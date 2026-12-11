@@ -219,6 +219,30 @@ function labelOf(box: HTMLInputElement): { node: Node; text: string } | null {
   return null;
 }
 
+/**
+ * The words after a checkbox when they are not right beside it: in the
+ * next table cell, or wrapped in other markup (MC's "Invite All", 0.0.137).
+ * The first words after the box in its table row decide, and only when no
+ * other checkbox comes between.
+ */
+function labelNear(box: HTMLInputElement): { node: Node; text: string } | null {
+  const scope = box.closest('tr') ?? box.parentElement?.parentElement ?? box.parentElement;
+  if (!scope) return null;
+  const doc = box.ownerDocument;
+  const boxes = Array.from(scope.querySelectorAll('input[type=checkbox]')).filter((b) => b !== box && box.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const walker = doc.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+  for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+    if (!(box.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+    if (t.parentElement?.closest('[data-electric-mc], script, style')) continue;
+    const text = words(t.textContent);
+    if (!text) continue;
+    if (boxes.some((b) => b.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)) return null;
+    const marked = t.parentElement?.hasAttribute(TEXT_MARK) ? t.parentElement : null;
+    return { node: marked ?? t, text };
+  }
+  return null;
+}
+
 function boxButtonFor(box: HTMLInputElement): HTMLElement | null {
   const next = box.nextElementSibling;
   return next instanceof HTMLElement && next.getAttribute('data-electric-mc') === KIND ? next : null;
@@ -240,7 +264,8 @@ function checkboxButtons(doc: Document): number {
   let n = 0;
   for (const box of Array.from(doc.querySelectorAll<HTMLInputElement>('input[type=checkbox]'))) {
     if (box.closest('[data-electric-mc]')) continue;
-    const found = labelOf(box);
+    let found = labelOf(box);
+    if (!found || !spec('checkbox', found.text)) found = labelNear(box);
     const b = found ? spec('checkbox', found.text) : undefined;
     const label = b?.label;
     if (!found || !label) continue;
@@ -273,7 +298,9 @@ function checkboxButtons(doc: Document): number {
     btn.setAttribute('aria-checked', String(box.checked));
     box.setAttribute(MARK, 'checkbox');
     // Hide MC's words: a <label> around the box would hide the box's button too, so only its text.
-    if (found.node instanceof HTMLElement && !found.node.contains(box)) found.node.setAttribute(TEXT_MARK, '');
+    if (found.node instanceof HTMLElement && !found.node.contains(box)) {
+      if (!found.node.hasAttribute(TEXT_MARK)) found.node.setAttribute(TEXT_MARK, '');
+    }
     else if (found.node.nodeType === Node.TEXT_NODE) {
       const span = doc.createElement('span');
       span.setAttribute(TEXT_MARK, 'wrap');
@@ -318,15 +345,17 @@ function linkButtons(doc: Document): number {
   for (const a of Array.from(doc.querySelectorAll<HTMLAnchorElement>('a'))) {
     if (a.closest('[data-electric-mc]')) continue;
     const b = spec('link', words(a.textContent));
-    if (!b) continue;
+    if (!b) {
+      // MC changed the words of a link that had a button: take it away.
+      if (a.hasAttribute(MARK)) unmarkLink(a);
+      continue;
+    }
     let btn = a.nextElementSibling instanceof HTMLElement && a.nextElementSibling.getAttribute('data-electric-mc') === KIND ? a.nextElementSibling : null;
     if (!btn) {
       btn = doc.createElement('span');
       btn.setAttribute('data-electric-mc', KIND);
       btn.setAttribute('role', 'button');
       btn.tabIndex = 0;
-      btn.textContent = b.label;
-      if (b.primary) btn.setAttribute('data-primary', '');
       const press = (e: Event) => {
         e.preventDefault();
         e.stopPropagation();
@@ -338,6 +367,9 @@ function linkButtons(doc: Document): number {
       });
       a.after(btn);
     }
+    // Refreshed on every scan, so a reused button follows the link's current words.
+    if (btn.textContent !== b.label) btn.textContent = b.label;
+    btn.toggleAttribute('data-primary', !!b.primary);
     a.setAttribute(MARK, 'link');
     iconBefore(a)?.setAttribute(MARK, 'icon');
     n++;

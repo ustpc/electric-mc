@@ -96,6 +96,38 @@ describe('text buttons', () => {
     expect(document.querySelector('label[for]')!.hasAttribute('data-emc-textbtn-text')).toBe(true);
   });
 
+  it('finds "Invite All" in the next table cell or inside other markup', () => {
+    document.body.innerHTML =
+      '<table><tr id="row"><td><input type="checkbox" name="EN_MASSE_X"></td><td>&nbsp;<font><b>Invite All</b></font></td>' +
+      '<td><img src="/images/en_US/buttons/save.gif"></td></tr>' +
+      '<tr><td><input type="checkbox" name="r1"></td><td><input type="checkbox" name="r2"></td><td>Invite All</td></tr></table>';
+    // r1 is passed over: r2 stands between it and the words, which are r2's.
+    expect(textButtons(document, true).buttons).toBe(3);
+    expect(btns().map((b) => b.textContent)).toEqual(['☐ Invite All', 'Save', '☐ Invite All']);
+    expect(document.querySelector('[name=r1]')!.hasAttribute('data-emc-textbtn')).toBe(false);
+    expect(document.querySelectorAll('[data-emc-textbtn-text]')).toHaveLength(2);
+    textButtons(document, true);
+    expect(btns()).toHaveLength(3);
+    expect(document.querySelectorAll('[data-emc-textbtn-text]')).toHaveLength(2);
+    textButtons(document, false);
+    expect(document.querySelector('[data-emc-textbtn-text]')).toBeNull();
+    expect(document.getElementById('row')!.textContent).toContain('Invite All');
+  });
+
+  it('follows a link whose words change after its button was made', () => {
+    document.body.innerHTML = '<a href="#" id="l">Cancel and Close Window</a>';
+    textButtons(document, true);
+    expect(btns().map((b) => b.textContent)).toEqual(['Cancel and Close Window']);
+    document.getElementById('l')!.textContent = 'Save and Send';
+    textButtons(document, true);
+    expect(btns().map((b) => b.textContent)).toEqual(['Save and Send']);
+    expect(btns()[0]!.hasAttribute('data-primary')).toBe(true);
+    document.getElementById('l')!.textContent = 'Something else';
+    textButtons(document, true);
+    expect(btns()).toHaveLength(0);
+    expect(document.getElementById('l')!.hasAttribute('data-emc-textbtn')).toBe(false);
+  });
+
   it('turns "Save and Send" and "Cancel and Close Window" links into text buttons', () => {
     document.body.innerHTML =
       '<div id="foot"><a href="#" id="send"><img src="/images/icons/check.gif"> Save and Send</a> ' +

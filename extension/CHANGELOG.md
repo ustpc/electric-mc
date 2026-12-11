@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.137 (2026-12-11)
+
+- Text buttons: the "Invite All" checkbox on MC's reviewer invitation page now gets its text button when MC puts the words in the next table cell or inside other markup, not only right beside the box (0.0.136 missed it on the real page).
+- Text buttons: a link's text button now follows the link's current words on every scan, and is removed if the words stop matching (review on PR #109).
+
 ## 0.0.136 (2026-12-08)
 
 - Text buttons: every MC control E-MC replaces with a text button is now listed in one table, `TEXT_BUTTONS` in `lib/textbuttons.ts`, and the code works from it: button pictures, the "Invite All" checkbox, and links drawn as an icon and words.
