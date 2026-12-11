@@ -144,7 +144,7 @@ export default defineBackground(() => {
       return false;
     }
     if (msg.type === 'parsed' && tabId !== undefined) {
-      bg(onParsed(tabId, msg.result, msg.reason, msg.title));
+      bg(onParsed(tabId, msg.result, msg.reason, msg.title, msg.sheet));
     } else if (msg.type === 'roles') {
       bg(rememberRoles(msg.site, msg.roles));
     } else if (msg.type === 'identity') {
@@ -302,7 +302,7 @@ async function refreshTab(tabId: number) {
   }
 }
 
-async function onParsed(tabId: number, result: ParseResult, reason: string, title: string | null) {
+async function onParsed(tabId: number, result: ParseResult, reason: string, title: string | null, sheetExtras?: { abstract?: string; keywords?: string }) {
   await chrome.storage.session.set({ [KEY.tab(tabId)]: { result, reason, title, at: Date.now() } });
   const { developer } = await getSettings();
   const level = result.pageType === 'unknown' || result.warnings.length ? 'warn' : 'info';
@@ -312,7 +312,7 @@ async function onParsed(tabId: number, result: ParseResult, reason: string, titl
   // The tab can be gone by now (closed, or a prerendered page that was never shown).
   await chrome.action.setBadgeText({ tabId, text: developer ? BADGE[result.pageType] ?? '?' : '' }).catch(() => {});
   await chrome.action.setBadgeBackgroundColor({ tabId, color: level === 'warn' ? '#b45309' : '#2563eb' }).catch(() => {});
-  await remember(result);
+  await remember(result, sheetExtras);
 }
 
 /** AE (and status) of an earlier version, looked up by the content script. */
@@ -321,7 +321,9 @@ function rememberVersion(baseId: string, id: string, ae?: string, status?: strin
   return serial(async () => {
     const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
     const next = mergeVersion(seen, baseId, id, new Date().toISOString(), ae, status, info);
-    if (next) await chrome.storage.local.set({ [KEY.seen]: next });
+    if (!next) return;
+    await chrome.storage.local.set({ [KEY.seen]: next });
+    bg(toSheet([baseId], next, undefined));
   });
 }
 
@@ -381,14 +383,14 @@ function liveLogAllowed(): boolean {
   return chrome.runtime.getManifest().permissions?.includes('nativeMessaging') ?? false;
 }
 
-function remember(r: ParseResult): Promise<void> {
+function remember(r: ParseResult, sheetExtras?: { abstract?: string; keywords?: string }): Promise<void> {
   const updates = seenUpdates(r);
   if (!updates.length) return Promise.resolve();
   return serial(async () => {
     const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
     const next = mergeSeen(seen, updates, r.site, r.pageType, new Date().toISOString());
     await chrome.storage.local.set({ [KEY.seen]: next });
-    bg(toSheet(updates.map((u) => u.baseId), next, r.manuscript));
+    bg(toSheet(updates.map((u) => u.baseId), next, r.manuscript && { ...r.manuscript, ...sheetExtras }));
   });
 }
 
@@ -410,7 +412,7 @@ const sheet = sheetSync({
   clearTimer: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
 });
 
-function toSheet(ids: string[], seen: SeenStore, page: ParseResult['manuscript']): Promise<void> {
+function toSheet(ids: string[], seen: SeenStore, page: (NonNullable<ParseResult['manuscript']> & { abstract?: string; keywords?: string }) | undefined): Promise<void> {
   return sheet.queue(ids, seen, page);
 }
 

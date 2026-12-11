@@ -13,7 +13,8 @@ import type { ProbeResults } from './probes';
 import type { DownloadItem, DownloadResult } from './bulkdownload';
 
 export type Msg =
-  | { type: 'parsed'; result: ParseResult; reason: string; title: string | null }
+  // `sheet`: the whole abstract and keywords, for the manuscript database Sheet (developer mode only; never logged).
+  | { type: 'parsed'; result: ParseResult; reason: string; title: string | null; sheet?: { abstract?: string; keywords?: string } }
   | { type: 'log'; level: Level; event: string; data?: unknown }
   | { type: 'disabled' }
   | { type: 'version-info'; baseId: string; id: string; ae?: string; status?: string; info?: VersionInfo; source: 'backend' | 'page' }

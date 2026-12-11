@@ -83,9 +83,12 @@ describe('background linkage', () => {
     await send({ type: 'parsed', result, reason: 'load', title: 't' }, 7);
     await until(() => !!local().sheetPending?.[result.manuscript!.baseId]);
     expect(local().sheetPending[result.manuscript!.baseId]).toMatchObject({ 'Manuscript ID': result.manuscript!.baseId });
+    await send({ type: 'version-info', baseId: 'XYZJ-26-09-9011', id: 'XYZJ-26-09-9011', info: { id: 'XYZJ-26-09-9011', responded: '01-Jan-2026' }, source: 'page' });
+    await until(() => !!local().sheetPending?.['XYZJ-26-09-9011']);
+    expect(local().sheetPending['XYZJ-26-09-9011']).toMatchObject({ 'Date of latest decision': '01-Jan-2026' });
     // The fake chrome grants no optional permission, so nothing is sent.
     expect(await send({ type: 'sheet-test' })).toMatchObject({ ok: false, error: expect.stringMatching(/not allowed/) });
-    expect(await send({ type: 'sheet-send-all' })).toMatchObject({ ok: false, queued: 1, sent: 0 });
+    expect(await send({ type: 'sheet-send-all' })).toMatchObject({ ok: false, queued: 2, sent: 0 });
   });
 
   it('logs only problems outside developer mode', async () => {

@@ -7,7 +7,7 @@
 import type { SeenManuscript } from './messages';
 import type { ManuscriptDetails } from '../parsers/types';
 import { makeQueue } from './queue';
-import { KEY_HEADER, queueRows, rowFor, type ScriptReply, type SheetConfig, type SheetRow } from './sheetdb';
+import { KEY_HEADER, queueRows, rowFor, type PageExtras, type ScriptReply, type SheetConfig, type SheetRow } from './sheetdb';
 
 export interface SheetStore {
   cfg?: SheetConfig;
@@ -25,7 +25,7 @@ export interface SyncDeps {
 }
 
 /** The rows for the manuscripts `ids`, from Seen, with a details page's extras on its own manuscript. */
-export function rowsFor(ids: string[], seen: Record<string, SeenManuscript>, page: ManuscriptDetails | undefined, version: string): SheetRow[] {
+export function rowsFor(ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined, version: string): SheetRow[] {
   const out: SheetRow[] = [];
   for (const id of new Set(ids)) {
     const m = seen[id];
@@ -46,6 +46,17 @@ export async function enqueue(deps: Pick<SyncDeps, 'load' | 'savePending'>, rows
 const same = (a: SheetRow | undefined, b: SheetRow) => !!a && JSON.stringify(a) === JSON.stringify(b);
 
 /**
+ * Record a request's result in the config, but only if the config is still
+ * the one the request used: a result must not bring back a connection the
+ * person replaced or removed (Clear all data) while it was on the way.
+ */
+async function patchCfg(deps: Pick<SyncDeps, 'load' | 'saveCfg'>, used: SheetConfig, patch: (cur: SheetConfig) => Partial<SheetConfig>): Promise<void> {
+  const cur = (await deps.load()).cfg;
+  if (!cur || cur.webAppUrl !== used.webAppUrl || cur.token !== used.token) return;
+  await deps.saveCfg({ ...cur, ...patch(cur) });
+}
+
+/**
  * Send what is queued, `chunk` rows per request. A row is dropped from the
  * queue only once the script took it, and only if it didn't change while
  * on the way. Stops at the first error, which is kept in the config.
@@ -59,7 +70,7 @@ export async function flush(deps: SyncDeps, chunk = 100): Promise<{ sent: number
     const left = Object.keys(s.pending).length;
     if (!cfg?.webAppUrl || !rows.length) return { sent, left };
     const fail = async (error: string) => {
-      await deps.saveCfg({ ...cfg, lastError: error });
+      await patchCfg(deps, cfg, () => ({ lastError: error }));
       return { sent, left, error };
     };
     if (!(await deps.allowed())) return fail('Chrome has not allowed E-MC to reach Google Apps Script (Dashboards tab → Allow)');
@@ -75,13 +86,7 @@ export async function flush(deps: SyncDeps, chunk = 100): Promise<{ sent: number
     for (const r of rows) if (same(pending[r[KEY_HEADER]!], r)) delete pending[r[KEY_HEADER]!];
     await deps.savePending(pending);
     sent += rows.length;
-    await deps.saveCfg({
-      ...(after.cfg ?? cfg),
-      lastSent: deps.now(),
-      lastError: undefined,
-      sentRows: ((after.cfg ?? cfg).sentRows ?? 0) + rows.length,
-      sheetUrl: reply.sheetUrl ?? cfg.sheetUrl,
-    });
+    await patchCfg(deps, cfg, (cur) => ({ lastSent: deps.now(), lastError: undefined, sentRows: (cur.sentRows ?? 0) + rows.length, sheetUrl: reply.sheetUrl ?? cur.sheetUrl }));
     // The rows that changed on the way stay queued; don't resend them in this flush.
     if (Object.keys(pending).length >= left) return { sent, left: Object.keys(pending).length };
   }
@@ -124,7 +129,7 @@ export function sheetSync(host: SheetHost) {
   return {
     flushNow,
     /** After a parse: queue the rows of the manuscripts it touched (developer mode, Sheet set up). */
-    queue: (ids: string[], seen: Record<string, SeenManuscript>, page: ManuscriptDetails | undefined) =>
+    queue: (ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined) =>
       q(async () => {
         if (!(await host.developer())) return;
         if (await enqueue(host, rowsFor(ids, seen, page, host.version))) schedule();
@@ -141,7 +146,7 @@ export function sheetSync(host: SheetHost) {
         } catch (e) {
           reply = { ok: false, error: `Could not reach the script: ${String(e)}` };
         }
-        await host.saveCfg({ ...cfg, sheetUrl: reply.sheetUrl ?? cfg.sheetUrl, lastError: reply.ok ? undefined : reply.error });
+        await patchCfg(host, cfg, (cur) => ({ sheetUrl: reply.sheetUrl ?? cur.sheetUrl, lastError: reply.ok ? undefined : reply.error }));
         return reply;
       }),
     /** Dashboards tab: queue every Seen manuscript, then send. */

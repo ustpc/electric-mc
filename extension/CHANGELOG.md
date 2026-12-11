@@ -2,6 +2,18 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.139 (2026-12-11)
+
+- Manuscript database Sheet, from review of PR #109:
+  - The Apps Script widens a new sheet before writing the headers. A new sheet has 26 columns and E-MC sends 27, so the first Test failed. Paste the new `tools/sheets/Code.gs` and deploy a new version.
+  - The Apps Script stores text that starts like a formula (`=`, `+`, `-`, `@`) as text.
+  - The abstract and keywords are sent whole. They were cut to 300 characters before.
+  - Opening an earlier version's page no longer overwrites the latest version's abstract, authors, keywords or type.
+  - The latest decision and the date accepted now come from the manuscript's status when E-MC has no per-version status.
+  - Rows are also queued when E-MC learns a version's dates or editors.
+  - A request that finishes after you changed or cleared the connection no longer brings back the old one.
+  - The setup steps say to press Save before Allow.
+
 ## 0.0.138 (2026-12-11)
 
 - Manuscript database Sheet (developer mode, test builds): a new Dashboards tab in the side panel connects E-MC to a Google Sheet through an Apps Script web app you deploy on it (`tools/sheets/Code.gs`, with setup steps in its README). Every manuscript a parsed MC page shows is queued as one row keyed by the manuscript ID and sent a few seconds later; cells E-MC has no value for are left alone. "Send all Seen manuscripts" fills the Sheet from the Seen list. The AI columns (Summary, Topics, Suggested section) stay empty; word count isn't collected yet.

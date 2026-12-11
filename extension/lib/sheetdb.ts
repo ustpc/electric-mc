@@ -62,8 +62,12 @@ export const HEADERS = COLUMNS.map((c) => c.header);
 /** A row as header → value. Only non-empty values are sent. */
 export type SheetRow = Record<string, string>;
 
-/** What a manuscript details page adds beyond the Seen entry. */
-export type PageExtras = Pick<ManuscriptDetails, 'id' | 'type' | 'submitted' | 'authors' | 'fields'>;
+/**
+ * What a manuscript details page adds beyond the Seen entry. The abstract
+ * and keywords come whole from the content script (parsers/extract.ts
+ * abstractAndKeywords); `fields` holds only 300-character excerpts.
+ */
+export type PageExtras = Pick<ManuscriptDetails, 'id' | 'type' | 'submitted' | 'authors' | 'fields'> & { abstract?: string; keywords?: string };
 
 const pickField = (fields: Record<string, string> | undefined, res: RegExp[]) => {
   for (const [k, v] of Object.entries(fields ?? {})) if (res.some((r) => r.test(k)) && v.trim()) return v.trim();
@@ -74,28 +78,32 @@ const ACCEPTED = /\baccept/i;
 
 /** The row for one manuscript, from its Seen entry and, on a details page, what that page shows. */
 export function rowFor(m: SeenManuscript, page?: PageExtras, version = ''): SheetRow {
-  const versions = Object.keys({ ...m.versionInfo, ...m.aeByVersion, ...m.statusByVersion, [m.latestId]: 1 }).sort((a, b) => revisionOf(a) - revisionOf(b));
+  // MC's status is the latest version's; Seen keeps it per version only for versions looked up separately.
+  const statusOf: Record<string, string> = { ...m.statusByVersion };
+  if (m.status && !statusOf[m.latestId]) statusOf[m.latestId] = m.status;
+  const versions = Object.keys({ ...m.versionInfo, ...m.aeByVersion, ...statusOf, [m.latestId]: 1 }).sort((a, b) => revisionOf(a) - revisionOf(b));
   const info = m.versionInfo ?? {};
   const latestInfo = info[m.latestId];
   const decided = [...versions].reverse().find((v) => info[v]?.responded);
-  const accepted = versions.find((v) => ACCEPTED.test(m.statusByVersion?.[v] ?? '') && info[v]?.responded);
+  const accepted = versions.find((v) => ACCEPTED.test(statusOf[v] ?? '') && info[v]?.responded);
   const original = versions.find((v) => revisionOf(v) === 0);
-  const onLatest = page && page.id === m.latestId;
+  // An earlier version's page must not overwrite the latest version's content.
+  const latest = page && page.id === m.latestId ? page : undefined;
   const row: SheetRow = {
     [KEY_HEADER]: m.baseId,
     'Latest version ID': m.latestId,
     'Revision count': String(revisionOf(m.latestId)),
     Journal: m.site ?? '',
     Title: m.title ?? '',
-    'Manuscript type': page?.type ?? '',
-    Authors: page?.authors ?? '',
-    Abstract: pickField(page?.fields, [/^abstract$/])?.slice(0, 6000) ?? '',
-    Keywords: pickField(page?.fields, [/^keywords?$/, /^key ?words$/, /^author keywords$/])?.slice(0, 1000) ?? '',
+    'Manuscript type': latest?.type ?? '',
+    Authors: latest?.authors ?? '',
+    Abstract: (latest?.abstract ?? pickField(latest?.fields, [/^abstract$/]))?.slice(0, 6000) ?? '',
+    Keywords: (latest?.keywords ?? pickField(latest?.fields, [/^keywords?$/, /^key ?words$/, /^author keywords$/]))?.slice(0, 1000) ?? '',
     Status: m.status ?? '',
     Queue: m.queue ?? '',
     'Date first submitted': (original && info[original]?.submitted) || (page && revisionOf(page.id) === 0 ? page.submitted ?? '' : ''),
-    'Date latest version submitted': latestInfo?.submitted || (onLatest ? page?.submitted ?? '' : ''),
-    'Latest decision': decided ? m.statusByVersion?.[decided] ?? '' : '',
+    'Date latest version submitted': latestInfo?.submitted || (latest?.submitted ?? ''),
+    'Latest decision': decided ? statusOf[decided] ?? '' : '',
     'Date of latest decision': decided ? info[decided]!.responded! : '',
     'Date accepted': accepted ? info[accepted]!.responded! : '',
     'Handling AE': m.aeByVersion?.[m.latestId] ?? latestInfo?.ae ?? '',

@@ -22,7 +22,9 @@ project or OAuth client is needed, and E-MC never holds Google credentials.
    - Authorize the script when asked.
 5. Copy the web app URL (ends in `/exec`).
 6. In E-MC's side panel (developer mode), open **Dashboards**, paste the URL
-   and the token, press **Allow Google Apps Script**, then **Test**.
+   and the token, press **Save**, then **Allow Google Apps Script**, then
+   **Test**. Then **Send all Seen manuscripts** fills the Sheet from what
+   E-MC has seen so far.
 
 E-MC creates a `Manuscripts` sheet with the headers on the first write.
 Columns E-MC doesn't know (your own) are left alone; build views on other

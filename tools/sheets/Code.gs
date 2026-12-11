@@ -43,7 +43,7 @@ function doPost(e) {
         var v = row[h];
         if (v === undefined || v === null || v === '') return;
         // Plain text, so MC dates and IDs are not reinterpreted by Sheets.
-        sheet.getRange(r, headers.indexOf(h) + 1).setNumberFormat('@').setValue(String(v));
+        sheet.getRange(r, headers.indexOf(h) + 1).setNumberFormat('@').setValue(literal(v));
       });
     });
     return reply({ ok: true, added: added, updated: updated, columns: headers, sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl() });
@@ -73,10 +73,19 @@ function ensureHeaders(sheet, wanted) {
   if (headers.length === 1 && headers[0] === '') headers = [];
   var missing = wanted.filter(function (h, i) { return headers.indexOf(h) < 0 && wanted.indexOf(h) === i; });
   if (missing.length) {
+    // A new sheet has 26 columns; E-MC has more.
+    var needed = headers.length + missing.length;
+    if (needed > sheet.getMaxColumns()) sheet.insertColumnsAfter(sheet.getMaxColumns(), needed - sheet.getMaxColumns());
     sheet.getRange(1, headers.length + 1, 1, missing.length).setValues([missing]).setFontWeight('bold');
     headers = headers.concat(missing);
   }
   return headers;
+}
+
+/** Text that would start a formula (=, +, -, @, tab) is kept as text: MC's pages are not trusted to write formulas. */
+function literal(v) {
+  var s = String(v);
+  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
 }
 
 function reply(o) {

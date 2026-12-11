@@ -68,6 +68,26 @@ describe('sheet sync', () => {
     expect(blocked.call).not.toHaveBeenCalled();
   });
 
+  it('never brings back a connection that was replaced or removed while a request was on the way', async () => {
+    let d: ReturnType<typeof deps>;
+    const replace = vi.fn(async () => {
+      d.store.cfg = { webAppUrl: 'https://script.google.com/macros/s/B/exec', token: 'other-other-other' };
+      return { ok: false, error: 'late failure' };
+    });
+    d = deps({ cfg, pending: { A: row('A') } }, replace);
+    await flush(d);
+    expect(d.store.cfg).toEqual({ webAppUrl: 'https://script.google.com/macros/s/B/exec', token: 'other-other-other' });
+    const clear = vi.fn(async () => {
+      d.store.cfg = undefined;
+      d.store.pending = {};
+      return { ok: true };
+    });
+    d = deps({ cfg, pending: { A: row('A') } }, clear);
+    await flush(d);
+    expect(d.store.cfg).toBeUndefined();
+    expect(d.store.pending).toEqual({});
+  });
+
   it('does nothing with no Sheet or an empty queue', async () => {
     const call = vi.fn();
     expect(await flush(deps({ pending: { A: row('A') } }, call))).toEqual({ sent: 0, left: 1 });

@@ -194,9 +194,10 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
 
 ## Privacy
 
-- Nothing leaves your browser unless you set a notes server (or, in developer
-  mode, the manuscript database Sheet, which gets one row of MC data per manuscript). Once set, what
-  leaves it is your MC identity and this browser's public key, a hash of
+- Nothing leaves your browser unless you set a notes server or, in
+  developer mode, the manuscript database Sheet. The Sheet gets one row of
+  MC data per manuscript, including its title, authors and abstract, in a
+  Google Sheet you own. A notes server, once set, gets your MC identity and this browser's public key, a hash of
   each manuscript's title (never the title), and your notes. Notes are
   signed in your browser so the server and other readers can tell who wrote
   them, but they are not encrypted: the notes server can read them.

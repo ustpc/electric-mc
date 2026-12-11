@@ -62,6 +62,19 @@ describe('manuscript database rows', () => {
     expect(rowFor({ ...fresh, latestId: 'X-1.R1' }, { id: 'X-1', submitted: '02-Feb-2025', fields: {} })['Date latest version submitted']).toBeUndefined();
   });
 
+  it('takes the whole abstract over the field excerpt, and ignores an earlier version\'s page', () => {
+    const page = { type: 'Opinion', authors: 'A. Author', abstract: 'Whole abstract.', keywords: 'k', fields: { abstract: 'Excerpt' } };
+    expect(rowFor(seen, { ...page, id: 'CACM-24-04-1000.R2' })).toMatchObject({ Abstract: 'Whole abstract.', Keywords: 'k' });
+    const old = rowFor(seen, { ...page, id: 'CACM-24-04-1000.R1', submitted: '01-Jun-2024' });
+    for (const h of ['Abstract', 'Keywords', 'Authors', 'Manuscript type']) expect(old).not.toHaveProperty(h);
+    expect(old['Date latest version submitted']).toBe('01-Jul-2024');
+  });
+
+  it('reads the latest version\'s decision from its status when Seen has no per-version status', () => {
+    const fresh: SeenManuscript = { ...seen, statusByVersion: undefined };
+    expect(rowFor(fresh)).toMatchObject({ 'Latest decision': 'Accept', 'Date accepted': '10-Jul-2024' });
+  });
+
   it('merges a newer row for the same manuscript over the queued one', () => {
     const q = queueRows({ A: { [KEY_HEADER]: 'A', Title: 'old', Status: 's' } }, [{ [KEY_HEADER]: 'A', Title: 'new' }, { [KEY_HEADER]: 'B' }, { Title: 'no key' }]);
     expect(q).toEqual({ A: { [KEY_HEADER]: 'A', Title: 'new', Status: 's' }, B: { [KEY_HEADER]: 'B' } });
