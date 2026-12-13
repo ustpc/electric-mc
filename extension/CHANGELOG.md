@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.146 (2026-12-12)
+
+- An unfinished local erasure holds every Sheet request, including after a browser restart. A PDF announces readiness before loading its optional settings.
+
 ## 0.0.145 (2026-12-12)
 
 - A batch already accepted by Download all still receives its PDF-ready notifications while local data is being cleared.

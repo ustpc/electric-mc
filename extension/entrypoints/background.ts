@@ -31,7 +31,7 @@ import type { McIdentity } from '../lib/identity';
 import { applyNoteOpToStore, migrateNotes, needsMigration, nowS, type NoteOp, type NotesStore } from '../lib/notes';
 import { bg, isWorkerGone } from '../lib/worker';
 import { SHEET_ORIGINS, callScript, supportsSheet, type SheetConfig, type SheetRow } from '../lib/sheetdb';
-import { sheetSync } from '../lib/sheetsync';
+import { ERASURE_HOLD, sheetSync } from '../lib/sheetsync';
 import { applyEic, mergeFlags, mergeSeen, mergeVersion, seenUpdates, type SeenStore } from '../lib/model';
 
 const BADGE: Record<string, string> = {
@@ -426,7 +426,8 @@ const sheet = sheetSync({
   replaceConnection: (cfg) => chrome.storage.local.set({ [KEY.sheetDb]: cfg, [KEY.sheetPending]: {}, [KEY.sheetDestination]: cfg.destination }),
   clearConnection: () => chrome.storage.local.remove([KEY.sheetDb, KEY.sheetPending, KEY.sheetDestination]),
   allowed: () => chrome.permissions.contains({ origins: SHEET_ORIGINS }).catch(() => false),
-  call: (cfg, rows) => callScript(cfg, rows),
+  erasurePending: async () => !!(await chrome.storage.local.get(KEY.clearPending))[KEY.clearPending],
+  call: (cfg, rows) => clearing ? Promise.resolve({ ok: false, error: ERASURE_HOLD }) : callScript(cfg, rows),
   now: () => new Date().toISOString(),
   developer: async () => supportsSheet() && (await getSettings()).developer,
   version: chrome.runtime.getManifest().version,

@@ -73,6 +73,26 @@ describe('content script linkage', () => {
     expect(parsed.reason).toBe('load');
   });
 
+  it('announces a PDF to the worker before settings have been read', async () => {
+    vi.resetModules();
+    env = fakeChrome();
+    vi.stubGlobal('chrome', env.chrome);
+    const kind = vi.spyOn(document, 'contentType', 'get').mockReturnValue('application/pdf');
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    const get = env.storage.sync.get;
+    vi.spyOn(env.storage.sync, 'get').mockImplementation(async (keys) => { await pending; return get(keys); });
+    try {
+      const script = (await import('../entrypoints/content')).default as unknown as { main: () => void };
+      script.main();
+      expect(sent()).toContainEqual({ type: 'pdf-opened' });
+    } finally {
+      env.storage.sync.data.settings = { pdfWordCount: false };
+      release();
+      kind.mockRestore();
+    }
+  });
+
   it('captures the observed destination synchronously for each parse', async () => {
     await boot(FORM, true);
     const parsed = () => sent().filter((m) => m.type === 'parsed');

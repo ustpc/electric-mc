@@ -251,7 +251,8 @@ parse and manual send tied to its original connection. Rows waiting to be sent, 
 address and the token are kept in `chrome.storage.local`; Clear all data
 removes them. After confirmation the worker finishes local erasure even if the
 panel closes. If the worker restarts before it finishes, Settings shows the
-interruption. A fresh confirmation is required to clear the current data.
+interruption. Sheet requests remain paused until erasure finishes. A fresh
+confirmation is required to clear the current data.
 The remote Sheet is kept. The log records only how many rows were sent and
 any error, never row contents. No AI is used: the Summary, Topics and
 Suggested section columns stay empty until the use of AI on submissions is

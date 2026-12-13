@@ -21,6 +21,7 @@ export interface SyncDeps {
   /** Whether Chrome lets E-MC reach the script (optional host permission). */
   allowed(): Promise<boolean>;
   developer(): Promise<boolean>;
+  erasurePending(): Promise<boolean>;
   call(cfg: SheetConfig, rows: SheetRow[]): Promise<ScriptReply>;
   now(): string;
 }
@@ -45,11 +46,14 @@ export async function enqueue(deps: Pick<SyncDeps, 'load' | 'savePending'>, rows
   return Object.keys(next).length;
 }
 
+export const ERASURE_HOLD = 'Sheet transfers are paused until local data erasure finishes.';
+
 const same = (a: SheetRow | undefined, b: SheetRow) => !!a && JSON.stringify(a) === JSON.stringify(b);
 
 /** Check the current settings at the point of sending, including between batches. */
 async function send(deps: SyncDeps, cfg: SheetConfig, rows: SheetRow[], current?: () => boolean): Promise<ScriptReply> {
   if (!(await deps.allowed())) return { ok: false, error: 'Chrome has not allowed E-MC to reach Google Apps Script (Dashboards tab → Allow)' };
+  if (await deps.erasurePending()) return { ok: false, error: ERASURE_HOLD };
   if (!(await deps.developer())) return { ok: false, error: 'Developer mode is off' };
   if (current && !current()) return { ok: false, error: 'Sheet connection is changing' };
   return deps.call(cfg, rows);

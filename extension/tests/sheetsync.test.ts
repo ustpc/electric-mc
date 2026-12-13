@@ -11,6 +11,7 @@ function deps(store: SheetStore, call: (cfg: SheetConfig, rows: SheetRow[]) => P
     savePending: async (p) => void (store.pending = p),
     saveCfg: async (c) => void (store.cfg = c),
     allowed: async () => allowed,
+    erasurePending: async () => false,
     developer: async () => true,
     call,
     now: () => 'NOW',

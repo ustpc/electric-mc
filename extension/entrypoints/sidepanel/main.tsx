@@ -938,7 +938,7 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
       </p>
       <h2 style="margin-top:12px">Stored data</h2>
       <p>Manuscripts you haven't viewed in 2 years are removed automatically.</p>
-      {erasurePending && <p role="status">Data erasure hasn't finished. If it was interrupted, choose Clear all data again to confirm.</p>}
+      {erasurePending && <p role="status">Data erasure hasn't finished. Sheet transfers are paused. If it was interrupted, choose Clear all data again to confirm.</p>}
       <button class="act" onClick={() => void clearAllData().catch((e: unknown) => flash(String(e)))}>Clear all data</button>
       <p class="muted">Saved in your Chrome profile, so they follow you to any computer where you're signed in to Chrome. Version v{chrome.runtime.getManifest().version}</p>
     </section>

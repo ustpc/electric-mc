@@ -54,6 +54,25 @@ describe('background linkage', () => {
     expect(local().sheetPending).toBeUndefined();
     expect(local().sheetDestination).toBeUndefined();
   });
+  it('holds surviving Sheet rows after an interrupted erasure even with permission and developer mode', async () => {
+    await boot([], SHEET_ORIGINS);
+    env.storage.sync.data.settings = { developer: true };
+    Object.assign(env.chrome, { permissions: { contains: async () => true } });
+    Object.assign(env.storage.local.data, {
+      clearPending: true, sheetDb: { webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 'synthetic-test-token' },
+      sheetPending: { A: { 'Manuscript ID': 'A' } },
+    });
+    const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network call'));
+    try {
+      expect(await send({ type: 'sheet-send-all' })).toMatchObject({ ok: false, sent: 0, error: expect.stringContaining('erasure') });
+      expect(await send({ type: 'sheet-test' })).toMatchObject({ ok: false, error: expect.stringContaining('erasure') });
+      expect(fetch).not.toHaveBeenCalled();
+      expect(local().sheetPending).toHaveProperty('A');
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
   it('routes the PDF of an accepted batch while local erasure is in progress', async () => {
     const create = vi.fn(async () => ({ id: 51 }));
     const remove = vi.fn(async () => {});

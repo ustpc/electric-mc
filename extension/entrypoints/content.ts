@@ -71,12 +71,14 @@ const DIAG = new Set(String((import.meta.env as Record<string, string | undefine
 const diagKeep = (fs: Feature[]): Feature[] => (DIAG.has('no-features') ? [] : DIAG.has('no-look') ? fs.filter((f) => f.id !== 'look') : fs);
 
 async function start() {
+  const pdf = document.contentType === 'application/pdf';
+  // An accepted batch is waiting for this tab. Optional PDF features read settings separately.
+  if (pdf) send({ type: 'pdf-opened' });
   let settings: Settings = await getSettings();
   if (!isEnabledFor(settings, location.href) || !settings.oneButtonReject) cancelRun(document);
   // A PDF from MC opens in Chrome's viewer; the background sets its zoom.
   // It also gets a word count (lib/pdfcount.ts).
-  if (document.contentType === 'application/pdf') {
-    chrome.runtime.sendMessage({ type: 'pdf-opened' } satisfies Msg).catch(() => {});
+  if (pdf) {
     if (settings.pdfWordCount && isEnabledFor(settings, location.href)) {
       showPdfWordCount().then(
         (data) => send({ type: 'log', level: 'info', event: 'PDF words', data }),
