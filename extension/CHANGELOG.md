@@ -2,6 +2,12 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.141 (2026-12-12)
+
+- Opening a page with Electric MC disabled clears a saved one-button run. Invite All honors the checkbox named by its label.
+- Seen keeps each revision’s status when a new revision opens. The optional Sheet checks the destination captured at the start of each operation, asks again if unsent rows change, and limits a stalled request to 25 seconds.
+- The bundled Apps Script now controls which columns it can write. Existing test installations using a Sheet need the updated `tools/sheets/Code.gs`.
+
 ## 0.0.140 (2026-12-12)
 
 - Pressing Stop, disabling one-button review, or disabling Electric MC for the site cancels a pending co-chair Submit. A submission that already reached MC is final.

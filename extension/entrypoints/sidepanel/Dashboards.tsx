@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { KEY, type Msg } from '../../lib/messages';
-import { COLUMNS, SHEET_ORIGINS, supportsSheet, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetConfig, type SheetRow } from '../../lib/sheetdb';
+import { COLUMNS, SHEET_ORIGINS, supportsSheet, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetConfig, type SheetConfigReply, type SheetRow } from '../../lib/sheetdb';
 
 const SETUP_URL = 'https://github.com/ustpc/electric-mc/blob/main/tools/sheets/README.md';
 
@@ -51,16 +51,16 @@ export function DashboardsView({ flash }: { flash: (s: string) => void }) {
   const save = async () => {
     if (!validWebAppUrl(url)) return flash('That is not an Apps Script web app URL (https://script.google.com/…/exec).');
     if (token.trim().length < 16) return flash('Use the long TOKEN you set in the script\'s properties (16 characters or more).');
-    const configure = (discardPending: boolean) => chrome.runtime.sendMessage({
-      type: 'sheet-configure', webAppUrl: url, token, discardPending,
-      previous: cfg ? { webAppUrl: cfg.webAppUrl, token: cfg.token } : undefined,
-    } satisfies Msg) as Promise<ScriptReply & { pending?: number }>;
+    const configure = (confirmation?: string) => chrome.runtime.sendMessage({
+      type: 'sheet-configure', webAppUrl: url, token, confirmation,
+      previous: cfg ? { webAppUrl: cfg.webAppUrl, token: cfg.token, destination: cfg.destination } : undefined,
+    } satisfies Msg) as Promise<SheetConfigReply>;
     setBusy(true);
     try {
-      let result = await configure(false);
-      if (result.pending) {
+      let result = await configure();
+      if (result.pending && result.confirmation) {
         if (!window.confirm(`Discard ${result.pending} unsent rows for the previous connection and save this one?`)) return;
-        result = await configure(true);
+        result = await configure(result.confirmation);
       }
       flash(result.ok ? 'Saved.' : result.error ?? 'Could not save the Sheet connection.');
     } catch {
@@ -77,7 +77,7 @@ export function DashboardsView({ flash }: { flash: (s: string) => void }) {
   const run = async (type: 'sheet-test' | 'sheet-send-all') => {
     setBusy(true);
     try {
-      const r = (await chrome.runtime.sendMessage({ type })) as (ScriptReply & { sent?: number; queued?: number }) | undefined;
+      const r = (await chrome.runtime.sendMessage({ type, destination: cfg?.destination })) as (ScriptReply & { sent?: number; queued?: number }) | undefined;
       if (!r?.ok) flash(`Failed: ${r?.error ?? 'no answer'}`);
       else if (type === 'sheet-test') flash(`Connected. The sheet has ${r.columns?.length ?? 0} columns.`);
       else flash(`Sent ${r.sent ?? 0} rows.`);

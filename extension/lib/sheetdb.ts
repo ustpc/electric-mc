@@ -81,7 +81,7 @@ const ACCEPTED = /\baccept/i;
 
 /** The row for one manuscript, from its Seen entry and, on a details page, what that page shows. */
 export function rowFor(m: SeenManuscript, page?: PageExtras, version = ''): SheetRow {
-  // MC's status is the latest version's; Seen keeps it per version only for versions looked up separately.
+  // Older Seen records may have only the current status.
   const statusOf: Record<string, string> = { ...m.statusByVersion };
   if (m.status && !statusOf[m.latestId]) statusOf[m.latestId] = m.status;
   const versions = Object.keys({ ...m.versionInfo, ...m.aeByVersion, ...statusOf, [m.latestId]: 1 }).sort((a, b) => revisionOf(a) - revisionOf(b));
@@ -143,6 +143,8 @@ export function queueRows(pending: Record<string, SheetRow>, rows: SheetRow[]): 
 
 /** Where the Sheet lives and how E-MC reaches it. Kept in chrome.storage.local, never synced. */
 export interface SheetConfig {
+  /** Local identity of this connection. Older configurations have no ID. */
+  destination?: string;
   /** The Apps Script web app's /exec URL. */
   webAppUrl: string;
   /** The shared secret the script checks (Script Properties → TOKEN). */
@@ -181,6 +183,11 @@ export interface ScriptReply {
   columns?: string[];
 }
 
+export interface SheetConfigReply extends ScriptReply {
+  pending?: number;
+  confirmation?: string;
+}
+
 type Fetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'status' | 'text'>>;
 
 /**
@@ -191,6 +198,7 @@ type Fetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | '
 export async function callScript(cfg: Pick<SheetConfig, 'webAppUrl' | 'token'>, rows: SheetRow[], fetchFn: Fetch = fetch): Promise<ScriptReply> {
   const r = await fetchFn(cfg.webAppUrl.trim(), {
     method: 'POST',
+    signal: AbortSignal.timeout(25_000), // Covers the response body as well as connecting.
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ token: cfg.token, key: KEY_HEADER, columns: HEADERS, rows }),
     credentials: 'include',

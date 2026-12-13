@@ -20,6 +20,10 @@ describe('Seen', () => {
     seen = mergeSeen(seen, [{ baseId: 'B', latestId: 'B.R3' }], 'xyzj', 'queue-list', LATER);
     expect(seen.B?.title).toBeUndefined();
     expect(seen.B?.status).toBeUndefined();
+    expect(seen.B?.statusByVersion).toEqual({ 'B.R2': 'Current', 'B.R1': 'Earlier' });
+    const legacy = { ...seen.B!, latestId: 'B', status: 'Accept', statusByVersion: undefined };
+    const next = mergeSeen({ B: legacy }, [{ baseId: 'B', latestId: 'B.R1', status: 'In review' }], 'xyzj', 'manuscript', LATER);
+    expect(next.B?.statusByVersion).toEqual({ B: 'Accept', 'B.R1': 'In review' });
     expect(revisionOf('B')).toBe(0);
     expect(revisionOf('B.R12')).toBe(12);
   });

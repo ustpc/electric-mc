@@ -131,9 +131,9 @@ export default defineBackground(() => {
       let action: Promise<unknown>;
       switch (msg.type) {
         case 'sheet-clear': action = sheet.clear().then(() => ({ ok: true })); break;
-        case 'sheet-configure': action = sheet.configure(msg.webAppUrl, msg.token, msg.discardPending, msg.previous); break;
+        case 'sheet-configure': action = sheet.configure(msg.webAppUrl, msg.token, msg.confirmation, msg.previous); break;
         case 'sheet-test': action = sheet.test(); break;
-        case 'sheet-send-all': action = sheetSendAll(); break;
+        case 'sheet-send-all': action = sheetSendAll(msg.destination); break;
       }
       action.then(reply, (e: unknown) => reply({ ok: false, error: String(e) }));
       return true;
@@ -155,7 +155,7 @@ export default defineBackground(() => {
       return false;
     }
     if (msg.type === 'parsed' && tabId !== undefined) {
-      bg(onParsed(tabId, msg.result, msg.reason, msg.title, msg.sheet));
+      bg(onParsed(tabId, msg.result, msg.reason, msg.title, msg.sheet, msg.destination));
     } else if (msg.type === 'roles') {
       bg(rememberRoles(msg.site, msg.roles));
     } else if (msg.type === 'identity') {
@@ -165,7 +165,7 @@ export default defineBackground(() => {
     } else if (msg.type === 'flags') {
       bg(rememberFlags(msg.journal, msg.map));
     } else if (msg.type === 'version-info') {
-      bg(rememberVersion(msg.baseId, msg.id, msg.ae, msg.status, msg.info));
+      bg(rememberVersion(msg.baseId, msg.id, msg.ae, msg.status, msg.info, msg.destination));
     } else if (msg.type === 'ae-load') {
       bg(rememberAeLoad(msg.journal, msg.entries));
     } else if (msg.type === 'pdf-opened' && tabId !== undefined && pdfTabs.pdfOpened(tabId, sender.url ?? sender.tab?.url)) {
@@ -313,7 +313,7 @@ async function refreshTab(tabId: number) {
   }
 }
 
-async function onParsed(tabId: number, result: ParseResult, reason: string, title: string | null, sheetExtras?: { abstract?: string; keywords?: string }) {
+async function onParsed(tabId: number, result: ParseResult, reason: string, title: string | null, sheetExtras?: { abstract?: string; keywords?: string }, destination?: string | null) {
   await chrome.storage.session.set({ [KEY.tab(tabId)]: { result, reason, title, at: Date.now() } });
   const { developer } = await getSettings();
   const level = result.pageType === 'unknown' || result.warnings.length ? 'warn' : 'info';
@@ -323,18 +323,18 @@ async function onParsed(tabId: number, result: ParseResult, reason: string, titl
   // The tab can be gone by now (closed, or a prerendered page that was never shown).
   await chrome.action.setBadgeText({ tabId, text: developer ? BADGE[result.pageType] ?? '?' : '' }).catch(() => {});
   await chrome.action.setBadgeBackgroundColor({ tabId, color: level === 'warn' ? '#b45309' : '#2563eb' }).catch(() => {});
-  await remember(result, sheetExtras);
+  await remember(result, sheetExtras, destination);
 }
 
 /** AE (and status) of an earlier version, looked up by the content script. */
-function rememberVersion(baseId: string, id: string, ae?: string, status?: string, info?: VersionInfo): Promise<void> {
+function rememberVersion(baseId: string, id: string, ae?: string, status?: string, info?: VersionInfo, destination?: string | null): Promise<void> {
   if (!ae && !status && !info) return Promise.resolve();
   return serial(async () => {
     const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
     const next = mergeVersion(seen, baseId, id, new Date().toISOString(), ae, status, info);
     if (!next) return;
     await chrome.storage.local.set({ [KEY.seen]: next });
-    bg(toSheet([baseId], next, undefined));
+    bg(sheet.queue([baseId], next, undefined, destination));
   });
 }
 
@@ -394,14 +394,14 @@ function liveLogAllowed(): boolean {
   return chrome.runtime.getManifest().permissions?.includes('nativeMessaging') ?? false;
 }
 
-function remember(r: ParseResult, sheetExtras?: { abstract?: string; keywords?: string }): Promise<void> {
+function remember(r: ParseResult, sheetExtras?: { abstract?: string; keywords?: string }, destination?: string | null): Promise<void> {
   const updates = seenUpdates(r);
   if (!updates.length) return Promise.resolve();
   return serial(async () => {
     const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
     const next = mergeSeen(seen, updates, r.site, r.pageType, new Date().toISOString());
     await chrome.storage.local.set({ [KEY.seen]: next });
-    bg(toSheet(updates.map((u) => u.baseId), next, r.manuscript && { ...r.manuscript, ...sheetExtras }));
+    bg(sheet.queue(updates.map((u) => u.baseId), next, r.manuscript && { ...r.manuscript, ...sheetExtras }, destination));
   });
 }
 
@@ -413,8 +413,8 @@ const sheet = sheetSync({
   },
   savePending: (p) => chrome.storage.local.set({ [KEY.sheetPending]: p }),
   saveCfg: (cfg) => chrome.storage.local.set({ [KEY.sheetDb]: cfg }),
-  replaceConnection: (cfg) => chrome.storage.local.set({ [KEY.sheetDb]: cfg, [KEY.sheetPending]: {} }),
-  clearConnection: () => chrome.storage.local.remove([KEY.sheetDb, KEY.sheetPending]),
+  replaceConnection: (cfg) => chrome.storage.local.set({ [KEY.sheetDb]: cfg, [KEY.sheetPending]: {}, [KEY.sheetDestination]: cfg.destination }),
+  clearConnection: () => chrome.storage.local.remove([KEY.sheetDb, KEY.sheetPending, KEY.sheetDestination]),
   allowed: () => chrome.permissions.contains({ origins: SHEET_ORIGINS }).catch(() => false),
   call: (cfg, rows) => callScript(cfg, rows),
   now: () => new Date().toISOString(),
@@ -425,12 +425,8 @@ const sheet = sheetSync({
   clearTimer: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
 });
 
-function toSheet(ids: string[], seen: SeenStore, page: (NonNullable<ParseResult['manuscript']> & { abstract?: string; keywords?: string }) | undefined): Promise<void> {
-  return sheet.queue(ids, seen, page);
-}
-
-async function sheetSendAll() {
+async function sheetSendAll(destination?: string) {
   const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
-  return sheet.sendAll(seen);
+  return sheet.sendAll(seen, destination);
 }
 

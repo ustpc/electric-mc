@@ -205,7 +205,7 @@ const words = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').t
 /** The element or text node holding a checkbox's words: its <label>, or the text right after it. */
 function labelOf(box: HTMLInputElement): { node: Node; text: string } | null {
   const wrap = box.closest('label');
-  if (wrap) return { node: wrap, text: words(wrap.textContent) };
+  if (wrap?.control === box) return { node: wrap, text: words(wrap.textContent) };
   if (box.id) {
     const forLabel = Array.from(box.ownerDocument.querySelectorAll<HTMLLabelElement>('label[for]')).find((l) => l.htmlFor === box.id);
     if (forLabel) return { node: forLabel, text: words(forLabel.textContent) };
@@ -214,6 +214,7 @@ function labelOf(box: HTMLInputElement): { node: Node; text: string } | null {
   while (n && n.nodeType === Node.TEXT_NODE && !words(n.textContent)) n = n.nextSibling;
   if (n instanceof HTMLElement && n.getAttribute('data-electric-mc') === KIND) n = n.nextSibling;
   if (n instanceof HTMLElement && n.hasAttribute(TEXT_MARK)) return { node: n, text: words(n.textContent) };
+  if (n instanceof HTMLElement && n.querySelector('label, input')) return null;
   if (n && (n.nodeType === Node.TEXT_NODE || (n instanceof HTMLElement && /^(SPAN|FONT|B)$/.test(n.tagName) && !n.querySelector('input, img, a'))))
     return { node: n, text: words(n.textContent) };
   return null;
@@ -236,6 +237,8 @@ function labelNear(box: HTMLInputElement): { node: Node; text: string } | null {
     if (t.parentElement?.closest('[data-electric-mc], script, style')) continue;
     const text = words(t.textContent);
     if (!text) continue;
+    const label = t.parentElement?.closest('label');
+    if (label?.control && label.control !== box) return null;
     if (boxes.some((b) => b.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)) return null;
     const marked = t.parentElement?.hasAttribute(TEXT_MARK) ? t.parentElement : null;
     return { node: marked ?? t, text };

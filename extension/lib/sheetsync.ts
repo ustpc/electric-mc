@@ -7,7 +7,7 @@
 import type { SeenManuscript } from './messages';
 import type { ManuscriptDetails } from '../parsers/types';
 import { makeQueue } from './queue';
-import { KEY_HEADER, queueRows, rowFor, validWebAppUrl, type PageExtras, type ScriptReply, type SheetConfig, type SheetRow } from './sheetdb';
+import { KEY_HEADER, queueRows, rowFor, validWebAppUrl, type PageExtras, type ScriptReply, type SheetConfig, type SheetConfigReply, type SheetRow } from './sheetdb';
 
 export interface SheetStore {
   cfg?: SheetConfig;
@@ -36,8 +36,9 @@ export function rowsFor(ids: string[], seen: Record<string, SeenManuscript>, pag
 }
 
 /** Add rows to the queue. Nothing is queued until a Sheet is set up. Returns how many are waiting. */
-export async function enqueue(deps: Pick<SyncDeps, 'load' | 'savePending'>, rows: SheetRow[]): Promise<number> {
+export async function enqueue(deps: Pick<SyncDeps, 'load' | 'savePending'>, rows: SheetRow[], destination?: string | null): Promise<number | null> {
   const s = await deps.load();
+  if (s.cfg?.destination !== destination) return null;
   if (!s.cfg?.webAppUrl || !rows.length) return Object.keys(s.pending).length;
   const next = queueRows(s.pending, rows);
   await deps.savePending(next);
@@ -147,28 +148,34 @@ export function sheetSync(host: SheetHost) {
       if (timer !== undefined) host.clearTimer(timer);
       return q(() => host.clearConnection());
     },
-    configure: (url: string, secret: string, discardPending: boolean, previous?: Pick<SheetConfig, 'webAppUrl' | 'token'>) => {
+    configure: (url: string, secret: string, confirmation?: string, previous?: Pick<SheetConfig, 'webAppUrl' | 'token' | 'destination'>): Promise<SheetConfigReply> => {
       const webAppUrl = url.trim(), token = secret.trim();
       if (!validWebAppUrl(webAppUrl) || token.length < 16) return Promise.resolve({ ok: false, error: 'Invalid Sheet connection' });
       if (previous?.webAppUrl !== webAppUrl || previous.token !== token) generation++;
-      return q(async (): Promise<ScriptReply & { pending?: number }> => {
+      return q(async () => {
         if (!(await host.developer())) return { ok: false, error: 'Developer mode is off' };
         const { cfg, pending } = await host.load();
         if (cfg?.webAppUrl === webAppUrl && cfg.token === token) return { ok: true };
-        if (cfg?.webAppUrl !== previous?.webAppUrl || cfg?.token !== previous?.token) {
+        if (cfg?.webAppUrl !== previous?.webAppUrl || cfg?.token !== previous?.token || cfg?.destination !== previous?.destination) {
           return { ok: false, error: 'The saved connection changed. Check the current destination before saving.' };
         }
         const count = Object.keys(pending).length;
-        if (count && !discardPending) return { ok: false, pending: count };
-        await host.replaceConnection({ webAppUrl, token });
+        if (count) {
+          const bytes = new TextEncoder().encode(JSON.stringify(pending));
+          const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+          const snapshot = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+          if (!confirmation) return { ok: false, pending: count, confirmation: snapshot };
+          if (confirmation !== snapshot) return { ok: false, error: 'The unsent rows changed. Save again to review the current queue.' };
+        }
+        await host.replaceConnection({ webAppUrl, token, destination: crypto.randomUUID() });
         return { ok: true };
       });
     },
     /** After a parse: queue the rows of the manuscripts it touched (developer mode, Sheet set up). */
-    queue: (ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined) =>
+    queue: (ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined, destination?: string | null) =>
       q(async () => {
         if (!(await host.developer())) return;
-        if (await enqueue(host, rowsFor(ids, seen, page, host.version))) schedule();
+        if (await enqueue(host, rowsFor(ids, seen, page, host.version), destination)) schedule();
       }),
     /** Dashboards tab: does the script answer, with this URL and token? */
     test: () => {
@@ -187,10 +194,11 @@ export function sheetSync(host: SheetHost) {
       });
     },
     /** Dashboards tab: queue every Seen manuscript, then send. */
-    sendAll: async (seen: Record<string, SeenManuscript>) => {
+    sendAll: async (seen: Record<string, SeenManuscript>, destination?: string) => {
       const start = generation;
-      const queued = await q(async () => (await host.developer()) ? enqueue(host, rowsFor(Object.keys(seen), seen, undefined, host.version)) : null);
-      if (queued === null) return { ok: false, error: 'Developer mode is off' };
+      if (!(await host.developer())) return { ok: false, error: 'Developer mode is off' };
+      const queued = await q(() => enqueue(host, rowsFor(Object.keys(seen), seen, undefined, host.version), destination));
+      if (queued === null || start !== generation) return { ok: false, error: 'Sheet connection changed' };
       const r = await flushNow(start);
       return { ok: !r.error, queued, ...r };
     },

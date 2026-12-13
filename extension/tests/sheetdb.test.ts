@@ -99,6 +99,7 @@ describe('manuscript database rows', () => {
     const r = await callScript({ webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 't' }, [{ [KEY_HEADER]: 'A' }], fetchFn);
     expect(r).toEqual({ ok: true, added: 1 });
     const [, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toMatchObject({ token: 't', key: KEY_HEADER, columns: HEADERS, rows: [{ [KEY_HEADER]: 'A' }] });
   });

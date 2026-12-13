@@ -14,10 +14,10 @@ import type { DownloadItem, DownloadResult } from './bulkdownload';
 
 export type Msg =
   // `sheet`: the whole abstract and keywords, for the manuscript database Sheet (developer mode only; never logged).
-  | { type: 'parsed'; result: ParseResult; reason: string; title: string | null; sheet?: { abstract?: string; keywords?: string } }
+  | { type: 'parsed'; destination?: string | null; result: ParseResult; reason: string; title: string | null; sheet?: { abstract?: string; keywords?: string } }
   | { type: 'log'; level: Level; event: string; data?: unknown }
   | { type: 'disabled' }
-  | { type: 'version-info'; baseId: string; id: string; ae?: string; status?: string; info?: VersionInfo; source: 'backend' | 'page' }
+  | { type: 'version-info'; destination?: string | null; baseId: string; id: string; ae?: string; status?: string; info?: VersionInfo; source: 'backend' | 'page' }
   | { type: 'ae-load'; journal: string; entries: AeLoadEntry[] }
   | { type: 'roles'; site: string; roles: Role[] }
   | { type: 'eic'; set?: EicItem; remove?: string }
@@ -32,8 +32,8 @@ export type Msg =
   | { type: 'notes'; m: string; op: NoteOp }
   // Side panel → background, manuscript database Sheet: check the connection (replies ScriptReply), or queue every Seen manuscript and send.
   | { type: 'sheet-test' }
-  | { type: 'sheet-send-all' }
-  | { type: 'sheet-configure'; webAppUrl: string; token: string; discardPending: boolean; previous?: { webAppUrl: string; token: string } }
+  | { type: 'sheet-send-all'; destination?: string }
+  | { type: 'sheet-configure'; webAppUrl: string; token: string; confirmation?: string; previous?: { webAppUrl: string; token: string; destination?: string } }
   | { type: 'sheet-clear' }
   // Side panel → content script (via tabs.sendMessage)
   | { type: 'reparse' }
@@ -240,6 +240,8 @@ export const KEY = {
   probes: 'probes',
   /** The manuscript database Sheet: web app URL, token, last result (lib/sheetdb.ts). Developer mode. */
   sheetDb: 'sheetDb',
+  /** Opaque local connection ID that content scripts may read without fetching the token. */
+  sheetDestination: 'sheetDestination',
   /** Rows waiting to be sent to that Sheet, by manuscript ID (lib/sheetsync.ts). */
   sheetPending: 'sheetPending',
   tab: (id: number) => `tab:${id}`,
@@ -253,7 +255,7 @@ export const KEY = {
 export const LOCAL_DATA_KEYS: string[] = [
   KEY.log, KEY.seen, KEY.notes, KEY.lastPrune, KEY.aeLoad, KEY.team, KEY.roster, KEY.roles, KEY.lastActivity,
   KEY.lastKeepalive, KEY.keepaliveAnswered, KEY.eic, KEY.flags, KEY.aeProfiles, KEY.aeMenu, KEY.identity, KEY.matrixHideColumnists, KEY.pageSamples, KEY.probes,
-  KEY.sheetDb, KEY.sheetPending,
+  KEY.sheetDb, KEY.sheetPending, KEY.sheetDestination,
 ];
 
 /**

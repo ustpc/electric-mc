@@ -59,11 +59,11 @@ try {
   failed = pageType !== 'manuscript' || !oneButton;
   await p.close();
 
-  for (const action of ['submit', 'Stop', 'feature off', 'site off']) {
-    await worker.evaluate(async () => {
+  for (const action of ['submit', 'Stop', 'feature off', 'site off', 'disabled at load']) {
+    await worker.evaluate(async (disabled) => {
       const settings = (await chrome.storage.sync.get('settings')).settings ?? {};
-      await chrome.storage.sync.set({ settings: { ...settings, oneButtonReject: true, disabledHosts: [] } });
-    });
+      await chrome.storage.sync.set({ settings: { ...settings, oneButtonReject: true, disabledHosts: disabled ? ['mc.manuscriptcentral.com'] : [] } });
+    }, action === 'disabled at load');
     const page = await context.newPage();
     await page.addInitScript(() => {
       sessionStorage.setItem('emc-one-button', JSON.stringify({ id: 'XYZJ-26-11-9001', step: 'cc-details', at: Date.now(), ae: 'Editor, Pat', choice: 'Reject', toAuthor: 'Synthetic comments.' }));
@@ -76,9 +76,10 @@ try {
     });
     await page.goto('https://mc.manuscriptcentral.com/xyzj?pending');
     const banner = page.locator('[data-electric-mc="one-button-banner"]');
-    await banner.getByRole('button', { name: 'Stop', exact: true }).waitFor();
+    if (action === 'disabled at load') await page.waitForFunction(() => !sessionStorage.getItem('emc-one-button'));
+    else await banner.getByRole('button', { name: 'Stop', exact: true }).waitFor();
     if (action === 'Stop') await banner.getByRole('button', { name: 'Stop', exact: true }).click();
-    else if (action !== 'submit') {
+    else if (action === 'site off' || action === 'feature off') {
       await worker.evaluate(async (change) => {
         const settings = (await chrome.storage.sync.get('settings')).settings;
         await chrome.storage.sync.set({ settings: change === 'site off'

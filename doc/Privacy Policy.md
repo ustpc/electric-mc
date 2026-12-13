@@ -245,7 +245,9 @@ save a web app address. The request carries your Google cookies for those two
 hosts, as any visit to the script would. The extension checks developer mode
 before each request. Turning it off holds queued rows on the device. A
 request already sent can finish. Changing the Sheet connection asks before
-discarding unsent rows for the previous connection. Rows waiting to be sent, the
+discarding unsent rows for the previous connection. If the rows change while
+the confirmation is open, review them again. A local identifier keeps each
+parse and manual send tied to its original connection. Rows waiting to be sent, the
 address and the token are kept in `chrome.storage.local`; Clear all data
 removes them, not the Sheet. The log records only how many rows were sent and
 any error, never row contents. No AI is used: the Summary, Topics and

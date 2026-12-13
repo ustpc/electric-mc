@@ -812,7 +812,7 @@ async function clearAllData() {
   if (!window.confirm('Clear all Electric MC data in this browser: the Seen list, your notes, the To EIC list, the roles and flags learned, who is logged in, the log, AE assignment counts, the Opinions roster, the AE profiles, the team database, the AE menu config, the manuscript database Sheet settings and unsent rows, the activity times and this browser\'s note-signing keys (a new key is made the next time you post)? Your settings are kept. This cannot be undone.')) return;
   const cleared = (await chrome.runtime.sendMessage({ type: 'sheet-clear' } satisfies Msg)) as { ok: boolean; error?: string } | undefined;
   if (!cleared?.ok) throw new Error(cleared?.error ?? 'Could not clear the Sheet connection');
-  await chrome.storage.local.remove(LOCAL_DATA_KEYS.filter((key) => key !== KEY.sheetDb && key !== KEY.sheetPending));
+  await chrome.storage.local.remove(LOCAL_DATA_KEYS.filter((key) => key !== KEY.sheetDb && key !== KEY.sheetPending && key !== KEY.sheetDestination));
   const session = await chrome.storage.session.get(null);
   await chrome.storage.session.remove(Object.keys(session).filter((k) => k.startsWith('tab:') || k.startsWith('dljob:')));
   await forgetKeys().catch(() => {});

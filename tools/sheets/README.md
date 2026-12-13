@@ -30,7 +30,7 @@ E-MC creates a `Manuscripts` sheet with the headers on the first write.
 It grows the grid for new manuscripts. When a newer revision arrives,
 its details replace the older revision’s details. Missing revision fields stay
 empty until E-MC sees them for that revision.
-Columns E-MC doesn't know (your own) are left alone; build views on other
+The script chooses the manuscript key and column names. It writes only E-MC’s collected fields and preserves custom columns, word counts and the reserved AI columns. Build views on other
 sheets with `QUERY()` or `FILTER()` over `Manuscripts!A:Z`.
 
 ## After changing Code.gs

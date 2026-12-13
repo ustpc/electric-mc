@@ -39,18 +39,20 @@ beforeEach(async () => {
 describe('background linkage', () => {
   it('changes and clears Sheet storage only for commands from the side panel', async () => {
     env.storage.sync.data.settings = { developer: true };
-    const msg = { type: 'sheet-configure', webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 'synthetic-test-token', discardPending: false } as const;
+    const msg = { type: 'sheet-configure', webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 'synthetic-test-token' } as const;
     expect(await send(msg)).toMatchObject({ ok: false });
     await boot([], SHEET_ORIGINS);
     env.storage.sync.data.settings = { developer: true };
     expect(await send(msg, 7)).toMatchObject({ ok: false });
     expect(await send(msg)).toEqual({ ok: true });
-    expect(local().sheetDb).toEqual({ webAppUrl: msg.webAppUrl, token: msg.token });
+    expect(local().sheetDb).toEqual({ webAppUrl: msg.webAppUrl, token: msg.token, destination: expect.any(String) });
+    expect(local().sheetDestination).toBe(local().sheetDb.destination);
     expect(await send({ type: 'sheet-clear' }, 7)).toMatchObject({ ok: false });
     expect(local().sheetDb).toBeDefined();
     expect(await send({ type: 'sheet-clear' })).toEqual({ ok: true });
     expect(local().sheetDb).toBeUndefined();
     expect(local().sheetPending).toBeUndefined();
+    expect(local().sheetDestination).toBeUndefined();
   });
   it('keeps each tab\'s parse and adds the manuscript to Seen', async () => {
     const html = readFileSync(join(__dirname, 'fixtures', 'manuscript.html'), 'utf8');

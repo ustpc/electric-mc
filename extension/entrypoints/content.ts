@@ -30,6 +30,7 @@ import { clickBus } from '../lib/clickbus';
 import { deliverStored, featuresOff, runFeatures, startFeatures, watchedKeys, type Feature, type PageContext } from '../lib/features/feature';
 import { versionHistory } from '../lib/features/versions';
 import { aeAssignMenu } from '../lib/features/aemenu';
+import { cancelRun } from '../lib/onebutton';
 import { oneButtonReject } from '../lib/features/onebutton';
 import { eicList } from '../lib/features/eic';
 import { flagLabels } from '../lib/features/flags';
@@ -70,12 +71,13 @@ const DIAG = new Set(String((import.meta.env as Record<string, string | undefine
 const diagKeep = (fs: Feature[]): Feature[] => (DIAG.has('no-features') ? [] : DIAG.has('no-look') ? fs.filter((f) => f.id !== 'look') : fs);
 
 async function start() {
+  let settings: Settings = await getSettings();
+  if (!isEnabledFor(settings, location.href) || !settings.oneButtonReject) cancelRun(document);
   // A PDF from MC opens in Chrome's viewer; the background sets its zoom.
   // It also gets a word count (lib/pdfcount.ts).
   if (document.contentType === 'application/pdf') {
     chrome.runtime.sendMessage({ type: 'pdf-opened' } satisfies Msg).catch(() => {});
-    const s = await getSettings();
-    if (s.pdfWordCount && isEnabledFor(s, location.href)) {
+    if (settings.pdfWordCount && isEnabledFor(settings, location.href)) {
       showPdfWordCount().then(
         (data) => send({ type: 'log', level: 'info', event: 'PDF words', data }),
         (e: unknown) => send({ type: 'log', level: 'warn', event: 'PDF words', data: { error: String(e) } }),
@@ -83,7 +85,6 @@ async function start() {
     }
     return;
   }
-  let settings: Settings = await getSettings();
   // Only the lengths: a page title can hold a manuscript's title, which the log never shows.
   const titles = new TitleKeeper(document, (from, to) => send({ type: 'log', level: 'debug', event: 'title reapplied', data: { fromLength: from.length, toLength: to.length } }));
   let last: ParseResult | null = null;
@@ -121,6 +122,17 @@ async function start() {
       return;
     }
     if (!enabled()) return;
+    // Capture the destination before parsing. A delayed message may only enqueue
+    // for this connection, even across a background worker restart.
+    const destination = settings.developer && supportsSheet()
+      ? chrome.storage.local.get(KEY.sheetDestination).then((v) => v[KEY.sheetDestination] as string | undefined, () => null)
+      : null;
+    const sendForPage = (msg: Msg) => {
+      if (msg.type === 'parsed' || msg.type === 'version-info') {
+        if (destination) void destination.then((id) => send({ ...msg, destination: id }));
+        else send({ ...msg, destination: null });
+      } else send(msg);
+    };
     let r: ParseResult;
     try {
       r = parsePage(document, location.href, { idPattern: settings.idPattern });
@@ -132,7 +144,7 @@ async function start() {
     last = r;
     // The page's decision letters (Audit Trail), read at most once per run: several features use them.
     let letters: Map<string, string> | undefined;
-    const ctx: PageContext = { doc: document, result: r, reason, settings, send, letters: () => (letters ??= decisionLettersIn(document, settings.idPattern)), get: getStored };
+    const ctx: PageContext = { doc: document, result: r, reason, settings, send: sendForPage, letters: () => (letters ??= decisionLettersIn(document, settings.idPattern)), get: getStored };
     current = ctx;
     // A popup MC opened (Create Account On The Fly, ...) is left as MC drew
     // it (0.0.104): no title rewrite, no recorders or actions, only the text
@@ -143,7 +155,7 @@ async function start() {
     if (changed || reason !== 'mutation') {
       // Developer mode: the whole abstract and keywords for the manuscript database Sheet (lib/sheetdb.ts).
       const sheet = settings.developer && r.manuscript && supportsSheet() ? abstractAndKeywords(document) : undefined;
-      send({ type: 'parsed', result: r, reason, title, ...(sheet && (sheet.abstract || sheet.keywords) ? { sheet } : {}) });
+      sendForPage({ type: 'parsed', result: r, reason, title, ...(sheet && (sheet.abstract || sheet.keywords) ? { sheet } : {}) });
     }
     if (settings.developer) (overlay ??= new Overlay()).show(r, title);
     else overlay?.hide();

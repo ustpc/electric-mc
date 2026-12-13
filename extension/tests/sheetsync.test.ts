@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { KEY_HEADER, type ScriptReply, type SheetConfig, type SheetRow } from '../lib/sheetdb';
 import { SHEET_DELAY_MS, enqueue, flush, rowsFor, sheetSync, type SheetHost, type SheetStore, type SyncDeps } from '../lib/sheetsync';
@@ -165,18 +166,26 @@ describe('sheet sync', () => {
     });
 
     it('preserves an unchanged connection and never transfers pending rows to a replacement', async () => {
-      const original = { ...cfg, sentRows: 10, sheetUrl: 'https://docs.google.com/example' };
+      const original: SheetConfig = { ...cfg, sentRows: 10, sheetUrl: 'https://docs.google.com/example' };
       const store: SheetStore = { cfg: original, pending: { A: row('A') } };
       const { h, call } = host(store);
       const sync = sheetSync(h);
-      expect(await sync.configure(' ' + cfg.webAppUrl, cfg.token, false)).toEqual({ ok: true });
+      expect(await sync.configure(' ' + cfg.webAppUrl, cfg.token)).toEqual({ ok: true });
       expect(store.cfg).toBe(original);
       const url = 'https://script.google.com/macros/s/B/exec';
-      expect(await sync.configure(url, cfg.token, false, original)).toEqual({ ok: false, pending: 1 });
+      const preview = await sync.configure(url, cfg.token, undefined, original);
+      expect(preview).toMatchObject({ ok: false, pending: 1, confirmation: expect.any(String) });
       expect(store.pending.A).toEqual(row('A'));
-      expect(await sync.configure(url, cfg.token, true, original)).toEqual({ ok: true });
-      expect(await sync.configure(cfg.webAppUrl, cfg.token, true, original)).toMatchObject({ ok: false });
-      expect(store).toEqual({ cfg: { webAppUrl: url, token: cfg.token }, pending: {} });
+      await sync.queue(['A'], { A: m('A') }, undefined);
+      expect(await sync.configure(url, cfg.token, preview.confirmation, original)).toMatchObject({ ok: false, error: expect.stringContaining('unsent rows changed') });
+      const updated = await sync.configure(url, cfg.token, undefined, original);
+      expect(await sync.configure(url, cfg.token, updated.confirmation, original)).toEqual({ ok: true });
+      expect(await sync.configure(cfg.webAppUrl, cfg.token, undefined, original)).toMatchObject({ ok: false });
+      // Old parses and panel commands may arrive after replacement or worker restart.
+      const restarted = sheetSync(h);
+      await restarted.queue(['A'], { A: m('A') }, undefined, original.destination);
+      expect((await restarted.sendAll({ A: m('A') }, original.destination)).ok).toBe(false);
+      expect(store).toEqual({ cfg: { webAppUrl: url, token: cfg.token, destination: expect.any(String) }, pending: {} });
       await sync.flushNow();
       expect(call).not.toHaveBeenCalled();
     });

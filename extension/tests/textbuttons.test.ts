@@ -96,6 +96,13 @@ describe('text buttons', () => {
     expect(document.querySelector('label[for]')!.hasAttribute('data-emc-textbtn-text')).toBe(true);
   });
 
+  it('keeps an explicitly labelled checkbox distinct from the checkbox in the preceding cell', () => {
+    document.body.innerHTML = '<table><tr><td><input type="checkbox" id="other"></td><td><label for="all">Invite All</label><input type="checkbox" id="all"></td></tr></table>';
+    textButtons(document, true);
+    expect(btns()).toHaveLength(1);
+    expect(btns()[0]?.previousElementSibling?.id).toBe('all');
+  });
+
   it('finds "Invite All" in the next table cell or inside other markup', () => {
     document.body.innerHTML =
       '<table><tr id="row"><td><input type="checkbox" name="EN_MASSE_X"></td><td>&nbsp;<font><b>Invite All</b></font></td>' +
