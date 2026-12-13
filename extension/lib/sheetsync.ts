@@ -182,11 +182,12 @@ export function sheetSync(host: SheetHost) {
         if (await enqueue(host, rowsFor(ids, seen, page, host.version), destination)) schedule();
       }),
     /** Dashboards tab: does the script answer, with this URL and token? */
-    test: () => {
+    test: (destination?: string) => {
       const start = generation;
       return q(async (): Promise<ScriptReply> => {
         const { cfg } = await host.load();
         if (!cfg?.webAppUrl) return { ok: false, error: 'No web app URL set' };
+        if (cfg.destination !== destination) return { ok: false, error: 'Sheet connection changed' };
         let reply: ScriptReply;
         try {
           reply = await send(host, cfg, [], () => start === generation);

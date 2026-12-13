@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.147 (2026-12-12)
+
+- Testing a Sheet connection from an older dashboard now reports a changed destination before contacting its replacement.
+
 ## 0.0.146 (2026-12-12)
 
 - An unfinished local erasure holds every Sheet request, including after a browser restart. A PDF announces readiness before loading its optional settings.

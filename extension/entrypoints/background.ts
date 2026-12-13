@@ -142,7 +142,7 @@ export default defineBackground(() => {
         case 'clear-all-data': action = clearAllData().then(() => ({ ok: true })); break;
         case 'sheet-clear': action = sheet.clear().then(() => ({ ok: true })); break;
         case 'sheet-configure': action = sheet.configure(msg.webAppUrl, msg.token, msg.confirmation, msg.previous); break;
-        case 'sheet-test': action = sheet.test(); break;
+        case 'sheet-test': action = sheet.test(msg.destination); break;
         case 'sheet-send-all': action = sheetSendAll(msg.destination); break;
       }
       action.then(reply, (e: unknown) => reply({ ok: false, error: String(e) }));

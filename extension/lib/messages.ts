@@ -31,7 +31,7 @@ export type Msg =
   // Side panel → background: change one manuscript's notes; replies { ok } or { error }.
   | { type: 'notes'; m: string; op: NoteOp }
   // Side panel → background, manuscript database Sheet: check the connection (replies ScriptReply), or queue every Seen manuscript and send.
-  | { type: 'sheet-test' }
+  | { type: 'sheet-test'; destination?: string }
   | { type: 'sheet-send-all'; destination?: string }
   | { type: 'sheet-configure'; webAppUrl: string; token: string; confirmation?: string; previous?: { webAppUrl: string; token: string; destination?: string } }
   | { type: 'sheet-clear' }

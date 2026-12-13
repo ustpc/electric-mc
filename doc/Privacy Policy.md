@@ -246,9 +246,10 @@ hosts, as any visit to the script would. The extension checks developer mode
 before each request. Turning it off holds queued rows on the device. A
 request already sent can finish. Changing the Sheet connection asks before
 discarding unsent rows for the previous connection. If the rows change while
-the confirmation is open, review them again. A local identifier keeps each
-parse and manual send tied to its original connection. Rows waiting to be sent, the
-address and the token are kept in `chrome.storage.local`; Clear all data
+the confirmation is open, review them again. A local identifier ties each
+parse to its original connection. Test and Send all use the destination shown
+in the panel. Rows waiting to be sent, the address and the token are kept in
+`chrome.storage.local`; Clear all data
 removes them. After confirmation the worker finishes local erasure even if the
 panel closes. If the worker restarts before it finishes, Settings shows the
 interruption. Sheet requests remain paused until erasure finishes. A fresh

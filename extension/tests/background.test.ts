@@ -54,6 +54,17 @@ describe('background linkage', () => {
     expect(local().sheetPending).toBeUndefined();
     expect(local().sheetDestination).toBeUndefined();
   });
+  it('binds Test to the Sheet shown in the initiating panel', async () => {
+    await boot([], SHEET_ORIGINS);
+    env.storage.sync.data.settings = { developer: true };
+    const cfg = { webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 'synthetic-test-token', destination: 'current' };
+    env.storage.local.data.sheetDb = cfg;
+    expect(await send({ type: 'sheet-test', destination: 'previous' })).toEqual({ ok: false, error: 'Sheet connection changed' });
+    expect(await send({ type: 'sheet-test' })).toEqual({ ok: false, error: 'Sheet connection changed' });
+    expect(local().sheetDb).toEqual(cfg);
+    expect(await send({ type: 'sheet-test', destination: 'current' })).toMatchObject({ ok: false, error: expect.stringMatching(/not allowed/) });
+  });
+
   it('holds surviving Sheet rows after an interrupted erasure even with permission and developer mode', async () => {
     await boot([], SHEET_ORIGINS);
     env.storage.sync.data.settings = { developer: true };
