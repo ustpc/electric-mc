@@ -24,7 +24,7 @@ const FORM = `<div><table><tr><td>Manuscript ID:</td><td>XYZJ-26-09-9011</td></t
 let env: ReturnType<typeof fakeChrome>;
 const sent = () => (env.chrome as unknown as { runtime: { sendMessage: { mock: { calls: Msg[][] } } } }).runtime.sendMessage.mock.calls.map((c) => c[0]!);
 
-async function boot(html: string, sheet = false) {
+async function boot(html: string, sheet = false, failFirstRead = false) {
   vi.resetModules();
   document.documentElement.innerHTML = html;
   sessionStorage.clear();
@@ -32,6 +32,17 @@ async function boot(html: string, sheet = false) {
   if (sheet) {
     env.storage.sync.data.settings = { developer: true };
     env.storage.local.data[KEY.sheetDestination] = 'initial-connection';
+    if (failFirstRead) {
+      const get = env.storage.local.get;
+      let failed = false;
+      vi.spyOn(env.storage.local, 'get').mockImplementation((keys) => {
+        if (!failed && keys === KEY.sheetDestination) {
+          failed = true;
+          return Promise.reject(new Error('Temporary read failure'));
+        }
+        return get(keys);
+      });
+    }
   }
   vi.stubGlobal('chrome', env.chrome);
   vi.stubGlobal('MutationObserver', TrackedObserver);
@@ -72,6 +83,15 @@ describe('content script linkage', () => {
     listener({ type: 'reparse' }, {}, () => {});
     expect(parsed().at(-1)?.destination).toBe('replacement');
     expect(first.destination).toBe('initial-connection');
+  });
+
+  it('recovers a Sheet destination after a transient storage failure', async () => {
+    await boot(FORM, true, true);
+    const parsed = () => sent().filter((m) => m.type === 'parsed');
+    expect(parsed()[0]?.destination).toBeNull();
+    const listener = env.onMessage.listeners[0] as (msg: Msg, sender: unknown, reply: () => void) => void;
+    listener({ type: 'reparse' }, {}, () => {});
+    expect(parsed().at(-1)?.destination).toBe('initial-connection');
   });
 
   it('stops a Submit with no choice before anything notes it, and notes one with a choice', async () => {

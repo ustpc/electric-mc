@@ -54,7 +54,7 @@ export default defineBackground(() => {
   // sites never show it.
   chrome.sidePanel.setOptions({ enabled: false }).catch(() => {});
   // No alarms permission, so old data is pruned when the worker starts, at most daily.
-  bg(chrome.storage.local.get(KEY.clearPending).then((v) => v[KEY.clearPending] ? clearAllData() : pruneOld()));
+  bg(pruneOld());
   bg(chrome.tabs.query({}).then((tabs) => tabs.forEach((t) => t.id !== undefined && bg(refreshTab(t.id)))));
 
   chrome.runtime.onInstalled.addListener((d) => {
@@ -125,6 +125,10 @@ export default defineBackground(() => {
   chrome.tabs.onRemoved.addListener((id) => pdfZoom.closed(id));
   chrome.runtime.onMessage.addListener((msg: Msg, sender, reply) => {
     const tabId = sender.tab?.id;
+    if (clearing && msg.type !== 'clear-all-data') {
+      reply({ ok: false, error: 'Clearing local data. Try again when it finishes.' });
+      return false;
+    }
     if (msg.type === 'clear-all-data' || msg.type === 'sheet-configure' || msg.type === 'sheet-clear' || msg.type === 'sheet-test' || msg.type === 'sheet-send-all') {
       if (sender.url?.split(/[?#]/, 1)[0] !== chrome.runtime.getURL('sidepanel.html')) {
         reply({ ok: false, error: 'Open the extension side panel to use this control' });
@@ -158,7 +162,9 @@ export default defineBackground(() => {
       return false;
     }
     if (msg.type === 'parsed' && tabId !== undefined) {
-      bg(onParsed(tabId, msg.result, msg.reason, msg.title, msg.sheet, msg.destination));
+      const parse = onParsed(tabId, msg.result, msg.reason, msg.title, msg.sheet, msg.destination);
+      pendingParses.add(parse);
+      bg(parse.finally(() => { pendingParses.delete(parse); }));
     } else if (msg.type === 'roles') {
       bg(rememberRoles(msg.site, msg.roles));
     } else if (msg.type === 'identity') {
@@ -428,17 +434,23 @@ const sheet = sheetSync({
   clearTimer: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
 });
 
+const pendingParses = new Set<Promise<void>>();
 let clearing: Promise<void> | undefined;
 
-/** Complete a confirmed erasure even if the side panel closes or the worker restarts. */
+/** Finish a confirmed erasure after the panel closes. Only a new confirmation can retry it. */
 function clearAllData(): Promise<void> {
   clearing ??= (async () => {
     await chrome.storage.local.set({ [KEY.clearPending]: true });
     const sheetKeys: string[] = [KEY.sheetDb, KEY.sheetPending, KEY.sheetDestination];
+    // A parse can still be awaiting its badge before it writes Seen or a tab record.
+    const drained = Promise.allSettled([...pendingParses]);
     const results = await Promise.allSettled([
       sheet.clear(),
-      serial(() => chrome.storage.local.remove(LOCAL_DATA_KEYS.filter((key) => !sheetKeys.includes(key) && key !== KEY.log))),
-      chrome.storage.session.get(null).then((data) => chrome.storage.session.remove(Object.keys(data).filter((key) => key.startsWith('tab:') || key.startsWith('dljob:')))),
+      drained.then(() => serial(() => chrome.storage.local.remove(LOCAL_DATA_KEYS.filter((key) => !sheetKeys.includes(key) && key !== KEY.log)))),
+      drained.then(async () => {
+        const session = await chrome.storage.session.get(null);
+        await chrome.storage.session.remove(Object.keys(session).filter((key) => key.startsWith('tab:') || key.startsWith('dljob:')));
+      }),
       forgetKeys(), forgetTeamFile(), forgetDownloadDir(),
     ]);
     // A finishing Sheet request may have logged its result while the other stores cleared.

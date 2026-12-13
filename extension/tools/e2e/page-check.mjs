@@ -107,6 +107,29 @@ try {
   // Hold a database upgrade open so the panel closes before erasure finishes.
   const panel = await context.newPage();
   await panel.goto(new URL('sidepanel.html', worker.url()).href);
+  // Delay one real parse's storage acknowledgement until the clear is in progress.
+  const parse = await worker.evaluateHandle(() => {
+    let started, release;
+    const waiting = new Promise((ok) => { started = ok; });
+    const released = new Promise((ok) => { release = ok; });
+    const session = chrome.storage.session;
+    const set = session.set.bind(session);
+    session.set = async (items) => {
+      await set(items);
+      if (Object.values(items).some((v) => v?.result?.manuscript)) {
+        session.set = set;
+        started();
+        await released;
+      }
+    };
+    return { waiting, release };
+  });
+  const reading = await context.newPage();
+  await reading.goto('https://mc.manuscriptcentral.com/xyzj');
+  await parse.evaluate((p) => new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Expected a manuscript parse before erasure')), 10_000);
+    p.waiting.then(() => { clearTimeout(timeout); resolve(); });
+  }));
   const blocker = await worker.evaluateHandle(async () => {
     const open = indexedDB.open('electric-mc', 1);
     open.onupgradeneeded = () => open.result.createObjectStore('keys', { keyPath: 'email' });
@@ -126,6 +149,8 @@ try {
   await panel.getByRole('button', { name: 'Clear all data', exact: true }).click();
   await panel.waitForFunction(async () => (await chrome.storage.local.get('clearPending')).clearPending);
   await panel.close();
+  await reading.close();
+  await parse.evaluate((p) => p.release());
   await blocker.evaluate((db) => db.close());
   const cleared = await worker.evaluate(async () => {
     const deadline = Date.now() + 10_000;
@@ -146,17 +171,22 @@ try {
       settingsKept: !!(await chrome.storage.sync.get('settings')).settings };
   });
   assert.deepEqual(cleared, { count: 0, local: {}, session: {}, settingsKept: true });
-  console.log('page-check: confirmed erasure finished after the panel closed');
+  console.log('page-check: confirmed erasure drained an earlier parse and finished after the panel closed');
 
   const panelUrl = panel.url();
-  await worker.evaluate(() => chrome.storage.local.set({ clearPending: true, notes: {} }));
+  await worker.evaluate(() => chrome.storage.local.set({ clearPending: true, notes: { synthetic: [] }, sheetDestination: 'new-connection' }));
   await context.close();
   context = await launch();
   const reopened = await context.newPage();
   await reopened.goto(panelUrl);
-  await reopened.evaluate(() => chrome.runtime.sendMessage({ type: 'ping' }).catch(() => {}));
-  await reopened.waitForFunction(async () => !Object.keys(await chrome.storage.local.get(['clearPending', 'notes'])).length);
-  console.log('page-check: worker restart resumed an interrupted erasure');
+  await reopened.getByRole('button', { name: 'Settings', exact: true }).click();
+  await reopened.getByRole('status').filter({ hasText: 'erasure' }).waitFor();
+  assert.deepEqual(await reopened.evaluate(() => chrome.storage.local.get(['notes', 'sheetDestination'])),
+    { notes: { synthetic: [] }, sheetDestination: 'new-connection' });
+  reopened.once('dialog', (dialog) => dialog.accept());
+  await reopened.getByRole('button', { name: 'Clear all data', exact: true }).click();
+  await reopened.waitForFunction(async () => !Object.keys(await chrome.storage.local.get(['clearPending', 'notes', 'sheetDestination'])).length);
+  console.log('page-check: interrupted erasure kept new data until a fresh confirmation');
 } finally {
   await context.close();
   rmSync(profile, { recursive: true, force: true });

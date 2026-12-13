@@ -205,7 +205,11 @@ const words = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').t
 /** The element or text node holding a checkbox's words: its <label>, or the text right after it. */
 function labelOf(box: HTMLInputElement): { node: Node; text: string } | null {
   const wrap = box.closest('label');
-  if (wrap?.control === box) return { node: wrap, text: words(wrap.textContent) };
+  if (wrap?.control === box) {
+    const copy = wrap.cloneNode(true) as HTMLLabelElement;
+    for (const generated of copy.querySelectorAll('[data-electric-mc]')) generated.remove();
+    return { node: wrap, text: words(copy.textContent) };
+  }
   if (box.id) {
     const forLabel = Array.from(box.ownerDocument.querySelectorAll<HTMLLabelElement>('label[for]')).find((l) => l.htmlFor === box.id);
     if (forLabel) return { node: forLabel, text: words(forLabel.textContent) };

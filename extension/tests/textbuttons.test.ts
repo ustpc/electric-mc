@@ -96,6 +96,14 @@ describe('text buttons', () => {
     expect(document.querySelector('label[for]')!.hasAttribute('data-emc-textbtn-text')).toBe(true);
   });
 
+  it('rescans a wrapping label after changing the native checkbox state', () => {
+    document.body.innerHTML = '<label><input type="checkbox"> Invite All</label>';
+    expect(textButtons(document, true).buttons).toBe(1);
+    document.querySelector('input')!.checked = true;
+    expect(textButtons(document, true).buttons).toBe(1);
+    expect(btns().map((button) => button.textContent)).toEqual(['☑ Invite All']);
+  });
+
   it('keeps an explicitly labelled checkbox distinct from the checkbox in the preceding cell', () => {
     document.body.innerHTML = '<table><tr><td><input type="checkbox" id="other"></td><td><label for="all">Invite All</label><input type="checkbox" id="all"></td></tr></table>';
     textButtons(document, true);

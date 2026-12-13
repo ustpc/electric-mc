@@ -116,12 +116,16 @@ async function start() {
   // The public ID can be observed without exposing a Sheet token to this script.
   // Subscribe before the initial read so a later storage change always wins.
   let sheetDestination: string | null | undefined = null;
-  if (supportsSheet()) {
+  const sheetSupported = supportsSheet();
+  let destinationRead: Promise<void> | undefined;
+  const readDestination = () => destinationRead ??= chrome.storage.local.get(KEY.sheetDestination).then((data) => {
+    if (sheetDestination === null) sheetDestination = data[KEY.sheetDestination] as string | undefined;
+  }, () => {}).finally(() => { destinationRead = undefined; });
+  if (sheetSupported) {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes[KEY.sheetDestination]) sheetDestination = changes[KEY.sheetDestination]!.newValue as string | undefined;
     });
-    const initial = await chrome.storage.local.get(KEY.sheetDestination).catch(() => null);
-    if (sheetDestination === null && initial) sheetDestination = initial[KEY.sheetDestination] as string | undefined;
+    await readDestination();
   }
   const run = (reason: string) => {
     // After the extension is reloaded, this copy keeps running in open tabs
@@ -135,6 +139,7 @@ async function start() {
     // Capture the destination before parsing. A delayed message may only enqueue
     // for this connection, even across a background worker restart.
     const destination = settings.developer ? sheetDestination : null;
+    if (settings.developer && sheetSupported && destination === null) void readDestination();
     const sendForPage = (msg: Msg) => send(msg.type === 'parsed' || msg.type === 'version-info' ? { ...msg, destination } : msg);
     let r: ParseResult;
     try {

@@ -241,7 +241,7 @@ export const KEY = {
   probes: 'probes',
   /** The manuscript database Sheet: web app URL, token, last result (lib/sheetdb.ts). Developer mode. */
   sheetDb: 'sheetDb',
-  /** A confirmed erasure to resume on worker restart. Cleared last. */
+  /** An unfinished erasure shown in Settings. Cleared only after all deletions finish. */
   clearPending: 'clearPending',
   /** Opaque local connection ID that content scripts may read without fetching the token. */
   sheetDestination: 'sheetDestination',

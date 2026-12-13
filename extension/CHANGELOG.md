@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.143 (2026-12-12)
+
+- Clear all data waits for earlier page parses before deleting their records. After an interrupted erasure, Settings asks for a fresh confirmation so newer notes and connections survive a restart.
+- A failed Sheet destination lookup is retried. Repeated page scans keep a labelled Invite All checkbox in sync with MC.
+
 ## 0.0.142 (2026-12-12)
 
 - Clear all data finishes in the background after confirmation, including when Settings closes. An interrupted erasure resumes when the worker restarts.
