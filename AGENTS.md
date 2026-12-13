@@ -85,7 +85,11 @@ Run `make install-hooks` once per checkout: the pre-commit and commit-msg
 hooks run `tools/privacy/check-no-real-data.mjs` on what you commit. It
 flags manuscript IDs outside the synthetic ranges, email addresses outside
 example.org, capture files, and, on a computer with real data in `var/`,
-anything named there. It prints where, never what.
+anything named there. It recognizes the shared Opinions Co-Chair role as
+an account label. Only a documented public service address marked
+`public-mailbox` in `tools/privacy/allow.txt` is exempt from the local email
+match. Ordinary allowlist entries still flag matches against private local
+contacts and manuscript IDs. The scanner prints where, never what.
 
 `make check-all` runs everything CI runs, plus the local-only tests on real
 MC data (`extension/tests-real/`, skipped without `var/`):

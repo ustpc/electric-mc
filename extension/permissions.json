@@ -10,6 +10,7 @@
     "permissions": ["contextMenus", "declarativeNetRequestWithHostAccess", "downloads", "nativeMessaging", "sidePanel", "storage", "tabs"],
     "host_permissions": ["https://*.manuscriptcentral.com/*"],
     "content_script_matches": ["https://*.manuscriptcentral.com/*"],
-    "web_accessible_resources": ["match https://*.manuscriptcentral.com/*", "resource pdfjs/pdf.min.mjs", "resource pdfjs/pdf.worker.min.mjs"]
+    "web_accessible_resources": ["match https://*.manuscriptcentral.com/*", "resource pdfjs/pdf.min.mjs", "resource pdfjs/pdf.worker.min.mjs"],
+    "optional_host_permissions": ["https://script.google.com/*", "https://script.googleusercontent.com/*"]
   }
 }

@@ -4,7 +4,7 @@
 // Opinion Co-Chair: section heads, then AEs, then everyone else), each
 // under a labeled divider (an <optgroup>) with its own color and weight, and
 // relabels the people in the team database (lib/team.ts) with their
-// sections ("Research Pathways - Pat Editor (3)"). Option values and the
+// sections. Option values and the
 // selection never change, so MC submits exactly what it would have; MC's
 // own text is kept on the option (lib/aeload.ts MC_TEXT) so workload counts
 // still read correctly. Chrome 135+'s `appearance: base-select` lets the
@@ -209,14 +209,14 @@ function sameSurname(a: string, b: string): boolean {
 
 /**
  * The team member an editor MC names, if exactly one fits. When no given
- * name fits ("Menzies, Timothy" for a team's "Tim Menzies"), a nickname is
+ * name fits ("Gray, Timothy" for a team's "Tim Gray"), a nickname is
  * taken only when exactly one own team person has that family name and no
  * other editor in `menu` (the names in the same pull-down) shares it, so a
  * namesake from another section never lands in the team's groups.
  */
 export function personFor(mcName: string, team: Team | null | undefined, menu?: readonly string[]): TeamPerson | undefined {
   const people = team?.people ?? [];
-  // A role account ("Co-Chair, Opinions") is matched by the name MC gives it, and only by that.
+  // Match a role account only by its configured MC name.
   const byMc = people.filter((p) => p.mcName && sameEditor(p.mcName, mcName));
   if (byMc.length) return byMc.length === 1 ? byMc[0] : undefined;
   const all = people.filter((p) => !p.mcName && sameName(`${p.family}, ${p.given}`, mcName));

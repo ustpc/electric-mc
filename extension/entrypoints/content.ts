@@ -4,6 +4,7 @@
 // when MC changes the page in place. Nothing runs on sites switched off.
 
 import { defineContentScript } from 'wxt/utils/define-content-script';
+import { supportsSheet } from '../lib/sheetdb';
 import { openManuscript, singleResultAction, takePending } from '../lib/search';
 import { annotateLogin, findLoginFields, pictureAccountLinks, watchForAutofill } from '../lib/login';
 import { coChairLanding, watchLoginSubmit } from '../lib/landing';
@@ -29,6 +30,7 @@ import { clickBus } from '../lib/clickbus';
 import { deliverStored, featuresOff, runFeatures, startFeatures, watchedKeys, type Feature, type PageContext } from '../lib/features/feature';
 import { versionHistory } from '../lib/features/versions';
 import { aeAssignMenu } from '../lib/features/aemenu';
+import { cancelRun } from '../lib/onebutton';
 import { oneButtonReject } from '../lib/features/onebutton';
 import { eicList } from '../lib/features/eic';
 import { flagLabels } from '../lib/features/flags';
@@ -69,12 +71,15 @@ const DIAG = new Set(String((import.meta.env as Record<string, string | undefine
 const diagKeep = (fs: Feature[]): Feature[] => (DIAG.has('no-features') ? [] : DIAG.has('no-look') ? fs.filter((f) => f.id !== 'look') : fs);
 
 async function start() {
+  const pdf = document.contentType === 'application/pdf';
+  // An accepted batch is waiting for this tab. Optional PDF features read settings separately.
+  if (pdf) send({ type: 'pdf-opened' });
+  let settings: Settings = await getSettings();
+  if (!isEnabledFor(settings, location.href) || !settings.oneButtonReject) cancelRun(document);
   // A PDF from MC opens in Chrome's viewer; the background sets its zoom.
   // It also gets a word count (lib/pdfcount.ts).
-  if (document.contentType === 'application/pdf') {
-    chrome.runtime.sendMessage({ type: 'pdf-opened' } satisfies Msg).catch(() => {});
-    const s = await getSettings();
-    if (s.pdfWordCount && isEnabledFor(s, location.href)) {
+  if (pdf) {
+    if (settings.pdfWordCount && isEnabledFor(settings, location.href)) {
       showPdfWordCount().then(
         (data) => send({ type: 'log', level: 'info', event: 'PDF words', data }),
         (e: unknown) => send({ type: 'log', level: 'warn', event: 'PDF words', data: { error: String(e) } }),
@@ -82,7 +87,6 @@ async function start() {
     }
     return;
   }
-  let settings: Settings = await getSettings();
   // Only the lengths: a page title can hold a manuscript's title, which the log never shows.
   const titles = new TitleKeeper(document, (from, to) => send({ type: 'log', level: 'debug', event: 'title reapplied', data: { fromLength: from.length, toLength: to.length } }));
   let last: ParseResult | null = null;
@@ -111,6 +115,20 @@ async function start() {
   startFeatures(features, { doc: document, clicks, current: live }, send);
   const watched = watchedKeys(features);
   deliverStored(features, await stored(watched), null, send);
+  // The public ID can be observed without exposing a Sheet token to this script.
+  // Subscribe before the initial read so a later storage change always wins.
+  let sheetDestination: string | null | undefined = null;
+  const sheetSupported = supportsSheet();
+  let destinationRead: Promise<void> | undefined;
+  const readDestination = () => destinationRead ??= chrome.storage.local.get(KEY.sheetDestination).then((data) => {
+    if (sheetDestination === null) sheetDestination = data[KEY.sheetDestination] as string | undefined;
+  }, () => {}).finally(() => { destinationRead = undefined; });
+  if (sheetSupported) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes[KEY.sheetDestination]) sheetDestination = changes[KEY.sheetDestination]!.newValue as string | undefined;
+    });
+    await readDestination();
+  }
   const run = (reason: string) => {
     // After the extension is reloaded, this copy keeps running in open tabs
     // until they are reloaded. Stop it so it can't fight the new version.
@@ -120,6 +138,11 @@ async function start() {
       return;
     }
     if (!enabled()) return;
+    // Capture the destination before parsing. A delayed message may only enqueue
+    // for this connection, even across a background worker restart.
+    const destination = settings.developer ? sheetDestination : null;
+    if (settings.developer && sheetSupported && destination === null) void readDestination();
+    const sendForPage = (msg: Msg) => send(msg.type === 'parsed' || msg.type === 'version-info' ? { ...msg, destination } : msg);
     let r: ParseResult;
     try {
       r = parsePage(document, location.href, { idPattern: settings.idPattern });
@@ -131,7 +154,7 @@ async function start() {
     last = r;
     // The page's decision letters (Audit Trail), read at most once per run: several features use them.
     let letters: Map<string, string> | undefined;
-    const ctx: PageContext = { doc: document, result: r, reason, settings, send, letters: () => (letters ??= decisionLettersIn(document, settings.idPattern)), get: getStored };
+    const ctx: PageContext = { doc: document, result: r, reason, settings, send: sendForPage, letters: () => (letters ??= decisionLettersIn(document, settings.idPattern)), get: getStored };
     current = ctx;
     // A popup MC opened (Create Account On The Fly, ...) is left as MC drew
     // it (0.0.104): no title rewrite, no recorders or actions, only the text
@@ -139,7 +162,11 @@ async function start() {
     const popup = !!window.opener;
     const title = settings.rewriteTitle && !popup ? titleFor(r) : null;
     if (settings.rewriteTitle && !popup) titles.set(title);
-    if (changed || reason !== 'mutation') send({ type: 'parsed', result: r, reason, title });
+    if (changed || reason !== 'mutation') {
+      // Developer mode: the whole abstract and keywords for the manuscript database Sheet (lib/sheetdb.ts).
+      const sheet = settings.developer && r.manuscript && supportsSheet() ? abstractAndKeywords(document) : undefined;
+      sendForPage({ type: 'parsed', result: r, reason, title, ...(sheet && (sheet.abstract || sheet.keywords) ? { sheet } : {}) });
+    }
     if (settings.developer) (overlay ??= new Overlay()).show(r, title);
     else overlay?.hide();
     // Any page with one password field gets login help, whatever the classifier

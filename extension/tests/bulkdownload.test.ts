@@ -206,6 +206,23 @@ describe('download all: URLs and saving', () => {
     }
   });
 
+  it('releases the page and its listener when the worker refuses a download', async () => {
+    document.body.innerHTML = page(row('TEST-24-04-1000'));
+    const listeners = new Set<(m: unknown) => void>();
+    const rt = {
+      sendMessage: async () => ({ ok: false, error: 'Clearing local data' }),
+      onMessage: { addListener: (f: (m: unknown) => void) => listeners.add(f), removeListener: (f: (m: unknown) => void) => listeners.delete(f) },
+    };
+    const send: typeof ask = (m, done) => ask(m, done, rt as never);
+    showDownloadAll(document, undefined, send);
+    await downloadAll(document, submissions(document), send);
+    expect(listeners.size).toBe(0);
+    expect(document.documentElement.hasAttribute('data-emc-dl-busy')).toBe(false);
+    const button = document.querySelector<HTMLButtonElement>(`[data-electric-mc="${BUTTON}"]`)!;
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toContain('Clearing local data');
+  });
+
   it('answers a batch when the done message for its job arrives', async () => {
     const listeners: ((m: unknown) => void)[] = [];
     const rt = {

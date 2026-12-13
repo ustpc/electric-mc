@@ -2,6 +2,70 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.147 (2026-12-12)
+
+- Testing a Sheet connection from an older dashboard now reports a changed destination before contacting its replacement.
+
+## 0.0.146 (2026-12-12)
+
+- An unfinished local erasure holds every Sheet request, including after a browser restart. A PDF announces readiness before loading its optional settings.
+
+## 0.0.145 (2026-12-12)
+
+- A batch already accepted by Download all still receives its PDF-ready notifications while local data is being cleared.
+
+## 0.0.144 (2026-12-12)
+
+- Download all shows the worker’s refusal and enables retry when a data erasure is in progress.
+
+## 0.0.143 (2026-12-12)
+
+- Clear all data waits for earlier page parses before deleting their records. After an interrupted erasure, Settings asks for a fresh confirmation so newer notes and connections survive a restart.
+- A failed Sheet destination lookup is retried. Repeated page scans keep a labelled Invite All checkbox in sync with MC.
+
+## 0.0.142 (2026-12-12)
+
+- Clear all data finishes in the background after confirmation, including when Settings closes. An interrupted erasure resumes when the worker restarts.
+- Text buttons preserve independently labelled checkboxes and adjacent image links. A parse takes its Sheet destination from the last observed local connection before reading the page.
+
+## 0.0.141 (2026-12-12)
+
+- Opening a page with Electric MC disabled clears a saved one-button run. Invite All honors the checkbox named by its label.
+- Seen keeps each revision’s status when a new revision opens. The optional Sheet checks the destination captured at the start of each operation, asks again if unsent rows change, and limits a stalled request to 25 seconds.
+- The bundled Apps Script now controls which columns it can write. Existing test installations using a Sheet need the updated `tools/sheets/Code.gs`.
+
+## 0.0.140 (2026-12-12)
+
+- Pressing Stop, disabling one-button review, or disabling Electric MC for the site cancels a pending co-chair Submit. A submission that already reached MC is final.
+- The optional developer-mode Sheet holds queued rows when developer mode is off. Changing the destination or clearing local data prevents pending rows and connection details from carrying over. The Apps Script grows the grid for new manuscripts and removes stale revision details when a newer revision appears. Existing test installations using a Sheet need the updated `tools/sheets/Code.gs`.
+
+## 0.0.139 (2026-12-11)
+
+- Manuscript database Sheet, from review of PR #109:
+  - The Apps Script widens a new sheet before writing the headers. A new sheet has 26 columns and E-MC sends 27, so the first Test failed. Paste the new `tools/sheets/Code.gs` and deploy a new version.
+  - The Apps Script stores text that starts like a formula (`=`, `+`, `-`, `@`) as text.
+  - The details page supplies up to 6,000 characters of abstract and 1,000 characters of keywords. Previously both used 300-character excerpts.
+  - Opening an earlier version's page no longer overwrites the latest version's abstract, authors, keywords or type.
+  - Decision columns require a response date. For the latest version, the manuscript status supplies the decision if the version status is missing.
+  - Rows are also queued when E-MC learns a version's dates or editors.
+  - A request that finishes after you changed or cleared the connection no longer brings back the old one.
+  - The setup steps say to press Save before Allow.
+
+## 0.0.138 (2026-12-11)
+
+- Manuscript database Sheet (developer mode, test builds): a new Dashboards tab in the side panel connects E-MC to a Google Sheet through an Apps Script web app you deploy on it (`tools/sheets/Code.gs`, with setup steps in its README). Every manuscript a parsed MC page shows is queued as one row keyed by the manuscript ID and sent a few seconds later; cells E-MC has no value for are left alone. "Send all Seen manuscripts" fills the Sheet from the Seen list. The AI columns (Summary, Topics, Suggested section) stay empty; word count isn't collected yet.
+- New optional permission, test builds only: `https://script.google.com/*` and `https://script.googleusercontent.com/*`, asked for when you press "Allow Google Apps Script". The store build doesn't have it. Privacy Policy updated.
+
+## 0.0.137 (2026-12-11)
+
+- Text buttons: the "Invite All" checkbox on MC's reviewer invitation page now gets its text button when MC puts the words in the next table cell or inside other markup, not only right beside the box (0.0.136 missed it on the real page).
+- Text buttons: a link's text button now follows the link's current words on every scan, and is removed if the words stop matching (review on PR #109).
+
+## 0.0.136 (2026-12-08)
+
+- Text buttons: every MC control E-MC replaces with a text button is now listed in one table, `TEXT_BUTTONS` in `lib/textbuttons.ts`, and the code works from it: button pictures, the "Invite All" checkbox, and links drawn as an icon and words.
+- New text buttons: "Save and Send" (bold) and "Cancel and Close Window" at the foot of MC's e-mail pages, and MC's Attach, Cancel, Clear, Finish, Go to Merge, Modify Search, New Search, Next, Previous and Special Characters pictures, which appear on saved MC pages.
+
 ## 0.0.135 (2026-12-08)
 
 - Removed: the warning on MC's Prophy "Add as reviewer (create account)" button (added in 0.0.107). MC may have fixed the bug where that button's popup lost the manuscript, so E-MC no longer outlines the button or asks before it opens. See issue #91.

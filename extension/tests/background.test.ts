@@ -7,24 +7,25 @@ import { JSDOM } from 'jsdom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parsePage } from '../parsers';
 import type { Msg } from '../lib/messages';
+import { SHEET_ORIGINS } from '../lib/sheetdb';
 import { fakeChrome, until } from './fakechrome';
 
 vi.mock('wxt/utils/define-background', () => ({ defineBackground: (main: () => void) => main }));
 
 let env: ReturnType<typeof fakeChrome>;
 
-async function boot(permissions: string[] = []) {
+async function boot(permissions: string[] = [], optionalHosts: string[] = []) {
   vi.resetModules();
-  env = fakeChrome({ permissions });
+  env = fakeChrome({ permissions, optional_host_permissions: optionalHosts });
   vi.stubGlobal('chrome', env.chrome);
   const main = (await import('../entrypoints/background')).default as unknown as () => void;
   main();
 }
 
-function send(msg: Msg, tab?: number): Promise<unknown> {
+function send(msg: Msg, tab?: number, url?: string): Promise<unknown> {
   return new Promise((reply) => {
-    const listener = env.onMessage.listeners[0] as (m: Msg, s: { tab?: { id: number } }, r: (x: unknown) => void) => boolean;
-    const async = listener(msg, tab === undefined ? {} : { tab: { id: tab } }, reply);
+    const listener = env.onMessage.listeners[0] as (m: Msg, s: { url?: string; tab?: { id: number } }, r: (x: unknown) => void) => boolean;
+    const async = listener(msg, tab === undefined ? { url: env.chrome.runtime.getURL('sidepanel.html') } : { tab: { id: tab }, url }, reply);
     if (!async) setTimeout(() => reply(undefined), 0);
   });
 }
@@ -36,6 +37,88 @@ beforeEach(async () => {
 });
 
 describe('background linkage', () => {
+  it('changes and clears Sheet storage only for commands from the side panel', async () => {
+    env.storage.sync.data.settings = { developer: true };
+    const msg = { type: 'sheet-configure', webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 'synthetic-test-token' } as const;
+    expect(await send(msg)).toMatchObject({ ok: false });
+    await boot([], SHEET_ORIGINS);
+    env.storage.sync.data.settings = { developer: true };
+    expect(await send(msg, 7)).toMatchObject({ ok: false });
+    expect(await send(msg)).toEqual({ ok: true });
+    expect(local().sheetDb).toEqual({ webAppUrl: msg.webAppUrl, token: msg.token, destination: expect.any(String) });
+    expect(local().sheetDestination).toBe(local().sheetDb.destination);
+    expect(await send({ type: 'sheet-clear' }, 7)).toMatchObject({ ok: false });
+    expect(local().sheetDb).toBeDefined();
+    expect(await send({ type: 'sheet-clear' })).toEqual({ ok: true });
+    expect(local().sheetDb).toBeUndefined();
+    expect(local().sheetPending).toBeUndefined();
+    expect(local().sheetDestination).toBeUndefined();
+  });
+  it('binds Test to the Sheet shown in the initiating panel', async () => {
+    await boot([], SHEET_ORIGINS);
+    env.storage.sync.data.settings = { developer: true };
+    const cfg = { webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 'synthetic-test-token', destination: 'current' };
+    env.storage.local.data.sheetDb = cfg;
+    expect(await send({ type: 'sheet-test', destination: 'previous' })).toEqual({ ok: false, error: 'Sheet connection changed' });
+    expect(await send({ type: 'sheet-test' })).toEqual({ ok: false, error: 'Sheet connection changed' });
+    expect(local().sheetDb).toEqual(cfg);
+    expect(await send({ type: 'sheet-test', destination: 'current' })).toMatchObject({ ok: false, error: expect.stringMatching(/not allowed/) });
+  });
+
+  it('holds surviving Sheet rows after an interrupted erasure even with permission and developer mode', async () => {
+    await boot([], SHEET_ORIGINS);
+    env.storage.sync.data.settings = { developer: true };
+    Object.assign(env.chrome, { permissions: { contains: async () => true } });
+    Object.assign(env.storage.local.data, {
+      clearPending: true, sheetDb: { webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 'synthetic-test-token' },
+      sheetPending: { A: { 'Manuscript ID': 'A' } },
+    });
+    const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network call'));
+    try {
+      expect(await send({ type: 'sheet-send-all' })).toMatchObject({ ok: false, sent: 0, error: expect.stringContaining('erasure') });
+      expect(await send({ type: 'sheet-test' })).toMatchObject({ ok: false, error: expect.stringContaining('erasure') });
+      expect(fetch).not.toHaveBeenCalled();
+      expect(local().sheetPending).toHaveProperty('A');
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it('routes the PDF of an accepted batch while local erasure is in progress', async () => {
+    const create = vi.fn(async () => ({ id: 51 }));
+    const remove = vi.fn(async () => {});
+    const report = vi.fn(async () => {});
+    Object.assign(env.chrome.tabs, { create, remove, sendMessage: report });
+    Object.assign(env.chrome, { downloads: {
+      download: async () => 1, search: async () => [{ id: 1, state: 'complete', mime: 'application/pdf' }],
+      onChanged: { addListener() {}, removeListener() {} },
+    } });
+    const url = 'https://mc.example.org/synthetic-pdf';
+    await expect(send({ type: 'download-all', site: 'test', items: [{ id: 'TEST-24-04-1000', url }], job: 'batch' }, 50)).resolves.toEqual({ started: true });
+    await until(() => create.mock.calls.length === 1);
+
+    // Keep erasure pending independently of the PDF message.
+    const get = env.storage.session.get;
+    let release!: () => void;
+    const paused = new Promise<void>((resolve) => { release = resolve; });
+    vi.spyOn(env.storage.session, 'get').mockImplementation(async (keys) => {
+      if (keys === null) await paused;
+      return get(keys);
+    });
+    const clearing = send({ type: 'clear-all-data' });
+    try {
+      await until(() => !!local().clearPending);
+      expect(await send({ type: 'pdf-opened' }, 52, url)).toMatchObject({ ok: false });
+      await send({ type: 'pdf-opened' }, 51, url);
+      await until(() => report.mock.calls.length === 1);
+      expect(remove).toHaveBeenCalledWith(51);
+      expect(report).toHaveBeenCalledWith(50, expect.objectContaining({ type: 'download-all-done', result: expect.objectContaining({ saved: 1, failed: [] }) }), { frameId: 0 });
+    } finally {
+      release();
+      await clearing;
+    }
+  });
+
   it('keeps each tab\'s parse and adds the manuscript to Seen', async () => {
     const html = readFileSync(join(__dirname, 'fixtures', 'manuscript.html'), 'utf8');
     const dom = new JSDOM(html, { url: 'https://mc.manuscriptcentral.com/cacm' });
@@ -71,6 +154,25 @@ describe('background linkage', () => {
     expect(local().flags.xyzj).toBeTruthy();
     await send({ type: 'eic', remove: 'XYZJ-26-09-9011' });
     await until(() => !local().eic['XYZJ-26-09-9011']);
+  });
+
+  it('queues manuscript rows for the Sheet in developer mode, and answers the Dashboards tab', async () => {
+    await boot([], SHEET_ORIGINS);
+    env.storage.sync.data.settings = { developer: true };
+    expect(await send({ type: 'sheet-test' })).toEqual({ ok: false, error: 'No web app URL set' });
+    env.storage.local.data.sheetDb = { webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 'secret-secret-secret' };
+    const html = readFileSync(join(__dirname, 'fixtures', 'manuscript.html'), 'utf8');
+    const dom = new JSDOM(html, { url: 'https://mc.manuscriptcentral.com/cacm' });
+    const result = parsePage(dom.window.document, 'https://mc.manuscriptcentral.com/cacm');
+    await send({ type: 'parsed', result, reason: 'load', title: 't' }, 7);
+    await until(() => !!local().sheetPending?.[result.manuscript!.baseId]);
+    expect(local().sheetPending[result.manuscript!.baseId]).toMatchObject({ 'Manuscript ID': result.manuscript!.baseId });
+    await send({ type: 'version-info', baseId: 'XYZJ-26-09-9011', id: 'XYZJ-26-09-9011', info: { id: 'XYZJ-26-09-9011', responded: '01-Jan-2026' }, source: 'page' });
+    await until(() => !!local().sheetPending?.['XYZJ-26-09-9011']);
+    expect(local().sheetPending['XYZJ-26-09-9011']).toMatchObject({ 'Date of latest decision': '01-Jan-2026' });
+    // The fake chrome grants no optional permission, so nothing is sent.
+    expect(await send({ type: 'sheet-test' })).toMatchObject({ ok: false, error: expect.stringMatching(/not allowed/) });
+    expect(await send({ type: 'sheet-send-all' })).toMatchObject({ ok: false, queued: 2, sent: 0 });
   });
 
   it('logs only problems outside developer mode', async () => {

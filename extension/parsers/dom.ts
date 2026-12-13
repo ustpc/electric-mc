@@ -11,7 +11,8 @@ const LABEL_TAGS = 'td,th,span,b,strong,label,dt,div,p,font,li';
  * followed by a value in the next cell, the next sibling, or the same element
  * after a colon.
  */
-export function labeledValues(root: ParentNode): Map<string, string> {
+export function labeledValues(root: ParentNode, limits?: ReadonlyMap<string, number>): Map<string, string> {
+  if (limits) return labeledValuesOf(root, limits);
   const hit = cache.get(root);
   if (hit) return new Map(hit);
   const out = labeledValuesOf(root);
@@ -30,31 +31,36 @@ export function freeze(root: ParentNode | null | undefined): void {
   if (root) frozen.add(root);
 }
 
-function labeledValuesOf(root: ParentNode): Map<string, string> {
+function labeledValuesOf(root: ParentNode, limits?: ReadonlyMap<string, number>): Map<string, string> {
   const out = new Map<string, string>();
+  const record = (key: string, value: string) => {
+    if (!limits) return setIfAbsent(out, key, value);
+    const max = limits.get(key);
+    if (max && value && !out.has(key)) out.set(key, value.slice(0, max));
+  };
   // The editor block ("AE: …", "CC: …" one per line) comes first: it's where
   // MC names the manuscript's own AE and co-chair.
-  for (const [k, v] of rolesIn(root)) out.set(k, v);
+  if (!limits) for (const [k, v] of rolesIn(root)) out.set(k, v);
   const els = root.querySelectorAll(LABEL_TAGS);
   for (const el of Array.from(els)) {
     // A label is the element's own text, or the text of a single child ("<td><b>Title:</b></td>").
-    const raw = ownText(el) || (el.children.length <= 1 ? textOf(el) : '');
+    const own = ownText(el);
+    const raw = own || (el.children.length <= 1 ? textOf(el) : '');
 
     // "Label: value" inside one element, possibly several separated by
     // semicolons ("Submitted: 09-Sep-2026; Last Updated: 09-Sep-2026").
-    if (el.children.length <= 3) {
+    if (el.children.length <= 3 && (!limits || own)) {
       for (const seg of textOf(el).split(/;\s+(?=[A-Z][A-Za-z ()/'&#-]{1,40}:)/)) {
         const inline = /^([A-Za-z][A-Za-z ()/'&#-]{1,40}):\s*(.+)$/.exec(seg);
-        if (inline && inline[1] && inline[2]) setIfAbsent(out, labelKey(inline[1]), normalize(inline[2]));
+        if (inline && inline[1] && inline[2]) record(labelKey(inline[1]), normalize(inline[2]));
       }
     }
     if (!raw || raw.length > 60) continue;
 
     // "AE <a>Editor, Pat</a>": a short label followed by a single link.
-    const own = ownText(el);
     const kids = Array.from(el.children);
     if (own && own.length <= 25 && kids.length === 1 && kids[0]!.tagName === 'A' && textOf(el).startsWith(own)) {
-      setIfAbsent(out, labelKey(own), textOf(kids[0]));
+      record(labelKey(own), textOf(kids[0]));
     }
 
     if (!/[:]\s*$/.test(raw) && el.tagName !== 'TH' && el.tagName !== 'DT' && el.tagName !== 'LABEL') {
@@ -63,9 +69,9 @@ function labeledValuesOf(root: ParentNode): Map<string, string> {
       if (isHeaderRow(el.parentElement)) continue;
     }
     const key = labelKey(raw);
-    if (!key || key.length < 2) continue;
+    if (!key || key.length < 2 || (limits && !limits.has(key))) continue;
     const value = valueAfter(el);
-    if (value) setIfAbsent(out, key, value);
+    if (value) record(key, value);
   }
   return out;
 }

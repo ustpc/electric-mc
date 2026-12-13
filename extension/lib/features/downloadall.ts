@@ -10,23 +10,36 @@ import type { Feature } from './feature';
  * download-all-done message to this tab).
  */
 export function ask(m: Msg, done?: (r: DownloadResult | undefined) => void, rt: Pick<typeof chrome.runtime, 'sendMessage' | 'onMessage'> = chrome.runtime): void {
-  try {
-    if (m.type !== 'download-all') {
+  if (m.type !== 'download-all') {
+    try {
       rt.sendMessage(m).then(() => done?.(undefined), () => done?.(undefined));
-      return;
-    }
-    const on = (x: Msg) => {
-      if (x.type !== 'download-all-done' || x.job !== m.job) return;
-      rt.onMessage.removeListener(on);
-      done?.(x.result);
-    };
-    rt.onMessage.addListener(on);
-    rt.sendMessage(m).catch(() => {
-      rt.onMessage.removeListener(on);
+    } catch {
       done?.(undefined);
-    });
+    }
+    return;
+  }
+  let settled = false;
+  const finish = (result?: DownloadResult) => {
+    if (settled) return;
+    settled = true;
+    try {
+      rt.onMessage.removeListener(on);
+    } catch {
+      // Chrome already detached this content script after an extension reload.
+    }
+    done?.(result);
+  };
+  const on = (x: Msg) => {
+    if (x.type === 'download-all-done' && x.job === m.job) finish(x.result);
+  };
+  try {
+    rt.onMessage.addListener(on);
+    rt.sendMessage(m).then((reply: { started?: boolean; error?: string } | undefined) => {
+      if (reply?.started === true) return;
+      finish(reply?.error ? { saved: 0, failed: m.items.map((i) => i.id), where: '', error: reply.error } : undefined);
+    }, () => finish());
   } catch {
-    done?.(undefined);
+    finish();
   }
 }
 

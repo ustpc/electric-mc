@@ -5,7 +5,9 @@
 // other's updates.
 
 import { pageAfterInstall } from '../lib/whatsnew';
-import { downloadDir } from '../lib/downloaddir';
+import { forgetKeys } from '../lib/notesClient';
+import { forgetTeamFile } from '../lib/teamStore';
+import { downloadDir, forgetDownloadDir } from '../lib/downloaddir';
 import { WEBSITE_URL } from '../lib/releasefeed';
 import { runDownloadAll, saveToDownloads, startDownloadAll, handToFolder } from '../lib/savepdfs';
 import { PdfTabs } from '../lib/pdftabs';
@@ -13,7 +15,7 @@ import type { DownloadResult } from '../lib/bulkdownload';
 import { defineBackground } from 'wxt/utils/define-background';
 import { appendCapped, type LogEntry } from '../lib/log';
 import { PdfZoom } from '../lib/pdfzoom';
-import { KEY, SETTINGS_AREA, getSettings, isEnabledFor, panelEnabledFor, panelOptionsFor, setHostEnabled, type Msg, type SeenManuscript } from '../lib/messages';
+import { KEY, LOCAL_DATA_KEYS, SETTINGS_AREA, getSettings, isEnabledFor, panelEnabledFor, panelOptionsFor, setHostEnabled, type Msg, type SeenManuscript } from '../lib/messages';
 import type { VersionInfo } from '../lib/milestones';
 import { pruneSeen } from '../lib/seen';
 import { closeLiveLog, liveLog, liveLogPage } from '../lib/livelog';
@@ -28,6 +30,8 @@ import type { ParseResult } from '../parsers/types';
 import type { McIdentity } from '../lib/identity';
 import { applyNoteOpToStore, migrateNotes, needsMigration, nowS, type NoteOp, type NotesStore } from '../lib/notes';
 import { bg, isWorkerGone } from '../lib/worker';
+import { SHEET_ORIGINS, callScript, supportsSheet, type SheetConfig, type SheetRow } from '../lib/sheetdb';
+import { ERASURE_HOLD, sheetSync } from '../lib/sheetsync';
 import { applyEic, mergeFlags, mergeSeen, mergeVersion, seenUpdates, type SeenStore } from '../lib/model';
 
 const BADGE: Record<string, string> = {
@@ -121,6 +125,29 @@ export default defineBackground(() => {
   chrome.tabs.onRemoved.addListener((id) => pdfZoom.closed(id));
   chrome.runtime.onMessage.addListener((msg: Msg, sender, reply) => {
     const tabId = sender.tab?.id;
+    // An accepted batch still owns these tabs. Its PDF notification only
+    // releases an in-memory wait, including while local data is being cleared.
+    if (msg.type === 'pdf-opened' && tabId !== undefined && pdfTabs.pdfOpened(tabId, sender.url ?? sender.tab?.url)) return false;
+    if (clearing && msg.type !== 'clear-all-data') {
+      reply({ ok: false, error: 'Clearing local data. Try again when it finishes.' });
+      return false;
+    }
+    if (msg.type === 'clear-all-data' || msg.type === 'sheet-configure' || msg.type === 'sheet-clear' || msg.type === 'sheet-test' || msg.type === 'sheet-send-all') {
+      if (sender.url?.split(/[?#]/, 1)[0] !== chrome.runtime.getURL('sidepanel.html')) {
+        reply({ ok: false, error: 'Open the extension side panel to use this control' });
+        return false;
+      }
+      let action: Promise<unknown>;
+      switch (msg.type) {
+        case 'clear-all-data': action = clearAllData().then(() => ({ ok: true })); break;
+        case 'sheet-clear': action = sheet.clear().then(() => ({ ok: true })); break;
+        case 'sheet-configure': action = sheet.configure(msg.webAppUrl, msg.token, msg.confirmation, msg.previous); break;
+        case 'sheet-test': action = sheet.test(msg.destination); break;
+        case 'sheet-send-all': action = sheetSendAll(msg.destination); break;
+      }
+      action.then(reply, (e: unknown) => reply({ ok: false, error: String(e) }));
+      return true;
+    }
     if (msg.type === 'notes') {
       updateNotes(msg.m, msg.op).then(
         () => reply({ ok: true }),
@@ -138,7 +165,9 @@ export default defineBackground(() => {
       return false;
     }
     if (msg.type === 'parsed' && tabId !== undefined) {
-      bg(onParsed(tabId, msg.result, msg.reason, msg.title));
+      const parse = onParsed(tabId, msg.result, msg.reason, msg.title, msg.sheet, msg.destination);
+      pendingParses.add(parse);
+      bg(parse.finally(() => { pendingParses.delete(parse); }));
     } else if (msg.type === 'roles') {
       bg(rememberRoles(msg.site, msg.roles));
     } else if (msg.type === 'identity') {
@@ -148,11 +177,9 @@ export default defineBackground(() => {
     } else if (msg.type === 'flags') {
       bg(rememberFlags(msg.journal, msg.map));
     } else if (msg.type === 'version-info') {
-      bg(rememberVersion(msg.baseId, msg.id, msg.ae, msg.status, msg.info));
+      bg(rememberVersion(msg.baseId, msg.id, msg.ae, msg.status, msg.info, msg.destination));
     } else if (msg.type === 'ae-load') {
       bg(rememberAeLoad(msg.journal, msg.entries));
-    } else if (msg.type === 'pdf-opened' && tabId !== undefined && pdfTabs.pdfOpened(tabId, sender.url ?? sender.tab?.url)) {
-      // One of Download all's tabs: its PDF is being saved; no zoom.
     } else if (msg.type === 'pdf-opened' && tabId !== undefined) {
       bg(getSettings().then((s) => pdfZoom.opened(tabId, s.pdfZoom)));
     } else if (msg.type === 'probes') {
@@ -296,7 +323,7 @@ async function refreshTab(tabId: number) {
   }
 }
 
-async function onParsed(tabId: number, result: ParseResult, reason: string, title: string | null) {
+async function onParsed(tabId: number, result: ParseResult, reason: string, title: string | null, sheetExtras?: { abstract?: string; keywords?: string }, destination?: string | null) {
   await chrome.storage.session.set({ [KEY.tab(tabId)]: { result, reason, title, at: Date.now() } });
   const { developer } = await getSettings();
   const level = result.pageType === 'unknown' || result.warnings.length ? 'warn' : 'info';
@@ -306,16 +333,18 @@ async function onParsed(tabId: number, result: ParseResult, reason: string, titl
   // The tab can be gone by now (closed, or a prerendered page that was never shown).
   await chrome.action.setBadgeText({ tabId, text: developer ? BADGE[result.pageType] ?? '?' : '' }).catch(() => {});
   await chrome.action.setBadgeBackgroundColor({ tabId, color: level === 'warn' ? '#b45309' : '#2563eb' }).catch(() => {});
-  await remember(result);
+  await remember(result, sheetExtras, destination);
 }
 
 /** AE (and status) of an earlier version, looked up by the content script. */
-function rememberVersion(baseId: string, id: string, ae?: string, status?: string, info?: VersionInfo): Promise<void> {
+function rememberVersion(baseId: string, id: string, ae?: string, status?: string, info?: VersionInfo, destination?: string | null): Promise<void> {
   if (!ae && !status && !info) return Promise.resolve();
   return serial(async () => {
     const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
     const next = mergeVersion(seen, baseId, id, new Date().toISOString(), ae, status, info);
-    if (next) await chrome.storage.local.set({ [KEY.seen]: next });
+    if (!next) return;
+    await chrome.storage.local.set({ [KEY.seen]: next });
+    bg(sheet.queue([baseId], next, undefined, destination));
   });
 }
 
@@ -375,12 +404,68 @@ function liveLogAllowed(): boolean {
   return chrome.runtime.getManifest().permissions?.includes('nativeMessaging') ?? false;
 }
 
-function remember(r: ParseResult): Promise<void> {
+function remember(r: ParseResult, sheetExtras?: { abstract?: string; keywords?: string }, destination?: string | null): Promise<void> {
   const updates = seenUpdates(r);
   if (!updates.length) return Promise.resolve();
   return serial(async () => {
     const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
-    await chrome.storage.local.set({ [KEY.seen]: mergeSeen(seen, updates, r.site, r.pageType, new Date().toISOString()) });
+    const next = mergeSeen(seen, updates, r.site, r.pageType, new Date().toISOString());
+    await chrome.storage.local.set({ [KEY.seen]: next });
+    bg(sheet.queue(updates.map((u) => u.baseId), next, r.manuscript && { ...r.manuscript, ...sheetExtras }, destination));
   });
+}
+
+// The manuscript database Sheet (developer mode, lib/sheetdb.ts, lib/sheetsync.ts).
+const sheet = sheetSync({
+  load: async () => {
+    const got = await chrome.storage.local.get([KEY.sheetDb, KEY.sheetPending]);
+    return { cfg: got[KEY.sheetDb] as SheetConfig | undefined, pending: (got[KEY.sheetPending] as Record<string, SheetRow> | undefined) ?? {} };
+  },
+  savePending: (p) => chrome.storage.local.set({ [KEY.sheetPending]: p }),
+  saveCfg: (cfg) => chrome.storage.local.set({ [KEY.sheetDb]: cfg }),
+  replaceConnection: (cfg) => chrome.storage.local.set({ [KEY.sheetDb]: cfg, [KEY.sheetPending]: {}, [KEY.sheetDestination]: cfg.destination }),
+  clearConnection: () => chrome.storage.local.remove([KEY.sheetDb, KEY.sheetPending, KEY.sheetDestination]),
+  allowed: () => chrome.permissions.contains({ origins: SHEET_ORIGINS }).catch(() => false),
+  erasurePending: async () => !!(await chrome.storage.local.get(KEY.clearPending))[KEY.clearPending],
+  call: (cfg, rows) => clearing ? Promise.resolve({ ok: false, error: ERASURE_HOLD }) : callScript(cfg, rows),
+  now: () => new Date().toISOString(),
+  developer: async () => supportsSheet() && (await getSettings()).developer,
+  version: chrome.runtime.getManifest().version,
+  log: (level, data) => log({ level, source: 'background', event: 'sheet sync', data }),
+  setTimer: (fn, ms) => setTimeout(fn, ms),
+  clearTimer: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
+});
+
+const pendingParses = new Set<Promise<void>>();
+let clearing: Promise<void> | undefined;
+
+/** Finish a confirmed erasure after the panel closes. Only a new confirmation can retry it. */
+function clearAllData(): Promise<void> {
+  clearing ??= (async () => {
+    await chrome.storage.local.set({ [KEY.clearPending]: true });
+    const sheetKeys: string[] = [KEY.sheetDb, KEY.sheetPending, KEY.sheetDestination];
+    // A parse can still be awaiting its badge before it writes Seen or a tab record.
+    const drained = Promise.allSettled([...pendingParses]);
+    const results = await Promise.allSettled([
+      sheet.clear(),
+      drained.then(() => serial(() => chrome.storage.local.remove(LOCAL_DATA_KEYS.filter((key) => !sheetKeys.includes(key) && key !== KEY.log)))),
+      drained.then(async () => {
+        const session = await chrome.storage.session.get(null);
+        await chrome.storage.session.remove(Object.keys(session).filter((key) => key.startsWith('tab:') || key.startsWith('dljob:')));
+      }),
+      forgetKeys(), forgetTeamFile(), forgetDownloadDir(),
+    ]);
+    // A finishing Sheet request may have logged its result while the other stores cleared.
+    await logQueue(() => chrome.storage.local.remove(KEY.log));
+    const failure = results.find((r) => r.status === 'rejected');
+    if (failure) throw failure.reason;
+    await chrome.storage.local.remove(KEY.clearPending);
+  })().finally(() => { clearing = undefined; });
+  return clearing;
+}
+
+async function sheetSendAll(destination?: string) {
+  const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
+  return sheet.sendAll(seen, destination);
 }
 

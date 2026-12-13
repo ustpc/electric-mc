@@ -20,7 +20,7 @@ describe('weekly page samples', () => {
 describe('Clear all data', () => {
   it('clears every storage.local key except the settings', async () => {
     const { KEY, LOCAL_DATA_KEYS } = await import('../lib/messages');
-    const kept = new Set<string>([KEY.settings]);
+    const kept = new Set<string>([KEY.settings, KEY.clearPending]);
     const all: string[] = Object.values(KEY).filter((v) => typeof v === 'string');
     expect(all.filter((k) => !kept.has(k) && !LOCAL_DATA_KEYS.includes(k))).toEqual([]);
     expect(LOCAL_DATA_KEYS).not.toContain(KEY.settings);

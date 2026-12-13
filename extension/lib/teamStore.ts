@@ -3,6 +3,8 @@
 // Matrix rows, Suggested AEs and older code read. A browser that only has
 // an older roster gets a team made from it the first time one is needed.
 
+import { eraseStoredData } from './erase';
+
 import { KEY } from './messages';
 import { parseRoster, type Roster } from './roster';
 import { emptyTeam, parseTeam, rosterFromTeam, teamFromRoster, type Team } from './team';
@@ -126,6 +128,5 @@ export async function saveTeamFile(team: Team, opts: { pick?: boolean; win?: Win
 
 /** Forget which file team saves go to (Clear all data); the file itself stays. */
 export async function forgetTeamFile(): Promise<void> {
-  if (typeof indexedDB === 'undefined') return;
-  await handleStore('readwrite', (s) => s.delete(HANDLE_KEY));
+  await eraseStoredData(HANDLE_DB, 'handles', HANDLE_KEY);
 }

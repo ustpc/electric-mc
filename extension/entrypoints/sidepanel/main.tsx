@@ -2,20 +2,20 @@
 // current Manuscript Central tab, the seen-manuscripts index, authored notes,
 // the debug log and its export, and capture of page HTML for the validator.
 
+import { DashboardsView } from './Dashboards';
 import { brokenProbes, NEEDS, type ProbeName, type ProbeStore } from '../../lib/probes';
 import { canKeepBackPages } from '../../lib/backcache';
 import { WEBSITE_URL, WHATS_NEW_URL, RELEASE_NOTES_URL } from '../../lib/releasefeed';
 import { render } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { buildExport, type Level, type LogEntry } from '../../lib/log';
-import { DEFAULT_SETTINGS, KEY, LOCAL_DATA_KEYS, SETTINGS_AREA, getSettings, isEnabledFor, panelEnabledFor, saveSettings, setHostEnabled, type CaptureReply, type Msg, type SeenManuscript, type Settings } from '../../lib/messages';
+import { DEFAULT_SETTINGS, KEY, SETTINGS_AREA, getSettings, isEnabledFor, panelEnabledFor, saveSettings, setHostEnabled, type CaptureReply, type Msg, type SeenManuscript, type Settings } from '../../lib/messages';
 import { FONT_CHOICES, MC_FONT_PX } from '../../lib/restyle';
 import type { ParseResult } from '../../parsers/types';
 import { filterSeen } from '../../lib/seen';
 import { canDelete, canEdit, nowS, sessionNote, titleHash, type Note, type NoteOp, type NotesStore } from '../../lib/notes';
 import { authorLabel, mcName, type McIdentity } from '../../lib/identity';
-import { banKey, deleteNote, forgetKeys, listNotes, myKeyId, putNote, type Me } from '../../lib/notesClient';
-import { forgetTeamFile } from '../../lib/teamStore';
+import { banKey, deleteNote, listNotes, myKeyId, putNote, type Me } from '../../lib/notesClient';
 import { downloadDir, forgetDownloadDir, pickDownloadDir } from '../../lib/downloaddir';
 import type { KnownRoles } from '../../lib/roles';
 import { eicSummary, waitsForEic, type EicItem } from '../../lib/recommend';
@@ -28,7 +28,7 @@ import { installQuickTips } from '../../lib/quicktip';
 const params = new URLSearchParams(location.search);
 const POPOUT = params.has('popout');
 
-type Tab = 'page' | 'assigning' | 'seen' | 'eic' | 'notes' | 'log' | 'settings';
+type Tab = 'page' | 'assigning' | 'seen' | 'eic' | 'notes' | 'log' | 'dashboards' | 'settings';
 const TAB_LABEL: Partial<Record<Tab, string>> = { eic: 'To EIC', notes: 'E-MC notes' };
 // Test builds carry the native-messaging permission; Web Store builds don't.
 const TEST_BUILD = chrome.runtime.getManifest().permissions?.includes('nativeMessaging') ?? false;
@@ -193,7 +193,7 @@ function logFromPanel(level: Level, event: string, data?: unknown) {
 }
 
 /** Tabs shown only with Developer on in Settings; they get a box and a tooltip. */
-const DEV_ONLY = new Set<Tab>(['page', 'log']);
+const DEV_ONLY = new Set<Tab>(['page', 'log', 'dashboards']);
 
 function App() {
   const [tab, setTab] = useState<Tab>('page');
@@ -250,7 +250,7 @@ function App() {
         <StaleTab tabId={tabId} url={url} />
         <McChanged />
         <nav>
-          {([...(dev ? ['page'] : []), ...(assigning ? ['assigning'] : []), 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log'] : []), 'settings'] as Tab[]).map((t) => (
+          {([...(dev ? ['page'] : []), ...(assigning ? ['assigning'] : []), 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log', 'dashboards'] : []), 'settings'] as Tab[]).map((t) => (
             <button class={`${(tab === 'page' && !dev ? 'seen' : tab) === t ? 'on' : ''}${DEV_ONLY.has(t) ? ' dev-only' : ''}`} onClick={() => setTab(t)} title={DEV_ONLY.has(t) ? 'Developer only' : undefined}>
               {TAB_LABEL[t] ?? t[0]!.toUpperCase() + t.slice(1)}
             </button>
@@ -264,6 +264,7 @@ function App() {
         {tab === 'eic' && coChair && <EicView tabId={tabId} url={url} flash={flash} />}
         {tab === 'notes' && <NotesView current={state?.result.manuscript?.baseId ?? state?.result.manuscriptIds[0]?.baseId} title={state?.result.manuscript?.title} site={state?.result.site} />}
         {tab === 'log' && dev && <LogView flash={flash} />}
+        {tab === 'dashboards' && dev && <DashboardsView flash={flash} />}
         {tab === 'settings' && <SettingsView flash={flash} />}
       </main>
       {toast && <div class="toast">{toast}</div>}
@@ -807,13 +808,9 @@ function summary(d: unknown): string {
  * since Chrome needs it to put the panel back.
  */
 async function clearAllData() {
-  if (!window.confirm('Clear all Electric MC data in this browser: the Seen list, your notes, the To EIC list, the roles and flags learned, who is logged in, the log, AE assignment counts, the Opinions roster, the AE profiles, the team database, the AE menu config, the activity times and this browser\'s note-signing keys (a new key is made the next time you post)? Your settings are kept. This cannot be undone.')) return;
-  await chrome.storage.local.remove(LOCAL_DATA_KEYS);
-  const session = await chrome.storage.session.get(null);
-  await chrome.storage.session.remove(Object.keys(session).filter((k) => k.startsWith('tab:') || k.startsWith('dljob:')));
-  await forgetKeys().catch(() => {});
-  await forgetTeamFile().catch(() => {});
-  await forgetDownloadDir().catch(() => {});
+  if (!window.confirm('Clear all Electric MC data in this browser: the Seen list, your notes, the To EIC list, the roles and flags learned, who is logged in, the log, AE assignment counts, the Opinions roster, the AE profiles, the team database, the AE menu config, the manuscript database Sheet settings and unsent rows, the activity times and this browser\'s note-signing keys (a new key is made the next time you post)? Your settings are kept. This cannot be undone.')) return;
+  const cleared = (await chrome.runtime.sendMessage({ type: 'clear-all-data' } satisfies Msg)) as { ok: boolean; error?: string } | undefined;
+  if (!cleared?.ok) throw new Error(cleared?.error ?? 'Could not finish clearing local data');
 }
 
 /** Where "Download all submissions" saves PDFs (lib/downloaddir.ts): Downloads unless a folder was picked. */
@@ -838,7 +835,7 @@ function DownloadDirSetting({ flash }: { flash: (s: string) => void }) {
       {dir && (
         <>
           {' '}
-          <button class="act" onClick={() => void forgetDownloadDir().then(() => { setDir(null); flash('Submissions will be saved in Downloads'); })}>Use Downloads</button>
+          <button class="act" onClick={() => void forgetDownloadDir().then(() => { setDir(null); flash('Submissions will be saved in Downloads'); }, (e: unknown) => flash(`Could not forget the folder: ${String(e)}`))}>Use Downloads</button>
         </>
       )}
     </p>
@@ -846,6 +843,7 @@ function DownloadDirSetting({ flash }: { flash: (s: string) => void }) {
 }
 
 function SettingsView({ flash }: { flash: (s: string) => void }) {
+  const erasurePending = useStorage<boolean>('local', KEY.clearPending, false);
   const [s, setS] = useState<Settings>(DEFAULT_SETTINGS);
   useEffect(() => void getSettings().then(setS), []);
   // Changes made elsewhere (the toolbar menu, another window) show up here too.
@@ -940,7 +938,8 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
       </p>
       <h2 style="margin-top:12px">Stored data</h2>
       <p>Manuscripts you haven't viewed in 2 years are removed automatically.</p>
-      <button class="act" onClick={() => void clearAllData()}>Clear all data</button>
+      {erasurePending && <p role="status">Data erasure hasn't finished. Sheet transfers are paused. If it was interrupted, choose Clear all data again to confirm.</p>}
+      <button class="act" onClick={() => void clearAllData().catch((e: unknown) => flash(String(e)))}>Clear all data</button>
       <p class="muted">Saved in your Chrome profile, so they follow you to any computer where you're signed in to Chrome. Version v{chrome.runtime.getManifest().version}</p>
     </section>
   );

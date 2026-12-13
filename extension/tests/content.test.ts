@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KEY, type Msg } from '../lib/messages';
+import { SHEET_ORIGINS } from '../lib/sheetdb';
 import { journalKey } from '../lib/aeload';
 import { fakeChrome, until } from './fakechrome';
 
@@ -23,11 +24,26 @@ const FORM = `<div><table><tr><td>Manuscript ID:</td><td>XYZJ-26-09-9011</td></t
 let env: ReturnType<typeof fakeChrome>;
 const sent = () => (env.chrome as unknown as { runtime: { sendMessage: { mock: { calls: Msg[][] } } } }).runtime.sendMessage.mock.calls.map((c) => c[0]!);
 
-async function boot(html: string) {
+async function boot(html: string, sheet = false, failFirstRead = false) {
   vi.resetModules();
   document.documentElement.innerHTML = html;
   sessionStorage.clear();
-  env = fakeChrome();
+  env = fakeChrome(sheet ? { optional_host_permissions: SHEET_ORIGINS } : {});
+  if (sheet) {
+    env.storage.sync.data.settings = { developer: true };
+    env.storage.local.data[KEY.sheetDestination] = 'initial-connection';
+    if (failFirstRead) {
+      const get = env.storage.local.get;
+      let failed = false;
+      vi.spyOn(env.storage.local, 'get').mockImplementation((keys) => {
+        if (!failed && keys === KEY.sheetDestination) {
+          failed = true;
+          return Promise.reject(new Error('Temporary read failure'));
+        }
+        return get(keys);
+      });
+    }
+  }
   vi.stubGlobal('chrome', env.chrome);
   vi.stubGlobal('MutationObserver', TrackedObserver);
   const script = (await import('../entrypoints/content')).default as unknown as { main: () => void };
@@ -55,6 +71,47 @@ describe('content script linkage', () => {
     const parsed = sent().find((m) => m.type === 'parsed') as Extract<Msg, { type: 'parsed' }>;
     expect(parsed.result.pageType).toBe('manuscript');
     expect(parsed.reason).toBe('load');
+  });
+
+  it('announces a PDF to the worker before settings have been read', async () => {
+    vi.resetModules();
+    env = fakeChrome();
+    vi.stubGlobal('chrome', env.chrome);
+    const kind = vi.spyOn(document, 'contentType', 'get').mockReturnValue('application/pdf');
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    const get = env.storage.sync.get;
+    vi.spyOn(env.storage.sync, 'get').mockImplementation(async (keys) => { await pending; return get(keys); });
+    try {
+      const script = (await import('../entrypoints/content')).default as unknown as { main: () => void };
+      script.main();
+      expect(sent()).toContainEqual({ type: 'pdf-opened' });
+    } finally {
+      env.storage.sync.data.settings = { pdfWordCount: false };
+      release();
+      kind.mockRestore();
+    }
+  });
+
+  it('captures the observed destination synchronously for each parse', async () => {
+    await boot(FORM, true);
+    const parsed = () => sent().filter((m) => m.type === 'parsed');
+    const first = parsed()[0]!;
+    expect(first.destination).toBe('initial-connection');
+    await env.storage.local.set({ [KEY.sheetDestination]: 'replacement' });
+    const listener = env.onMessage.listeners[0] as (msg: Msg, sender: unknown, reply: () => void) => void;
+    listener({ type: 'reparse' }, {}, () => {});
+    expect(parsed().at(-1)?.destination).toBe('replacement');
+    expect(first.destination).toBe('initial-connection');
+  });
+
+  it('recovers a Sheet destination after a transient storage failure', async () => {
+    await boot(FORM, true, true);
+    const parsed = () => sent().filter((m) => m.type === 'parsed');
+    expect(parsed()[0]?.destination).toBeNull();
+    const listener = env.onMessage.listeners[0] as (msg: Msg, sender: unknown, reply: () => void) => void;
+    listener({ type: 'reparse' }, {}, () => {});
+    expect(parsed().at(-1)?.destination).toBe('initial-connection');
   });
 
   it('stops a Submit with no choice before anything notes it, and notes one with a choice', async () => {

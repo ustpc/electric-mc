@@ -292,16 +292,16 @@ function isAuthorLine(cell: Element): boolean {
   return rest.replace(/[\s,;&]|\band\b/gi, '') === '';
 }
 
-/**
- * The abstract and keywords on a manuscript page, whole, for AE suggestions
- * (lib/match.ts). Read on request from the side panel and never stored or
- * logged, unlike the parse result.
- */
+const manuscriptTextLimits = new Map([
+  ['abstract', 6000], ['summary', 6000], ['keyword', 1000], ['keywords', 1000], ['key words', 1000], ['author keywords', 1000],
+]);
+
+/** Bounded text for local AE suggestions and the optional developer-mode Sheet. */
 export function abstractAndKeywords(doc: Document): { abstract?: string; keywords?: string } {
-  const fields = labeledValues(doc.body);
+  const fields = labeledValues(doc.body, manuscriptTextLimits);
   return {
-    abstract: pick(fields, [/^abstract$/, /^summary$/])?.[1]?.slice(0, 6000),
-    keywords: pick(fields, [/^keywords?$/, /^key ?words$/, /^author keywords$/])?.[1]?.slice(0, 1000),
+    abstract: pick(fields, [/^abstract$/, /^summary$/])?.[1],
+    keywords: pick(fields, [/^keywords?$/, /^key ?words$/, /^author keywords$/])?.[1],
   };
 }
 

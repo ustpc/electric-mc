@@ -15,6 +15,7 @@
 
 import type { McIdentity } from './identity';
 import { hex, nowS, type Note } from './notes';
+import { eraseStoredData } from './erase';
 
 export interface Me {
   identity: McIdentity;
@@ -66,7 +67,7 @@ async function idb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBR
 
 /** Forget this browser's signing keys (Clear all data); a new one is made on next use. */
 export async function forgetKeys(): Promise<void> {
-  await idb('readwrite', (s) => s.clear());
+  await eraseStoredData(DB, STORE);
 }
 
 /** This browser's key for one MC account, made on first use. */
