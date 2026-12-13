@@ -125,6 +125,9 @@ export default defineBackground(() => {
   chrome.tabs.onRemoved.addListener((id) => pdfZoom.closed(id));
   chrome.runtime.onMessage.addListener((msg: Msg, sender, reply) => {
     const tabId = sender.tab?.id;
+    // An accepted batch still owns these tabs. Its PDF notification only
+    // releases an in-memory wait, including while local data is being cleared.
+    if (msg.type === 'pdf-opened' && tabId !== undefined && pdfTabs.pdfOpened(tabId, sender.url ?? sender.tab?.url)) return false;
     if (clearing && msg.type !== 'clear-all-data') {
       reply({ ok: false, error: 'Clearing local data. Try again when it finishes.' });
       return false;
@@ -177,8 +180,6 @@ export default defineBackground(() => {
       bg(rememberVersion(msg.baseId, msg.id, msg.ae, msg.status, msg.info, msg.destination));
     } else if (msg.type === 'ae-load') {
       bg(rememberAeLoad(msg.journal, msg.entries));
-    } else if (msg.type === 'pdf-opened' && tabId !== undefined && pdfTabs.pdfOpened(tabId, sender.url ?? sender.tab?.url)) {
-      // One of Download all's tabs: its PDF is being saved; no zoom.
     } else if (msg.type === 'pdf-opened' && tabId !== undefined) {
       bg(getSettings().then((s) => pdfZoom.opened(tabId, s.pdfZoom)));
     } else if (msg.type === 'probes') {

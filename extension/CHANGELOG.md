@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.145 (2026-12-12)
+
+- A batch already accepted by Download all still receives its PDF-ready notifications while local data is being cleared.
+
 ## 0.0.144 (2026-12-12)
 
 - Download all shows the worker’s refusal and enables retry when a data erasure is in progress.

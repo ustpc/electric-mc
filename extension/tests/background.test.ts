@@ -22,10 +22,10 @@ async function boot(permissions: string[] = [], optionalHosts: string[] = []) {
   main();
 }
 
-function send(msg: Msg, tab?: number): Promise<unknown> {
+function send(msg: Msg, tab?: number, url?: string): Promise<unknown> {
   return new Promise((reply) => {
     const listener = env.onMessage.listeners[0] as (m: Msg, s: { url?: string; tab?: { id: number } }, r: (x: unknown) => void) => boolean;
-    const async = listener(msg, tab === undefined ? { url: env.chrome.runtime.getURL('sidepanel.html') } : { tab: { id: tab } }, reply);
+    const async = listener(msg, tab === undefined ? { url: env.chrome.runtime.getURL('sidepanel.html') } : { tab: { id: tab }, url }, reply);
     if (!async) setTimeout(() => reply(undefined), 0);
   });
 }
@@ -54,6 +54,41 @@ describe('background linkage', () => {
     expect(local().sheetPending).toBeUndefined();
     expect(local().sheetDestination).toBeUndefined();
   });
+  it('routes the PDF of an accepted batch while local erasure is in progress', async () => {
+    const create = vi.fn(async () => ({ id: 51 }));
+    const remove = vi.fn(async () => {});
+    const report = vi.fn(async () => {});
+    Object.assign(env.chrome.tabs, { create, remove, sendMessage: report });
+    Object.assign(env.chrome, { downloads: {
+      download: async () => 1, search: async () => [{ id: 1, state: 'complete', mime: 'application/pdf' }],
+      onChanged: { addListener() {}, removeListener() {} },
+    } });
+    const url = 'https://mc.example.org/synthetic-pdf';
+    await expect(send({ type: 'download-all', site: 'test', items: [{ id: 'TEST-24-04-1000', url }], job: 'batch' }, 50)).resolves.toEqual({ started: true });
+    await until(() => create.mock.calls.length === 1);
+
+    // Keep erasure pending independently of the PDF message.
+    const get = env.storage.session.get;
+    let release!: () => void;
+    const paused = new Promise<void>((resolve) => { release = resolve; });
+    vi.spyOn(env.storage.session, 'get').mockImplementation(async (keys) => {
+      if (keys === null) await paused;
+      return get(keys);
+    });
+    const clearing = send({ type: 'clear-all-data' });
+    try {
+      await until(() => !!local().clearPending);
+      expect(await send({ type: 'pdf-opened' }, 52, url)).toMatchObject({ ok: false });
+      await send({ type: 'pdf-opened' }, 51, url);
+      await until(() => report.mock.calls.length === 1);
+      expect(remove).toHaveBeenCalledWith(51);
+      expect(report).toHaveBeenCalledWith(50, expect.objectContaining({ type: 'download-all-done', result: expect.objectContaining({ saved: 1, failed: [] }) }), { frameId: 0 });
+    } finally {
+      release();
+      await clearing;
+    }
+  });
+
   it('keeps each tab\'s parse and adds the manuscript to Seen', async () => {
     const html = readFileSync(join(__dirname, 'fixtures', 'manuscript.html'), 'utf8');
     const dom = new JSDOM(html, { url: 'https://mc.manuscriptcentral.com/cacm' });
