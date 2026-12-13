@@ -47,7 +47,7 @@ function stub(): unknown {
   });
 }
 
-export function fakeChrome(manifest: { version?: string; name?: string; permissions?: string[] } = {}) {
+export function fakeChrome(manifest: { version?: string; name?: string; permissions?: string[]; optional_host_permissions?: string[] } = {}) {
   const onChanged = event();
   const changed = (ch: Record<string, unknown>, a: string) => onChanged.listeners.forEach((f) => (f as (c: unknown, a: string) => void)(ch, a));
   const storage = { local: area('local', changed), sync: area('sync', changed), session: area('session', changed), onChanged };
@@ -58,6 +58,7 @@ export function fakeChrome(manifest: { version?: string; name?: string; permissi
     onMessage,
     onInstalled: event(),
     getManifest: () => ({ version: '0.0.0', name: 'Electric MC', permissions: [], ...manifest }),
+    getURL: (path: string) => `chrome-extension://test/${path}`,
     sendMessage: vi.fn(() => Promise.resolve(undefined)),
     connectNative: undefined,
   };

@@ -27,6 +27,9 @@ project or OAuth client is needed, and E-MC never holds Google credentials.
    E-MC has seen so far.
 
 E-MC creates a `Manuscripts` sheet with the headers on the first write.
+It grows the grid for new manuscripts. When a newer revision arrives,
+its details replace the older revision’s details. Missing revision fields stay
+empty until E-MC sees them for that revision.
 Columns E-MC doesn't know (your own) are left alone; build views on other
 sheets with `QUERY()` or `FILTER()` over `Manuscripts!A:Z`.
 

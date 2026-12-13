@@ -17,7 +17,7 @@ export interface RosterPerson {
   id: string;
   name: string;
   group: GroupId;
-  /** Display labels, such as "Opinions Co-Chair" or "Inside Risks Column Head". */
+  /** Display labels for the editorial role or column. */
   roles: string[];
   /** Whether this person heads a column or is an associate editor: they take assignments. */
   assignable: boolean;

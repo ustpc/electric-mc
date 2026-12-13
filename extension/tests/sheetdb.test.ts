@@ -80,6 +80,12 @@ describe('manuscript database rows', () => {
     expect(q).toEqual({ A: { [KEY_HEADER]: 'A', Title: 'new', Status: 's' }, B: { [KEY_HEADER]: 'B' } });
   });
 
+  it('drops obsolete revision details and ignores later arrivals from older revisions', () => {
+    const first = { [KEY_HEADER]: 'A', 'Latest version ID': 'A', Authors: 'Author, Robin', Abstract: 'Synthetic text', Journal: 'test' };
+    const second = { [KEY_HEADER]: 'A', 'Latest version ID': 'A.R1', Status: 'New' };
+    expect(queueRows({ A: first }, [second, first]).A).toEqual({ ...second, Journal: 'test' });
+  });
+
   it('accepts only Apps Script web app URLs', () => {
     expect(validWebAppUrl('https://script.google.com/macros/s/AKfy-cb_123/exec')).toBe(true);
     expect(validWebAppUrl(' https://script.google.com/a/macros/acm.org/s/AKfy123/exec ')).toBe(true);

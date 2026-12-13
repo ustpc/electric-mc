@@ -14,9 +14,12 @@ describe('Seen', () => {
   });
 
   it('keeps the highest revision, every AE, the first sighting, and fields over blanks', () => {
-    let seen = mergeSeen({}, [{ baseId: 'B', latestId: 'B.R2', title: 'T', aeByVersion: { 'B.R2': 'Editor, Pat' } }], 'xyzj', 'manuscript', NOW);
-    seen = mergeSeen(seen, [{ baseId: 'B', latestId: 'B.R1', title: '', aeByVersion: { 'B.R1': 'Editor, Robin' } }], 'xyzj', 'queue-list', LATER);
-    expect(seen.B).toMatchObject({ latestId: 'B.R2', title: 'T', firstSeen: NOW, lastSeen: LATER, seenOn: ['manuscript', 'queue-list'], aeByVersion: { 'B.R1': 'Editor, Robin', 'B.R2': 'Editor, Pat' } });
+    let seen = mergeSeen({}, [{ baseId: 'B', latestId: 'B.R2', title: 'T', status: 'Current', aeByVersion: { 'B.R2': 'Editor, Pat' } }], 'xyzj', 'manuscript', NOW);
+    seen = mergeSeen(seen, [{ baseId: 'B', latestId: 'B.R1', title: 'Earlier title', status: 'Earlier', aeByVersion: { 'B.R1': 'Editor, Robin' } }], 'xyzj', 'queue-list', LATER);
+    expect(seen.B).toMatchObject({ latestId: 'B.R2', title: 'T', status: 'Current', firstSeen: NOW, lastSeen: LATER, seenOn: ['manuscript', 'queue-list'], aeByVersion: { 'B.R1': 'Editor, Robin', 'B.R2': 'Editor, Pat' } });
+    seen = mergeSeen(seen, [{ baseId: 'B', latestId: 'B.R3' }], 'xyzj', 'queue-list', LATER);
+    expect(seen.B?.title).toBeUndefined();
+    expect(seen.B?.status).toBeUndefined();
     expect(revisionOf('B')).toBe(0);
     expect(revisionOf('B.R12')).toBe(12);
   });

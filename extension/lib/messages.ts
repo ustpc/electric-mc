@@ -33,6 +33,8 @@ export type Msg =
   // Side panel → background, manuscript database Sheet: check the connection (replies ScriptReply), or queue every Seen manuscript and send.
   | { type: 'sheet-test' }
   | { type: 'sheet-send-all' }
+  | { type: 'sheet-configure'; webAppUrl: string; token: string; discardPending: boolean; previous?: { webAppUrl: string; token: string } }
+  | { type: 'sheet-clear' }
   // Side panel → content script (via tabs.sendMessage)
   | { type: 'reparse' }
   | { type: 'capture' }

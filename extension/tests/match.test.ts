@@ -89,10 +89,18 @@ describe('keywords', () => {
 
 describe('abstractAndKeywords', () => {
   it('reads the whole abstract and the keywords', () => {
-    const long = 'This is a synthetic abstract. '.repeat(30).trim();
+    const long = 'This is a synthetic abstract. '.repeat(100).trim();
     const doc = new JSDOM(`<table><tr><td>Abstract:</td><td>${long}</td></tr><tr><td>Keywords:</td><td>synthetic privacy; made-up systems</td></tr></table>`).window.document;
     const got = abstractAndKeywords(doc);
     expect(got.abstract).toBe(long);
     expect(got.keywords).toBe('synthetic privacy; made-up systems');
+  });
+
+  it('reads long labeled text up to the separate abstract and keyword limits', () => {
+    const abstract = 'Synthetic abstract. '.repeat(350);
+    const keywords = 'synthetic keyword; '.repeat(120);
+    const doc = new JSDOM(`<div><table><tr><th>Abstract:</th><td>${abstract}</td></tr>
+      <tr><th>Author keywords:</th><td>${keywords}</td></tr></table></div>`).window.document;
+    expect(abstractAndKeywords(doc)).toEqual({ abstract: abstract.slice(0, 6000), keywords: keywords.slice(0, 1000) });
   });
 });

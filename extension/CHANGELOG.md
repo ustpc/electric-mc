@@ -2,14 +2,19 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.140 (2026-12-12)
+
+- Pressing Stop, disabling one-button review, or disabling Electric MC for the site cancels a pending co-chair Submit. A submission that already reached MC is final.
+- The optional developer-mode Sheet holds queued rows when developer mode is off. Changing the destination or clearing local data prevents pending rows and connection details from carrying over. The Apps Script grows the grid for new manuscripts and removes stale revision details when a newer revision appears. Existing test installations using a Sheet need the updated `tools/sheets/Code.gs`.
+
 ## 0.0.139 (2026-12-11)
 
 - Manuscript database Sheet, from review of PR #109:
   - The Apps Script widens a new sheet before writing the headers. A new sheet has 26 columns and E-MC sends 27, so the first Test failed. Paste the new `tools/sheets/Code.gs` and deploy a new version.
   - The Apps Script stores text that starts like a formula (`=`, `+`, `-`, `@`) as text.
-  - The abstract and keywords are sent whole. They were cut to 300 characters before.
+  - The details page supplies up to 6,000 characters of abstract and 1,000 characters of keywords. Previously both used 300-character excerpts.
   - Opening an earlier version's page no longer overwrites the latest version's abstract, authors, keywords or type.
-  - The latest decision and the date accepted now come from the manuscript's status when E-MC has no per-version status.
+  - Decision columns require a response date. For the latest version, the manuscript status supplies the decision if the version status is missing.
   - Rows are also queued when E-MC learns a version's dates or editors.
   - A request that finishes after you changed or cleared the connection no longer brings back the old one.
   - The setup steps say to press Save before Allow.

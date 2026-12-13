@@ -2,8 +2,8 @@
 // One row per article, keyed by its manuscript ID (the base ID, without
 // ".R1"); the columns are COLUMNS below. E-MC sends what it reads from MC
 // pages to an Apps Script web app bound to the Sheet (tools/sheets/Code.gs),
-// which adds or updates the row. Cells E-MC has no value for are left as
-// they are, so a partial update never blanks what an earlier page filled.
+// which adds or updates the row. Sparse updates retain values for the same
+// revision. A revision change expires the older revision's details.
 //
 // Columns marked 'ai' need an LLM to fill. They stay empty until the use of
 // AI is approved (ACM peer-review policy, doc/Privacy Policy.md).
@@ -26,6 +26,9 @@ export interface SheetColumn {
 }
 
 export const KEY_HEADER = 'Manuscript ID';
+const VERSION_HEADER = 'Latest version ID';
+/** These values describe a particular revision and expire when a newer revision appears. */
+const REVISION_COLUMNS = ['Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords', 'Status', 'Queue', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers'];
 
 export const COLUMNS: readonly SheetColumn[] = [
   { header: KEY_HEADER, source: 'mc', note: 'Base ID, without the revision; the primary key' },
@@ -64,7 +67,7 @@ export type SheetRow = Record<string, string>;
 
 /**
  * What a manuscript details page adds beyond the Seen entry. The abstract
- * and keywords come whole from the content script (parsers/extract.ts
+ * and keywords come from the content script within their export limits (parsers/extract.ts
  * abstractAndKeywords); `fields` holds only 300-character excerpts.
  */
 export type PageExtras = Pick<ManuscriptDetails, 'id' | 'type' | 'submitted' | 'authors' | 'fields'> & { abstract?: string; keywords?: string };
@@ -126,7 +129,14 @@ export function queueRows(pending: Record<string, SheetRow>, rows: SheetRow[]): 
   const out = { ...pending };
   for (const r of rows) {
     const id = r[KEY_HEADER];
-    if (id) out[id] = { ...out[id], ...r };
+    if (!id) continue;
+    const prior = { ...out[id] };
+    const was = prior[VERSION_HEADER], next = r[VERSION_HEADER];
+    if (was && next && was !== next) {
+      if (revisionOf(next) < revisionOf(was)) continue;
+      for (const column of REVISION_COLUMNS) delete prior[column];
+    }
+    out[id] = { ...prior, ...r };
   }
   return out;
 }
@@ -145,6 +155,12 @@ export interface SheetConfig {
 }
 
 export const SHEET_ORIGINS = ['https://script.google.com/*', 'https://script.googleusercontent.com/*'];
+
+/** Only the test manifest declares the optional Sheet hosts. */
+export function supportsSheet(): boolean {
+  const { optional_host_permissions: origins = [] } = chrome.runtime.getManifest() as { optional_host_permissions?: string[] };
+  return SHEET_ORIGINS.every((origin) => origins.includes(origin));
+}
 
 /** Only a deployed Apps Script web app URL is accepted. */
 export function validWebAppUrl(url: string): boolean {

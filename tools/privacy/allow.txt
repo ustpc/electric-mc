@@ -11,4 +11,5 @@ JOURNAL-2026-0123
 simsong@gmail.com
 onbehalfof@manuscriptcentral.com
 robot@sabinok.com
-opinions@cacm.acm.org
+# A documented organizational mailbox can also appear in local exports.
+public-mailbox opinions@cacm.acm.org

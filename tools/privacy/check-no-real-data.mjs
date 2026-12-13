@@ -59,6 +59,8 @@ export function localSecrets(varDir = join(ROOT, 'var')) {
     const f = String(first ?? '').trim();
     const l = String(last ?? '').trim();
     if (f.length < 3 || l.length < 3) return;
+    // The journal exports this shared role in the same fields as a person's name.
+    if (f.toLowerCase() === 'opinions' && l.toLowerCase() === 'co-chair') return;
     out.names.add(`${f} ${l}`.toLowerCase());
     out.names.add(`${l}, ${f}`.toLowerCase());
   };
@@ -127,12 +129,13 @@ export function scanText(text, allow = new Set(), secrets = null) {
       if (!syntheticNumber(m[2]) && !allow.has(m[1])) problems.push({ line: i + 1, kind: 'manuscript ID outside the synthetic ranges' });
     }
     for (const m of line.matchAll(EMAIL)) {
-      if (!SAFE_EMAIL.test(m[0]) && !allow.has(m[0].toLowerCase())) problems.push({ line: i + 1, kind: 'email address outside example.org' });
+      const e = m[0].toLowerCase();
+      if (!SAFE_EMAIL.test(e) && !allow.has(e) && !allow.has(`public-mailbox ${e}`)) problems.push({ line: i + 1, kind: 'email address outside example.org' });
     }
     if (secrets) {
       const low = line.toLowerCase();
       for (const id of line.match(ID) ?? []) if (secrets.ids.has(id.replace(/\.R\d+$/, ''))) problems.push({ line: i + 1, kind: 'a manuscript ID from var/' });
-      for (const e of low.match(EMAIL) ?? []) if (secrets.emails.has(e)) problems.push({ line: i + 1, kind: 'an email address from var/' });
+      for (const e of low.match(EMAIL) ?? []) if (secrets.emails.has(e) && !allow.has(`public-mailbox ${e}`)) problems.push({ line: i + 1, kind: 'an email address from var/' });
       for (const n of secrets.names) if (low.includes(n)) {
         problems.push({ line: i + 1, kind: 'a person named in var/' });
         break;

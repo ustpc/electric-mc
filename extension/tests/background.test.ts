@@ -7,15 +7,16 @@ import { JSDOM } from 'jsdom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parsePage } from '../parsers';
 import type { Msg } from '../lib/messages';
+import { SHEET_ORIGINS } from '../lib/sheetdb';
 import { fakeChrome, until } from './fakechrome';
 
 vi.mock('wxt/utils/define-background', () => ({ defineBackground: (main: () => void) => main }));
 
 let env: ReturnType<typeof fakeChrome>;
 
-async function boot(permissions: string[] = []) {
+async function boot(permissions: string[] = [], optionalHosts: string[] = []) {
   vi.resetModules();
-  env = fakeChrome({ permissions });
+  env = fakeChrome({ permissions, optional_host_permissions: optionalHosts });
   vi.stubGlobal('chrome', env.chrome);
   const main = (await import('../entrypoints/background')).default as unknown as () => void;
   main();
@@ -23,8 +24,8 @@ async function boot(permissions: string[] = []) {
 
 function send(msg: Msg, tab?: number): Promise<unknown> {
   return new Promise((reply) => {
-    const listener = env.onMessage.listeners[0] as (m: Msg, s: { tab?: { id: number } }, r: (x: unknown) => void) => boolean;
-    const async = listener(msg, tab === undefined ? {} : { tab: { id: tab } }, reply);
+    const listener = env.onMessage.listeners[0] as (m: Msg, s: { url?: string; tab?: { id: number } }, r: (x: unknown) => void) => boolean;
+    const async = listener(msg, tab === undefined ? { url: env.chrome.runtime.getURL('sidepanel.html') } : { tab: { id: tab } }, reply);
     if (!async) setTimeout(() => reply(undefined), 0);
   });
 }
@@ -36,6 +37,21 @@ beforeEach(async () => {
 });
 
 describe('background linkage', () => {
+  it('changes and clears Sheet storage only for commands from the side panel', async () => {
+    env.storage.sync.data.settings = { developer: true };
+    const msg = { type: 'sheet-configure', webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 'synthetic-test-token', discardPending: false } as const;
+    expect(await send(msg)).toMatchObject({ ok: false });
+    await boot([], SHEET_ORIGINS);
+    env.storage.sync.data.settings = { developer: true };
+    expect(await send(msg, 7)).toMatchObject({ ok: false });
+    expect(await send(msg)).toEqual({ ok: true });
+    expect(local().sheetDb).toEqual({ webAppUrl: msg.webAppUrl, token: msg.token });
+    expect(await send({ type: 'sheet-clear' }, 7)).toMatchObject({ ok: false });
+    expect(local().sheetDb).toBeDefined();
+    expect(await send({ type: 'sheet-clear' })).toEqual({ ok: true });
+    expect(local().sheetDb).toBeUndefined();
+    expect(local().sheetPending).toBeUndefined();
+  });
   it('keeps each tab\'s parse and adds the manuscript to Seen', async () => {
     const html = readFileSync(join(__dirname, 'fixtures', 'manuscript.html'), 'utf8');
     const dom = new JSDOM(html, { url: 'https://mc.manuscriptcentral.com/cacm' });
@@ -74,6 +90,7 @@ describe('background linkage', () => {
   });
 
   it('queues manuscript rows for the Sheet in developer mode, and answers the Dashboards tab', async () => {
+    await boot([], SHEET_ORIGINS);
     env.storage.sync.data.settings = { developer: true };
     expect(await send({ type: 'sheet-test' })).toEqual({ ok: false, error: 'No web app URL set' });
     env.storage.local.data.sheetDb = { webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 'secret-secret-secret' };

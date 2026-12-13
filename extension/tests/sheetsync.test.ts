@@ -10,6 +10,7 @@ function deps(store: SheetStore, call: (cfg: SheetConfig, rows: SheetRow[]) => P
     savePending: async (p) => void (store.pending = p),
     saveCfg: async (c) => void (store.cfg = c),
     allowed: async () => allowed,
+    developer: async () => true,
     call,
     now: () => 'NOW',
   };
@@ -54,6 +55,17 @@ describe('sheet sync', () => {
     d = deps({ cfg, pending: { A: row('A') } }, call);
     expect(await flush(d)).toEqual({ sent: 1, left: 1 });
     expect(d.store.pending).toEqual({ A: row('A', { Title: 'newer' }) });
+  });
+
+  it('holds later batches if developer mode is turned off during a request', async () => {
+    let enabled = true;
+    const d = deps({ cfg, pending: { A: row('A'), B: row('B') } }, async () => {
+      enabled = false;
+      return { ok: true };
+    });
+    d.developer = async () => enabled;
+    expect(await flush(d, 1)).toMatchObject({ sent: 1, left: 1, error: 'Developer mode is off' });
+    expect(Object.keys(d.store.pending)).toEqual(['B']);
   });
 
   it('keeps the queue and the error when the script refuses, fails or is not allowed', async () => {
@@ -102,6 +114,8 @@ describe('sheet sync', () => {
       const logs: unknown[] = [];
       const h: SheetHost = {
         ...deps(store, call),
+        replaceConnection: async (cfg) => { store.cfg = cfg; store.pending = {}; },
+        clearConnection: async () => { delete store.cfg; store.pending = {}; },
         developer: async () => dev,
         version: '9.9.9',
         log: async (level, data) => void logs.push([level, data]),
@@ -148,6 +162,54 @@ describe('sheet sync', () => {
       const { h, call } = host(store);
       expect(await sheetSync(h).sendAll({ A: m('A'), B: m('B') })).toEqual({ ok: true, queued: 2, sent: 2, left: 0 });
       expect(call).toHaveBeenCalledTimes(1);
+    });
+
+    it('preserves an unchanged connection and never transfers pending rows to a replacement', async () => {
+      const original = { ...cfg, sentRows: 10, sheetUrl: 'https://docs.google.com/example' };
+      const store: SheetStore = { cfg: original, pending: { A: row('A') } };
+      const { h, call } = host(store);
+      const sync = sheetSync(h);
+      expect(await sync.configure(' ' + cfg.webAppUrl, cfg.token, false)).toEqual({ ok: true });
+      expect(store.cfg).toBe(original);
+      const url = 'https://script.google.com/macros/s/B/exec';
+      expect(await sync.configure(url, cfg.token, false, original)).toEqual({ ok: false, pending: 1 });
+      expect(store.pending.A).toEqual(row('A'));
+      expect(await sync.configure(url, cfg.token, true, original)).toEqual({ ok: true });
+      expect(await sync.configure(cfg.webAppUrl, cfg.token, true, original)).toMatchObject({ ok: false });
+      expect(store).toEqual({ cfg: { webAppUrl: url, token: cfg.token }, pending: {} });
+      await sync.flushNow();
+      expect(call).not.toHaveBeenCalled();
+    });
+
+    it('completes a clear after in-flight writes and stops later batches', async () => {
+      const store: SheetStore = { cfg, pending: Object.fromEntries(Array.from({ length: 101 }, (_, i) => [String(i), row(String(i))])) };
+      let started!: () => void, complete!: () => void;
+      const called = new Promise<void>((resolve) => { started = resolve; });
+      const response = new Promise<void>((resolve) => { complete = resolve; });
+      const call = vi.fn(async () => { started(); await response; return { ok: true } as ScriptReply; });
+      const sync = sheetSync(host(store, call).h);
+      const flushing = sync.flushNow();
+      await called;
+      const clearing = sync.clear();
+      complete();
+      await Promise.all([flushing, clearing]);
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(store).toEqual({ pending: {} });
+    });
+
+    it('holds queued rows and blocks manual requests after developer mode is turned off', async () => {
+      const store: SheetStore = { cfg, pending: {} };
+      const { h, timers, call } = host(store);
+      const sync = sheetSync(h);
+      await sync.queue(['A'], { A: m('A') }, undefined);
+      h.developer = async () => false;
+      timers[0]!();
+      expect((await sync.test()).ok).toBe(false);
+      expect((await sync.sendAll({ B: m('B') })).ok).toBe(false);
+      expect(call).not.toHaveBeenCalled();
+      expect(Object.keys(store.pending)).toEqual(['A']);
+      h.developer = async () => true;
+      expect(await sync.flushNow()).toEqual({ sent: 1, left: 0 });
     });
   });
 });

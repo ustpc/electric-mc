@@ -4,19 +4,22 @@
 //
 // E-MC POSTs {token, key, columns, rows}. Each row is header → value; the
 // row whose key column ("Manuscript ID") matches is updated, or a new row is
-// added. Only the cells E-MC sends are written, so nothing is blanked, and
-// columns you add yourself (or E-MC doesn't know) are left alone. Headers
+// added. Sparse updates preserve earlier values from the same revision.
+// A revision change clears stale revision fields. User columns are preserved. Headers
 // E-MC knows but the sheet lacks are added at the right end.
 
 var SHEET_NAME = 'Manuscripts';
+var VERSION_HEADER = 'Latest version ID';
+var REVISION_COLUMNS = ['Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords', 'Status', 'Queue', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers'];
 
 function doPost(e) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  var lock;
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
     if (!token || body.token !== token) return reply({ ok: false, error: 'Wrong or missing token' });
+    lock = LockService.getScriptLock();
+    lock.waitLock(20000);
     var key = String(body.key || 'Manuscript ID');
     var sheet = manuscriptsSheet(key);
     var headers = ensureHeaders(sheet, [key].concat(body.columns || []));
@@ -33,10 +36,22 @@ function doPost(e) {
       var r;
       if (at < 0) {
         r = sheet.getLastRow() + 1;
+        if (r > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), r - sheet.getMaxRows());
         ids.push(id);
         added++;
       } else {
         r = at + 2;
+        var versionCol = headers.indexOf(VERSION_HEADER);
+        if (versionCol >= 0 && row[VERSION_HEADER]) {
+          var prior = String(sheet.getRange(r, versionCol + 1).getValue() || '');
+          if (prior && prior !== row[VERSION_HEADER]) {
+            if (revisionNumber(row[VERSION_HEADER]) < revisionNumber(prior)) return;
+            REVISION_COLUMNS.forEach(function (h) {
+              var col = headers.indexOf(h);
+              if (col >= 0) sheet.getRange(r, col + 1).clearContent();
+            });
+          }
+        }
         updated++;
       }
       Object.keys(row).forEach(function (h) {
@@ -46,12 +61,18 @@ function doPost(e) {
         sheet.getRange(r, headers.indexOf(h) + 1).setNumberFormat('@').setValue(literal(v));
       });
     });
+    SpreadsheetApp.flush();
     return reply({ ok: true, added: added, updated: updated, columns: headers, sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl() });
   } catch (err) {
     return reply({ ok: false, error: String(err) });
   } finally {
-    lock.releaseLock();
+    if (lock && lock.hasLock()) lock.releaseLock();
   }
+}
+
+function revisionNumber(id) {
+  var match = /\.R(\d+)$/.exec(id);
+  return match ? Number(match[1]) : 0;
 }
 
 function manuscriptsSheet(key) {

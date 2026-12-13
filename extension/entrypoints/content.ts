@@ -4,6 +4,7 @@
 // when MC changes the page in place. Nothing runs on sites switched off.
 
 import { defineContentScript } from 'wxt/utils/define-content-script';
+import { supportsSheet } from '../lib/sheetdb';
 import { openManuscript, singleResultAction, takePending } from '../lib/search';
 import { annotateLogin, findLoginFields, pictureAccountLinks, watchForAutofill } from '../lib/login';
 import { coChairLanding, watchLoginSubmit } from '../lib/landing';
@@ -141,7 +142,7 @@ async function start() {
     if (settings.rewriteTitle && !popup) titles.set(title);
     if (changed || reason !== 'mutation') {
       // Developer mode: the whole abstract and keywords for the manuscript database Sheet (lib/sheetdb.ts).
-      const sheet = settings.developer && r.manuscript ? abstractAndKeywords(document) : undefined;
+      const sheet = settings.developer && r.manuscript && supportsSheet() ? abstractAndKeywords(document) : undefined;
       send({ type: 'parsed', result: r, reason, title, ...(sheet && (sheet.abstract || sheet.keywords) ? { sheet } : {}) });
     }
     if (settings.developer) (overlay ??= new Overlay()).show(r, title);

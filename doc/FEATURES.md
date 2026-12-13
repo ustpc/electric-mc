@@ -188,7 +188,9 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   manuscript you open in MC becomes one row, keyed by its manuscript ID:
   title, type, authors, abstract, keywords, status, revision count,
   submission and decision dates, the date accepted, AEs and more. Rows are
-  only added or updated, never blanked. Build views on other sheets with
+  updated by revision. A new revision clears earlier revision details, and
+  user-defined columns are preserved. Turning developer mode off holds
+  pending rows on the device and stops further sends. Build views on other sheets with
   `QUERY()`. Columns that need AI (summary, topics, suggested section) stay
   empty until AI use is approved; word count isn't collected yet.
 

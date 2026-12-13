@@ -43,8 +43,16 @@ export function mergeSeen(seen: SeenStore, updates: SeenUpdate[], site: string |
     const prev = out[u.baseId];
     const merged: SeenManuscript = { ...(prev ?? { baseId: u.baseId, latestId: u.latestId, site, firstSeen: now, lastSeen: now, seenOn: [] }) };
     const { aeByVersion, latestId, ...rest } = u;
-    for (const [k, v] of Object.entries(rest)) if (v !== undefined && v !== '') (merged as unknown as Record<string, unknown>)[k] = v;
-    if (!prev || revisionOf(latestId) >= revisionOf(prev.latestId)) merged.latestId = latestId;
+    if (!prev || revisionOf(latestId) >= revisionOf(prev.latestId)) {
+      if (prev && latestId !== prev.latestId) {
+        delete merged.title;
+        delete merged.status;
+        delete merged.queue;
+        delete merged.reviewers;
+      }
+      for (const [k, v] of Object.entries(rest)) if (v !== undefined && v !== '') (merged as unknown as Record<string, unknown>)[k] = v;
+      merged.latestId = latestId;
+    }
     if (aeByVersion) merged.aeByVersion = { ...prev?.aeByVersion, ...aeByVersion };
     merged.lastSeen = now;
     if (!merged.seenOn.includes(pageType)) merged.seenOn = [...merged.seenOn, pageType];

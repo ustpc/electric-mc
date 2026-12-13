@@ -7,7 +7,7 @@
 import type { SeenManuscript } from './messages';
 import type { ManuscriptDetails } from '../parsers/types';
 import { makeQueue } from './queue';
-import { KEY_HEADER, queueRows, rowFor, type PageExtras, type ScriptReply, type SheetConfig, type SheetRow } from './sheetdb';
+import { KEY_HEADER, queueRows, rowFor, validWebAppUrl, type PageExtras, type ScriptReply, type SheetConfig, type SheetRow } from './sheetdb';
 
 export interface SheetStore {
   cfg?: SheetConfig;
@@ -20,6 +20,7 @@ export interface SyncDeps {
   saveCfg(cfg: SheetConfig): Promise<void>;
   /** Whether Chrome lets E-MC reach the script (optional host permission). */
   allowed(): Promise<boolean>;
+  developer(): Promise<boolean>;
   call(cfg: SheetConfig, rows: SheetRow[]): Promise<ScriptReply>;
   now(): string;
 }
@@ -45,6 +46,14 @@ export async function enqueue(deps: Pick<SyncDeps, 'load' | 'savePending'>, rows
 
 const same = (a: SheetRow | undefined, b: SheetRow) => !!a && JSON.stringify(a) === JSON.stringify(b);
 
+/** Check the current settings at the point of sending, including between batches. */
+async function send(deps: SyncDeps, cfg: SheetConfig, rows: SheetRow[], current?: () => boolean): Promise<ScriptReply> {
+  if (!(await deps.allowed())) return { ok: false, error: 'Chrome has not allowed E-MC to reach Google Apps Script (Dashboards tab → Allow)' };
+  if (!(await deps.developer())) return { ok: false, error: 'Developer mode is off' };
+  if (current && !current()) return { ok: false, error: 'Sheet connection is changing' };
+  return deps.call(cfg, rows);
+}
+
 /**
  * Record a request's result in the config, but only if the config is still
  * the one the request used: a result must not bring back a connection the
@@ -61,7 +70,7 @@ async function patchCfg(deps: Pick<SyncDeps, 'load' | 'saveCfg'>, used: SheetCon
  * queue only once the script took it, and only if it didn't change while
  * on the way. Stops at the first error, which is kept in the config.
  */
-export async function flush(deps: SyncDeps, chunk = 100): Promise<{ sent: number; left: number; error?: string }> {
+export async function flush(deps: SyncDeps, chunk = 100, current?: () => boolean): Promise<{ sent: number; left: number; error?: string }> {
   let sent = 0;
   for (;;) {
     const s = await deps.load();
@@ -73,15 +82,17 @@ export async function flush(deps: SyncDeps, chunk = 100): Promise<{ sent: number
       await patchCfg(deps, cfg, () => ({ lastError: error }));
       return { sent, left, error };
     };
-    if (!(await deps.allowed())) return fail('Chrome has not allowed E-MC to reach Google Apps Script (Dashboards tab → Allow)');
     let reply: ScriptReply;
     try {
-      reply = await deps.call(cfg, rows);
+      reply = await send(deps, cfg, rows, current);
     } catch (e) {
       return fail(`Could not reach the script: ${String(e)}`);
     }
     if (!reply.ok) return fail(reply.error ?? 'The script refused the rows');
     const after = await deps.load();
+    if (after.cfg?.webAppUrl !== cfg.webAppUrl || after.cfg.token !== cfg.token) {
+      return { sent, left: Object.keys(after.pending).length, error: 'Sheet connection changed' };
+    }
     const pending = { ...after.pending };
     for (const r of rows) if (same(pending[r[KEY_HEADER]!], r)) delete pending[r[KEY_HEADER]!];
     await deps.savePending(pending);
@@ -94,7 +105,8 @@ export async function flush(deps: SyncDeps, chunk = 100): Promise<{ sent: number
 
 /** What the background worker gives the Sheet sync. */
 export interface SheetHost extends SyncDeps {
-  developer(): Promise<boolean>;
+  replaceConnection(cfg: SheetConfig): Promise<void>;
+  clearConnection(): Promise<void>;
   version: string;
   /** Counts and errors only, never row contents. */
   log(level: 'debug' | 'warn', data: { sent: number; left: number; error?: string }): Promise<void>;
@@ -113,12 +125,14 @@ export const SHEET_DELAY_MS = 5000;
 export function sheetSync(host: SheetHost) {
   const q = makeQueue();
   let timer: unknown;
-  const flushNow = () =>
-    q(async () => {
-      const r = await flush(host);
+  let generation = 0;
+  const flushNow = (start = generation) => {
+    return q(async () => {
+      const r = await flush(host, 100, () => start === generation);
       if (r.sent || r.error) await host.log(r.error ? 'warn' : 'debug', { sent: r.sent, left: r.left, error: r.error });
       return r;
     });
+  };
   const schedule = () => {
     if (timer !== undefined) host.clearTimer(timer);
     timer = host.setTimer(() => {
@@ -128,6 +142,28 @@ export function sheetSync(host: SheetHost) {
   };
   return {
     flushNow,
+    clear: () => {
+      generation++;
+      if (timer !== undefined) host.clearTimer(timer);
+      return q(() => host.clearConnection());
+    },
+    configure: (url: string, secret: string, discardPending: boolean, previous?: Pick<SheetConfig, 'webAppUrl' | 'token'>) => {
+      const webAppUrl = url.trim(), token = secret.trim();
+      if (!validWebAppUrl(webAppUrl) || token.length < 16) return Promise.resolve({ ok: false, error: 'Invalid Sheet connection' });
+      if (previous?.webAppUrl !== webAppUrl || previous.token !== token) generation++;
+      return q(async (): Promise<ScriptReply & { pending?: number }> => {
+        if (!(await host.developer())) return { ok: false, error: 'Developer mode is off' };
+        const { cfg, pending } = await host.load();
+        if (cfg?.webAppUrl === webAppUrl && cfg.token === token) return { ok: true };
+        if (cfg?.webAppUrl !== previous?.webAppUrl || cfg?.token !== previous?.token) {
+          return { ok: false, error: 'The saved connection changed. Check the current destination before saving.' };
+        }
+        const count = Object.keys(pending).length;
+        if (count && !discardPending) return { ok: false, pending: count };
+        await host.replaceConnection({ webAppUrl, token });
+        return { ok: true };
+      });
+    },
     /** After a parse: queue the rows of the manuscripts it touched (developer mode, Sheet set up). */
     queue: (ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined) =>
       q(async () => {
@@ -135,24 +171,27 @@ export function sheetSync(host: SheetHost) {
         if (await enqueue(host, rowsFor(ids, seen, page, host.version))) schedule();
       }),
     /** Dashboards tab: does the script answer, with this URL and token? */
-    test: () =>
-      q(async (): Promise<ScriptReply> => {
+    test: () => {
+      const start = generation;
+      return q(async (): Promise<ScriptReply> => {
         const { cfg } = await host.load();
         if (!cfg?.webAppUrl) return { ok: false, error: 'No web app URL set' };
-        if (!(await host.allowed())) return { ok: false, error: 'Chrome has not allowed E-MC to reach Google Apps Script yet' };
         let reply: ScriptReply;
         try {
-          reply = await host.call(cfg, []);
+          reply = await send(host, cfg, [], () => start === generation);
         } catch (e) {
           reply = { ok: false, error: `Could not reach the script: ${String(e)}` };
         }
         await patchCfg(host, cfg, (cur) => ({ sheetUrl: reply.sheetUrl ?? cur.sheetUrl, lastError: reply.ok ? undefined : reply.error }));
         return reply;
-      }),
+      });
+    },
     /** Dashboards tab: queue every Seen manuscript, then send. */
     sendAll: async (seen: Record<string, SeenManuscript>) => {
-      const queued = await q(() => enqueue(host, rowsFor(Object.keys(seen), seen, undefined, host.version)));
-      const r = await flushNow();
+      const start = generation;
+      const queued = await q(async () => (await host.developer()) ? enqueue(host, rowsFor(Object.keys(seen), seen, undefined, host.version)) : null);
+      if (queued === null) return { ok: false, error: 'Developer mode is off' };
+      const r = await flushNow(start);
       return { ok: !r.error, queued, ...r };
     },
   };

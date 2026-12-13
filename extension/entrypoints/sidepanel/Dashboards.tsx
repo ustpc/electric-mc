@@ -5,8 +5,8 @@
 // Rows are sent by the background (lib/sheetsync.ts).
 
 import { useEffect, useState } from 'preact/hooks';
-import { KEY } from '../../lib/messages';
-import { COLUMNS, SHEET_ORIGINS, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetConfig, type SheetRow } from '../../lib/sheetdb';
+import { KEY, type Msg } from '../../lib/messages';
+import { COLUMNS, SHEET_ORIGINS, supportsSheet, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetConfig, type SheetRow } from '../../lib/sheetdb';
 
 const SETUP_URL = 'https://github.com/ustpc/electric-mc/blob/main/tools/sheets/README.md';
 
@@ -34,12 +34,6 @@ function useLocal<T>(key: string, fallback: T): T {
   return v;
 }
 
-/** Whether this build can ask for the Apps Script hosts at all (test builds only). */
-const canAsk = (): boolean => {
-  const asks = (chrome.runtime.getManifest() as { optional_host_permissions?: string[] }).optional_host_permissions;
-  return Array.isArray(asks) && asks.includes(SHEET_ORIGINS[0]!);
-};
-
 export function DashboardsView({ flash }: { flash: (s: string) => void }) {
   const cfg = useLocal<SheetConfig | null>(KEY.sheetDb, null);
   const pending = useLocal<Record<string, SheetRow>>(KEY.sheetPending, {});
@@ -57,8 +51,23 @@ export function DashboardsView({ flash }: { flash: (s: string) => void }) {
   const save = async () => {
     if (!validWebAppUrl(url)) return flash('That is not an Apps Script web app URL (https://script.google.com/…/exec).');
     if (token.trim().length < 16) return flash('Use the long TOKEN you set in the script\'s properties (16 characters or more).');
-    await chrome.storage.local.set({ [KEY.sheetDb]: { ...cfg, webAppUrl: url.trim(), token: token.trim() } satisfies SheetConfig });
-    flash('Saved.');
+    const configure = (discardPending: boolean) => chrome.runtime.sendMessage({
+      type: 'sheet-configure', webAppUrl: url, token, discardPending,
+      previous: cfg ? { webAppUrl: cfg.webAppUrl, token: cfg.token } : undefined,
+    } satisfies Msg) as Promise<ScriptReply & { pending?: number }>;
+    setBusy(true);
+    try {
+      let result = await configure(false);
+      if (result.pending) {
+        if (!window.confirm(`Discard ${result.pending} unsent rows for the previous connection and save this one?`)) return;
+        result = await configure(true);
+      }
+      flash(result.ok ? 'Saved.' : result.error ?? 'Could not save the Sheet connection.');
+    } catch {
+      flash('Could not reach the extension to save the connection.');
+    } finally {
+      setBusy(false);
+    }
   };
   const allow = async () => {
     const ok = await chrome.permissions.request({ origins: SHEET_ORIGINS }).catch(() => false);
@@ -88,7 +97,7 @@ export function DashboardsView({ flash }: { flash: (s: string) => void }) {
           One row per manuscript, keyed by its manuscript ID, updated from the MC pages you open. Build views on other sheets of the same
           spreadsheet (<code>QUERY()</code>, <code>FILTER()</code>). <a href={SETUP_URL} target="_blank" rel="noreferrer">How to set up the Sheet and its script</a>.
         </p>
-        {!canAsk() && <p class="muted">This build can't reach Google Apps Script: the Sheet works in test builds only for now.</p>}
+        {!supportsSheet() && <p class="muted">This build can't reach Google Apps Script: the Sheet works in test builds only for now.</p>}
       </section>
       <section>
         <h2>Connection</h2>
@@ -107,8 +116,8 @@ export function DashboardsView({ flash }: { flash: (s: string) => void }) {
           </label>
         </p>
         <p style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="act" onClick={() => void save()}>Save</button>
-          {canAsk() && !allowed && (
+          <button class="act" disabled={busy || !supportsSheet()} onClick={() => void save()}>Save</button>
+          {supportsSheet() && !allowed && (
             <button class="act" onClick={() => void allow()} title="Chrome asks you to let E-MC reach script.google.com">
               Allow Google Apps Script
             </button>

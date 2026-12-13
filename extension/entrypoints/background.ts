@@ -28,7 +28,7 @@ import type { ParseResult } from '../parsers/types';
 import type { McIdentity } from '../lib/identity';
 import { applyNoteOpToStore, migrateNotes, needsMigration, nowS, type NoteOp, type NotesStore } from '../lib/notes';
 import { bg, isWorkerGone } from '../lib/worker';
-import { SHEET_ORIGINS, callScript, type SheetConfig, type SheetRow } from '../lib/sheetdb';
+import { SHEET_ORIGINS, callScript, supportsSheet, type SheetConfig, type SheetRow } from '../lib/sheetdb';
 import { sheetSync } from '../lib/sheetsync';
 import { applyEic, mergeFlags, mergeSeen, mergeVersion, seenUpdates, type SeenStore } from '../lib/model';
 
@@ -123,16 +123,27 @@ export default defineBackground(() => {
   chrome.tabs.onRemoved.addListener((id) => pdfZoom.closed(id));
   chrome.runtime.onMessage.addListener((msg: Msg, sender, reply) => {
     const tabId = sender.tab?.id;
+    if (msg.type === 'sheet-configure' || msg.type === 'sheet-clear' || msg.type === 'sheet-test' || msg.type === 'sheet-send-all') {
+      if (sender.url?.split(/[?#]/, 1)[0] !== chrome.runtime.getURL('sidepanel.html')) {
+        reply({ ok: false, error: 'Open the extension side panel to change the Sheet connection' });
+        return false;
+      }
+      let action: Promise<unknown>;
+      switch (msg.type) {
+        case 'sheet-clear': action = sheet.clear().then(() => ({ ok: true })); break;
+        case 'sheet-configure': action = sheet.configure(msg.webAppUrl, msg.token, msg.discardPending, msg.previous); break;
+        case 'sheet-test': action = sheet.test(); break;
+        case 'sheet-send-all': action = sheetSendAll(); break;
+      }
+      action.then(reply, (e: unknown) => reply({ ok: false, error: String(e) }));
+      return true;
+    }
     if (msg.type === 'notes') {
       updateNotes(msg.m, msg.op).then(
         () => reply({ ok: true }),
         (e: unknown) => reply({ error: String(e) }),
       );
       return true; // reply comes later
-    }
-    if (msg.type === 'sheet-test' || msg.type === 'sheet-send-all') {
-      (msg.type === 'sheet-test' ? sheet.test() : sheetSendAll()).then(reply, (e: unknown) => reply({ ok: false, error: String(e) }));
-      return true;
     }
     if (msg.type === 'download-all') {
       // Answer at once and report the result to the tab later: a batch can
@@ -402,10 +413,12 @@ const sheet = sheetSync({
   },
   savePending: (p) => chrome.storage.local.set({ [KEY.sheetPending]: p }),
   saveCfg: (cfg) => chrome.storage.local.set({ [KEY.sheetDb]: cfg }),
+  replaceConnection: (cfg) => chrome.storage.local.set({ [KEY.sheetDb]: cfg, [KEY.sheetPending]: {} }),
+  clearConnection: () => chrome.storage.local.remove([KEY.sheetDb, KEY.sheetPending]),
   allowed: () => chrome.permissions.contains({ origins: SHEET_ORIGINS }).catch(() => false),
   call: (cfg, rows) => callScript(cfg, rows),
   now: () => new Date().toISOString(),
-  developer: async () => (await getSettings()).developer,
+  developer: async () => supportsSheet() && (await getSettings()).developer,
   version: chrome.runtime.getManifest().version,
   log: (level, data) => log({ level, source: 'background', event: 'sheet sync', data }),
   setTimer: (fn, ms) => setTimeout(fn, ms),
