@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.144 (2026-12-12)
+
+- Download all shows the worker’s refusal and enables retry when a data erasure is in progress.
+
 ## 0.0.143 (2026-12-12)
 
 - Clear all data waits for earlier page parses before deleting their records. After an interrupted erasure, Settings asks for a fresh confirmation so newer notes and connections survive a restart.
