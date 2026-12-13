@@ -35,6 +35,7 @@ export type Msg =
   | { type: 'sheet-send-all'; destination?: string }
   | { type: 'sheet-configure'; webAppUrl: string; token: string; confirmation?: string; previous?: { webAppUrl: string; token: string; destination?: string } }
   | { type: 'sheet-clear' }
+  | { type: 'clear-all-data' }
   // Side panel → content script (via tabs.sendMessage)
   | { type: 'reparse' }
   | { type: 'capture' }
@@ -240,6 +241,8 @@ export const KEY = {
   probes: 'probes',
   /** The manuscript database Sheet: web app URL, token, last result (lib/sheetdb.ts). Developer mode. */
   sheetDb: 'sheetDb',
+  /** A confirmed erasure to resume on worker restart. Cleared last. */
+  clearPending: 'clearPending',
   /** Opaque local connection ID that content scripts may read without fetching the token. */
   sheetDestination: 'sheetDestination',
   /** Rows waiting to be sent to that Sheet, by manuscript ID (lib/sheetsync.ts). */

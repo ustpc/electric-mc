@@ -101,6 +101,9 @@ describe('text buttons', () => {
     textButtons(document, true);
     expect(btns()).toHaveLength(1);
     expect(btns()[0]?.previousElementSibling?.id).toBe('all');
+    document.body.innerHTML = '<table><tr><td><label for="other">Other</label><input type="checkbox" id="other"></td><td>Invite All</td></tr></table>';
+    expect(textButtons(document, true).buttons).toBe(0);
+    expect(document.getElementById('other')?.hasAttribute('data-emc-textbtn')).toBe(false);
   });
 
   it('finds "Invite All" in the next table cell or inside other markup', () => {
@@ -138,13 +141,13 @@ describe('text buttons', () => {
   it('turns "Save and Send" and "Cancel and Close Window" links into text buttons', () => {
     document.body.innerHTML =
       '<div id="foot"><a href="#" id="send"><img src="/images/icons/check.gif"> Save and Send</a> ' +
-      '<a href="#" id="iconlink"><img src="/images/icons/x.gif"></a> <a href="#" id="cancel">Cancel and Close Window</a></div>';
+      '<a href="/help" id="iconlink"><img src="/images/icons/help.gif" alt="Help"></a> <a href="#" id="cancel">Cancel and Close Window</a></div>';
     const onSend = vi.fn((e: Event) => e.preventDefault());
     document.getElementById('send')!.addEventListener('click', onSend);
     expect(textButtons(document, true).buttons).toBe(2);
     expect(btns().map((b) => b.textContent)).toEqual(['Save and Send', 'Cancel and Close Window']);
     expect(btns()[0]!.hasAttribute('data-primary')).toBe(true);
-    expect(document.getElementById('iconlink')!.hasAttribute('data-emc-textbtn')).toBe(true);
+    expect(document.getElementById('iconlink')!.hasAttribute('data-emc-textbtn')).toBe(false);
     btns()[0]!.click();
     expect(onSend).toHaveBeenCalledTimes(1);
     textButtons(document, true);

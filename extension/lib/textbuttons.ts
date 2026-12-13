@@ -268,7 +268,7 @@ function checkboxButtons(doc: Document): number {
   for (const box of Array.from(doc.querySelectorAll<HTMLInputElement>('input[type=checkbox]'))) {
     if (box.closest('[data-electric-mc]')) continue;
     let found = labelOf(box);
-    if (!found || !spec('checkbox', found.text)) found = labelNear(box);
+    if (!found?.text || (!(found.node instanceof HTMLLabelElement) && !spec('checkbox', found.text))) found = labelNear(box);
     const b = found ? spec('checkbox', found.text) : undefined;
     const label = b?.label;
     if (!found || !label) continue;
@@ -325,21 +325,13 @@ function checkboxButtons(doc: Document): number {
 
 // Links MC draws as a small icon and words ("✓ Save and Send", "☒ Cancel
 // and Close Window" at the foot of its e-mail pages, 0.0.136). The link
-// (and an icon in a link of its own just before it) is hidden, and a text
-// button after it passes a press on to the link.
-
-/** The icon link just before `a`, when MC puts the icon in a link of its own. */
-function iconBefore(a: HTMLElement): HTMLElement | null {
-  let p = a.previousSibling;
-  while (p && p.nodeType === Node.TEXT_NODE && !words(p.textContent)) p = p.previousSibling;
-  return p instanceof HTMLAnchorElement && !words(p.textContent) && p.querySelector('img') ? p : null;
-}
+// is hidden, and the text button passes a press on to that same link.
+// A separate icon link keeps its own action and remains available.
 
 function unmarkLink(a: HTMLElement): void {
   a.removeAttribute(MARK);
   const next = a.nextElementSibling;
   if (next instanceof HTMLElement && next.getAttribute('data-electric-mc') === KIND) next.remove();
-  iconBefore(a)?.removeAttribute(MARK);
 }
 
 /** Give each known icon-and-words link its text button. Returns how many have one. */
@@ -374,7 +366,6 @@ function linkButtons(doc: Document): number {
     if (btn.textContent !== b.label) btn.textContent = b.label;
     btn.toggleAttribute('data-primary', !!b.primary);
     a.setAttribute(MARK, 'link');
-    iconBefore(a)?.setAttribute(MARK, 'icon');
     n++;
   }
   return n;

@@ -32,12 +32,13 @@ const RECOMMEND = PAGE.replace('<a href="#">PDF</a>', `<table><tr><td><b>Co-Chai
   <tr><td><textarea name="T1_REVIEWER_COMMENTS_TO_AUTHOR"></textarea></td></tr>
   <tr><td><a href="#" id="submit">Submit</a></td></tr></table>`);
 
-const context = await chromium.launchPersistentContext(profile, {
+const launch = () => chromium.launchPersistentContext(profile, {
   headless: true,
   channel: 'chromium',
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
   args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
 });
+let context = await launch();
 let failed = false;
 try {
   await context.route('https://*.manuscriptcentral.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: r.request().url().includes('?pending') ? RECOMMEND : PAGE }));
@@ -102,6 +103,60 @@ try {
     console.log(`page-check: ${action}, Submit count ${result.submits}`);
     await page.close();
   }
+
+  // Hold a database upgrade open so the panel closes before erasure finishes.
+  const panel = await context.newPage();
+  await panel.goto(new URL('sidepanel.html', worker.url()).href);
+  const blocker = await worker.evaluateHandle(async () => {
+    const open = indexedDB.open('electric-mc', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('keys', { keyPath: 'email' });
+    const db = await new Promise((ok, fail) => { open.onsuccess = () => ok(open.result); open.onerror = () => fail(open.error); });
+    const tx = db.transaction('keys', 'readwrite');
+    tx.objectStore('keys').put({ email: 'example@example.org' });
+    await new Promise((ok, fail) => { tx.oncomplete = ok; tx.onabort = () => fail(tx.error); });
+    const upgrade = indexedDB.open('electric-mc', 2);
+    upgrade.onsuccess = () => upgrade.result.close();
+    await new Promise((ok, fail) => { upgrade.onblocked = ok; upgrade.onerror = () => fail(upgrade.error); });
+    await chrome.storage.local.set({ notes: {}, sheetPending: {} });
+    await chrome.storage.session.set({ 'tab:123': {}, 'dljob:123': {} });
+    return db;
+  });
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
+  panel.once('dialog', (dialog) => dialog.accept());
+  await panel.getByRole('button', { name: 'Clear all data', exact: true }).click();
+  await panel.waitForFunction(async () => (await chrome.storage.local.get('clearPending')).clearPending);
+  await panel.close();
+  await blocker.evaluate((db) => db.close());
+  const cleared = await worker.evaluate(async () => {
+    const deadline = Date.now() + 10_000;
+    while ((await chrome.storage.local.get('clearPending')).clearPending) {
+      if (Date.now() > deadline) throw new Error('Worker did not finish the confirmed erasure');
+      await new Promise((ok) => setTimeout(ok, 50));
+    }
+    const count = await new Promise((ok, fail) => {
+      const open = indexedDB.open('electric-mc');
+      open.onerror = () => fail(open.error);
+      open.onsuccess = () => {
+        const req = open.result.transaction('keys').objectStore('keys').count();
+        req.onsuccess = () => { open.result.close(); ok(req.result); };
+        req.onerror = () => fail(req.error);
+      };
+    });
+    return { count, local: await chrome.storage.local.get(['notes', 'seen', 'sheetPending']), session: await chrome.storage.session.get(['tab:123', 'dljob:123']),
+      settingsKept: !!(await chrome.storage.sync.get('settings')).settings };
+  });
+  assert.deepEqual(cleared, { count: 0, local: {}, session: {}, settingsKept: true });
+  console.log('page-check: confirmed erasure finished after the panel closed');
+
+  const panelUrl = panel.url();
+  await worker.evaluate(() => chrome.storage.local.set({ clearPending: true, notes: {} }));
+  await context.close();
+  context = await launch();
+  const reopened = await context.newPage();
+  await reopened.goto(panelUrl);
+  await reopened.evaluate(() => chrome.runtime.sendMessage({ type: 'ping' }).catch(() => {}));
+  await reopened.waitForFunction(async () => !Object.keys(await chrome.storage.local.get(['clearPending', 'notes'])).length);
+  console.log('page-check: worker restart resumed an interrupted erasure');
 } finally {
   await context.close();
   rmSync(profile, { recursive: true, force: true });

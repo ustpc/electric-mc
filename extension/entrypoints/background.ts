@@ -5,7 +5,9 @@
 // other's updates.
 
 import { pageAfterInstall } from '../lib/whatsnew';
-import { downloadDir } from '../lib/downloaddir';
+import { forgetKeys } from '../lib/notesClient';
+import { forgetTeamFile } from '../lib/teamStore';
+import { downloadDir, forgetDownloadDir } from '../lib/downloaddir';
 import { WEBSITE_URL } from '../lib/releasefeed';
 import { runDownloadAll, saveToDownloads, startDownloadAll, handToFolder } from '../lib/savepdfs';
 import { PdfTabs } from '../lib/pdftabs';
@@ -13,7 +15,7 @@ import type { DownloadResult } from '../lib/bulkdownload';
 import { defineBackground } from 'wxt/utils/define-background';
 import { appendCapped, type LogEntry } from '../lib/log';
 import { PdfZoom } from '../lib/pdfzoom';
-import { KEY, SETTINGS_AREA, getSettings, isEnabledFor, panelEnabledFor, panelOptionsFor, setHostEnabled, type Msg, type SeenManuscript } from '../lib/messages';
+import { KEY, LOCAL_DATA_KEYS, SETTINGS_AREA, getSettings, isEnabledFor, panelEnabledFor, panelOptionsFor, setHostEnabled, type Msg, type SeenManuscript } from '../lib/messages';
 import type { VersionInfo } from '../lib/milestones';
 import { pruneSeen } from '../lib/seen';
 import { closeLiveLog, liveLog, liveLogPage } from '../lib/livelog';
@@ -52,7 +54,7 @@ export default defineBackground(() => {
   // sites never show it.
   chrome.sidePanel.setOptions({ enabled: false }).catch(() => {});
   // No alarms permission, so old data is pruned when the worker starts, at most daily.
-  bg(pruneOld());
+  bg(chrome.storage.local.get(KEY.clearPending).then((v) => v[KEY.clearPending] ? clearAllData() : pruneOld()));
   bg(chrome.tabs.query({}).then((tabs) => tabs.forEach((t) => t.id !== undefined && bg(refreshTab(t.id)))));
 
   chrome.runtime.onInstalled.addListener((d) => {
@@ -123,13 +125,14 @@ export default defineBackground(() => {
   chrome.tabs.onRemoved.addListener((id) => pdfZoom.closed(id));
   chrome.runtime.onMessage.addListener((msg: Msg, sender, reply) => {
     const tabId = sender.tab?.id;
-    if (msg.type === 'sheet-configure' || msg.type === 'sheet-clear' || msg.type === 'sheet-test' || msg.type === 'sheet-send-all') {
+    if (msg.type === 'clear-all-data' || msg.type === 'sheet-configure' || msg.type === 'sheet-clear' || msg.type === 'sheet-test' || msg.type === 'sheet-send-all') {
       if (sender.url?.split(/[?#]/, 1)[0] !== chrome.runtime.getURL('sidepanel.html')) {
-        reply({ ok: false, error: 'Open the extension side panel to change the Sheet connection' });
+        reply({ ok: false, error: 'Open the extension side panel to use this control' });
         return false;
       }
       let action: Promise<unknown>;
       switch (msg.type) {
+        case 'clear-all-data': action = clearAllData().then(() => ({ ok: true })); break;
         case 'sheet-clear': action = sheet.clear().then(() => ({ ok: true })); break;
         case 'sheet-configure': action = sheet.configure(msg.webAppUrl, msg.token, msg.confirmation, msg.previous); break;
         case 'sheet-test': action = sheet.test(); break;
@@ -424,6 +427,28 @@ const sheet = sheetSync({
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
 });
+
+let clearing: Promise<void> | undefined;
+
+/** Complete a confirmed erasure even if the side panel closes or the worker restarts. */
+function clearAllData(): Promise<void> {
+  clearing ??= (async () => {
+    await chrome.storage.local.set({ [KEY.clearPending]: true });
+    const sheetKeys: string[] = [KEY.sheetDb, KEY.sheetPending, KEY.sheetDestination];
+    const results = await Promise.allSettled([
+      sheet.clear(),
+      serial(() => chrome.storage.local.remove(LOCAL_DATA_KEYS.filter((key) => !sheetKeys.includes(key) && key !== KEY.log))),
+      chrome.storage.session.get(null).then((data) => chrome.storage.session.remove(Object.keys(data).filter((key) => key.startsWith('tab:') || key.startsWith('dljob:')))),
+      forgetKeys(), forgetTeamFile(), forgetDownloadDir(),
+    ]);
+    // A finishing Sheet request may have logged its result while the other stores cleared.
+    await logQueue(() => chrome.storage.local.remove(KEY.log));
+    const failure = results.find((r) => r.status === 'rejected');
+    if (failure) throw failure.reason;
+    await chrome.storage.local.remove(KEY.clearPending);
+  })().finally(() => { clearing = undefined; });
+  return clearing;
+}
 
 async function sheetSendAll(destination?: string) {
   const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};

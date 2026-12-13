@@ -9,14 +9,13 @@ import { WEBSITE_URL, WHATS_NEW_URL, RELEASE_NOTES_URL } from '../../lib/release
 import { render } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { buildExport, type Level, type LogEntry } from '../../lib/log';
-import { DEFAULT_SETTINGS, KEY, LOCAL_DATA_KEYS, SETTINGS_AREA, getSettings, isEnabledFor, panelEnabledFor, saveSettings, setHostEnabled, type CaptureReply, type Msg, type SeenManuscript, type Settings } from '../../lib/messages';
+import { DEFAULT_SETTINGS, KEY, SETTINGS_AREA, getSettings, isEnabledFor, panelEnabledFor, saveSettings, setHostEnabled, type CaptureReply, type Msg, type SeenManuscript, type Settings } from '../../lib/messages';
 import { FONT_CHOICES, MC_FONT_PX } from '../../lib/restyle';
 import type { ParseResult } from '../../parsers/types';
 import { filterSeen } from '../../lib/seen';
 import { canDelete, canEdit, nowS, sessionNote, titleHash, type Note, type NoteOp, type NotesStore } from '../../lib/notes';
 import { authorLabel, mcName, type McIdentity } from '../../lib/identity';
-import { banKey, deleteNote, forgetKeys, listNotes, myKeyId, putNote, type Me } from '../../lib/notesClient';
-import { forgetTeamFile } from '../../lib/teamStore';
+import { banKey, deleteNote, listNotes, myKeyId, putNote, type Me } from '../../lib/notesClient';
 import { downloadDir, forgetDownloadDir, pickDownloadDir } from '../../lib/downloaddir';
 import type { KnownRoles } from '../../lib/roles';
 import { eicSummary, waitsForEic, type EicItem } from '../../lib/recommend';
@@ -810,14 +809,8 @@ function summary(d: unknown): string {
  */
 async function clearAllData() {
   if (!window.confirm('Clear all Electric MC data in this browser: the Seen list, your notes, the To EIC list, the roles and flags learned, who is logged in, the log, AE assignment counts, the Opinions roster, the AE profiles, the team database, the AE menu config, the manuscript database Sheet settings and unsent rows, the activity times and this browser\'s note-signing keys (a new key is made the next time you post)? Your settings are kept. This cannot be undone.')) return;
-  const cleared = (await chrome.runtime.sendMessage({ type: 'sheet-clear' } satisfies Msg)) as { ok: boolean; error?: string } | undefined;
-  if (!cleared?.ok) throw new Error(cleared?.error ?? 'Could not clear the Sheet connection');
-  await chrome.storage.local.remove(LOCAL_DATA_KEYS.filter((key) => key !== KEY.sheetDb && key !== KEY.sheetPending && key !== KEY.sheetDestination));
-  const session = await chrome.storage.session.get(null);
-  await chrome.storage.session.remove(Object.keys(session).filter((k) => k.startsWith('tab:') || k.startsWith('dljob:')));
-  await forgetKeys().catch(() => {});
-  await forgetTeamFile().catch(() => {});
-  await forgetDownloadDir().catch(() => {});
+  const cleared = (await chrome.runtime.sendMessage({ type: 'clear-all-data' } satisfies Msg)) as { ok: boolean; error?: string } | undefined;
+  if (!cleared?.ok) throw new Error(cleared?.error ?? 'Could not finish clearing local data');
 }
 
 /** Where "Download all submissions" saves PDFs (lib/downloaddir.ts): Downloads unless a folder was picked. */
@@ -842,7 +835,7 @@ function DownloadDirSetting({ flash }: { flash: (s: string) => void }) {
       {dir && (
         <>
           {' '}
-          <button class="act" onClick={() => void forgetDownloadDir().then(() => { setDir(null); flash('Submissions will be saved in Downloads'); })}>Use Downloads</button>
+          <button class="act" onClick={() => void forgetDownloadDir().then(() => { setDir(null); flash('Submissions will be saved in Downloads'); }, (e: unknown) => flash(`Could not forget the folder: ${String(e)}`))}>Use Downloads</button>
         </>
       )}
     </p>

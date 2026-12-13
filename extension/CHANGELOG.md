@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.0.142 (2026-12-12)
+
+- Clear all data finishes in the background after confirmation, including when Settings closes. An interrupted erasure resumes when the worker restarts.
+- Text buttons preserve independently labelled checkboxes and adjacent image links. A parse takes its Sheet destination from the last observed local connection before reading the page.
+
 ## 0.0.141 (2026-12-12)
 
 - Opening a page with Electric MC disabled clears a saved one-button run. Invite All honors the checkbox named by its label.

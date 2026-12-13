@@ -6,6 +6,8 @@
 // Only extension pages can use it: the side panel picks the folder and the
 // bundled savepdfs page writes into it.
 
+import { eraseStoredData } from './erase';
+
 export type DirHandle = {
   name: string;
   kind: 'directory';
@@ -63,8 +65,7 @@ export async function pickDownloadDir(win: Window = window): Promise<string | nu
 
 /** Back to the Downloads folder (also part of Clear all data). */
 export async function forgetDownloadDir(): Promise<void> {
-  if (typeof indexedDB === 'undefined') return;
-  await store('readwrite', (s) => s.delete(KEY));
+  await eraseStoredData(DB, 'handles', KEY);
 }
 
 /** A safe file name for a manuscript's PDF. */

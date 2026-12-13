@@ -113,6 +113,16 @@ async function start() {
   startFeatures(features, { doc: document, clicks, current: live }, send);
   const watched = watchedKeys(features);
   deliverStored(features, await stored(watched), null, send);
+  // The public ID can be observed without exposing a Sheet token to this script.
+  // Subscribe before the initial read so a later storage change always wins.
+  let sheetDestination: string | null | undefined = null;
+  if (supportsSheet()) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes[KEY.sheetDestination]) sheetDestination = changes[KEY.sheetDestination]!.newValue as string | undefined;
+    });
+    const initial = await chrome.storage.local.get(KEY.sheetDestination).catch(() => null);
+    if (sheetDestination === null && initial) sheetDestination = initial[KEY.sheetDestination] as string | undefined;
+  }
   const run = (reason: string) => {
     // After the extension is reloaded, this copy keeps running in open tabs
     // until they are reloaded. Stop it so it can't fight the new version.
@@ -124,15 +134,8 @@ async function start() {
     if (!enabled()) return;
     // Capture the destination before parsing. A delayed message may only enqueue
     // for this connection, even across a background worker restart.
-    const destination = settings.developer && supportsSheet()
-      ? chrome.storage.local.get(KEY.sheetDestination).then((v) => v[KEY.sheetDestination] as string | undefined, () => null)
-      : null;
-    const sendForPage = (msg: Msg) => {
-      if (msg.type === 'parsed' || msg.type === 'version-info') {
-        if (destination) void destination.then((id) => send({ ...msg, destination: id }));
-        else send({ ...msg, destination: null });
-      } else send(msg);
-    };
+    const destination = settings.developer ? sheetDestination : null;
+    const sendForPage = (msg: Msg) => send(msg.type === 'parsed' || msg.type === 'version-info' ? { ...msg, destination } : msg);
     let r: ParseResult;
     try {
       r = parsePage(document, location.href, { idPattern: settings.idPattern });
