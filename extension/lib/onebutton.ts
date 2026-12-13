@@ -49,6 +49,7 @@ export interface RunState {
 const RUN_MS = 2 * 60 * 60_000;
 const UI = 'one-button';
 const BANNER = 'one-button-banner';
+const pendingSubmit = new WeakMap<Document, ReturnType<typeof setTimeout>>();
 
 // ---------- storage ----------
 
@@ -62,7 +63,15 @@ export function readRun(doc: Document): RunState | null {
 }
 
 export function writeRun(doc: Document, s: RunState | null): void {
+  clearTimeout(pendingSubmit.get(doc));
+  pendingSubmit.delete(doc);
   tabSet(doc, 'oneButton', s);
+}
+
+/** Stop all work in this document, including a queued co-chair Submit. */
+export function cancelRun(doc: Document): void {
+  writeRun(doc, null);
+  hideBanner(doc);
 }
 
 /** Note that the PDF was opened on this visit to manuscript `id`. */
@@ -348,6 +357,8 @@ export interface Page {
 export interface Hooks {
   openBySearch: (id: string) => boolean;
   log: (event: string, data?: unknown) => void;
+  /** Read the live page again; null when the feature or site is off. */
+  currentPage: () => Page | null;
 }
 
 /** Start: pick the person's own AE and press Assign. Returns why not, or null. */
@@ -397,9 +408,8 @@ export function stepRun(doc: Document, page: Page, aeName: string | undefined, h
   const s = readRun(doc);
   if (!s) return;
   const cancel = () => {
-    writeRun(doc, null);
+    cancelRun(doc);
     hooks.log('one-button review cancelled', { step: s.step });
-    hideBanner(doc);
   };
   const next = (step: Step, extra: Partial<RunState> = {}) => {
     const n: RunState = { ...s, ...extra, step, tries: 0 };
@@ -456,7 +466,17 @@ export function stepRun(doc: Document, page: Page, aeName: string | undefined, h
         pageClick(same);
         next('cc-sent');
         // Let MC's own handlers see the choice and text before Submit.
-        setTimeout(() => pageClick(submit), 600);
+        pendingSubmit.set(doc, setTimeout(() => {
+          pendingSubmit.delete(doc);
+          const run = readRun(doc);
+          if (!run || run.id !== s.id || run.at !== s.at || run.step !== 'cc-sent') return;
+          const live = hooks.currentPage();
+          if (!live) return cancelRun(doc);
+          if (!live.isDetails || live.manuscript !== run.id || !submit.isConnected || recommendSubmit(doc, 'cc') !== submit) {
+            return stopRun(doc, run, 'the manuscript or co-chair form changed before Submit. Check the page and submit by hand.', hooks);
+          }
+          pageClick(submit);
+        }, 600));
         return;
       }
       if ((s.tries ?? 0) >= 3) return stopRun(doc, s, `couldn't find the Recommends form with its choices (${formCounts(doc, role)}).`, hooks);

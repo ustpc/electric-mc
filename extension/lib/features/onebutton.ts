@@ -7,10 +7,11 @@ import { isRecommendationSubmit } from '../advance';
 import { readIdentity } from '../identity';
 import { currentPage } from '../mcpage';
 import { KEY } from '../messages';
-import { addControls, forgetPdfUnless, isPdfLink, noteAeSubmit, notePdfViewed, pdfViewed, readRun, refreshControls, showBanner, startRun, stepRun, type Hooks } from '../onebutton';
+import { addControls, cancelRun, forgetPdfUnless, isPdfLink, noteAeSubmit, notePdfViewed, pdfViewed, readRun, refreshControls, showBanner, startRun, stepRun, type Hooks } from '../onebutton';
 import { openManuscript } from '../search';
 import { findAeSelect } from '../aeload';
 import { rolesIn as editorBlock } from '../../parsers/dom';
+import { parsePage } from '../../parsers';
 import type { Feature, PageContext } from './feature';
 
 const removeControls = (doc: Document) => doc.querySelector('[data-electric-mc="one-button"]')?.remove();
@@ -20,6 +21,12 @@ export function oneButtonReject(): Feature {
   const hooks = (ctx: PageContext): Hooks => ({
     openBySearch: (id: string) => openManuscript(ctx.doc, id),
     log: (event: string, data?: unknown) => ctx.send({ type: 'log', level: 'info', event, data }),
+    currentPage: () => {
+      const live = latest();
+      if (!live?.settings.oneButtonReject || live.doc !== ctx.doc) return null;
+      const r = parsePage(live.doc, live.doc.location.href, { idPattern: live.settings.idPattern });
+      return { manuscript: r.manuscript?.id, isDetails: r.pageType === 'manuscript' };
+    },
   });
 
   // Why the controls aren't on this page, said once per page and reason (in
@@ -74,7 +81,11 @@ export function oneButtonReject(): Feature {
     },
     onPage(ctx) {
       const { doc, result: r, settings, reason } = ctx;
-      if (!settings.oneButtonReject) removeControls(doc);
+      if (!settings.oneButtonReject) {
+        cancelRun(doc);
+        removeControls(doc);
+        return;
+      }
       if (reason !== 'load') {
         if (settings.oneButtonReject && r.pageType === 'manuscript') add(ctx);
         return;
@@ -82,7 +93,6 @@ export function oneButtonReject(): Feature {
       const id = r.pageType === 'manuscript' ? r.manuscript?.id : undefined;
       if (!readRun(doc)) forgetPdfUnless(doc, id);
       // A popup MC opens (an e-mail window) inherits this tab's sessionStorage; leave it alone.
-      if (!settings.oneButtonReject) return;
       if (doc.defaultView?.opener) return skip(ctx, 'this window was opened by another (a popup)');
       const step = () => stepRun(doc, { manuscript: id, isDetails: r.pageType === 'manuscript' }, editorBlock(doc.body).get('ae'), hooks(ctx));
       // On a slow connection E-MC can start before MC's page has finished
@@ -99,6 +109,7 @@ export function oneButtonReject(): Feature {
       if (r.pageType === 'manuscript') add(ctx);
     },
     off(doc) {
+      cancelRun(doc);
       removeControls(doc);
     },
   };

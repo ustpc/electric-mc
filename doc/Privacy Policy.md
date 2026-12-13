@@ -227,6 +227,28 @@ page is read or kept for that. The times of your last activity, last
 keepalive and last answered keepalive are kept in `chrome.storage.local`; Clear all data
 removes them. Nothing is sent anywhere but MC.
 
+**Manuscript database Sheet** (extension 0.0.138; test builds, developer
+mode only, off until you set it up). In the side panel's Dashboards tab you
+can give E-MC the address of a Google Apps Script web app bound to a Google
+Sheet you own (tools/sheets/ in the repository) and a token you chose. E-MC
+then sends that script, for every manuscript the MC pages you open show, one
+row keyed by the manuscript ID: its ID, version, journal, title, type,
+authors, abstract, keywords, status, queue, submission and decision dates,
+handling AE and AEs of earlier versions, co-chair, number of reviewers, and
+when E-MC saw it. This is submission data: it lands in that Google Sheet,
+under your Google account and your organization's Google Workspace terms, and
+anyone you share the Sheet with can read it. Choose the Sheet's sharing
+accordingly. Nothing is sent until you press **Allow Google Apps Script**
+(Chrome asks for access to script.google.com and
+script.googleusercontent.com, an optional permission in test builds only) and
+save a web app address. The request carries your Google cookies for those two
+hosts, as any visit to the script would. Rows waiting to be sent, the
+address and the token are kept in `chrome.storage.local`; Clear all data
+removes them, not the Sheet. The log records only how many rows were sent and
+any error, never row contents. No AI is used: the Summary, Topics and
+Suggested section columns stay empty until the use of AI on submissions is
+approved (section 8). The store build has no access to Google at all.
+
 Details: [Technical Stack and Architecture.md](planning/Technical%20Stack%20and%20Architecture.md)
 sections 2 and 6.
 
@@ -438,6 +460,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-11 | Added the manuscript database Sheet (0.0.138): developer mode in test builds only, sends one row per manuscript to an Apps Script web app the person sets up; optional script.google.com permission; AI columns left empty. |
 | 2026-12-07 | Documented Download all submissions (0.0.120): where PDFs go, that Clear all data doesn't delete them, the folder handle in IndexedDB and the short-lived job in session storage (from Copilot's review of PR #105). |
 | 2026-12-05 | One-button reject renamed one-button review (0.0.125); during a run the tab's sessionStorage also keeps MC's label for the recommendation you picked, so the co-chair recommendation can match it. |
 | 2026-12-04 | Added a local screenshot viewer to the public website; no analytics, storage, third-party code or extension/MC access. |

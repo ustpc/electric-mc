@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buttonFontPx, buttonName, textButtons } from '../lib/textbuttons';
+import { TEXT_BUTTONS, buttonFontPx, buttonName, textButtons } from '../lib/textbuttons';
 
 const btns = () => Array.from(document.querySelectorAll<HTMLElement>('[data-electric-mc="textbtn"]'));
 
@@ -94,5 +94,62 @@ describe('text buttons', () => {
     textButtons(document, true);
     expect(btns().map((b) => b.textContent)).toEqual(['☐ Invite All']);
     expect(document.querySelector('label[for]')!.hasAttribute('data-emc-textbtn-text')).toBe(true);
+  });
+
+  it('finds "Invite All" in the next table cell or inside other markup', () => {
+    document.body.innerHTML =
+      '<table><tr id="row"><td><input type="checkbox" name="EN_MASSE_X"></td><td>&nbsp;<font><b>Invite All</b></font></td>' +
+      '<td><img src="/images/en_US/buttons/save.gif"></td></tr>' +
+      '<tr><td><input type="checkbox" name="r1"></td><td><input type="checkbox" name="r2"></td><td>Invite All</td></tr></table>';
+    // r1 is passed over: r2 stands between it and the words, which are r2's.
+    expect(textButtons(document, true).buttons).toBe(3);
+    expect(btns().map((b) => b.textContent)).toEqual(['☐ Invite All', 'Save', '☐ Invite All']);
+    expect(document.querySelector('[name=r1]')!.hasAttribute('data-emc-textbtn')).toBe(false);
+    expect(document.querySelectorAll('[data-emc-textbtn-text]')).toHaveLength(2);
+    textButtons(document, true);
+    expect(btns()).toHaveLength(3);
+    expect(document.querySelectorAll('[data-emc-textbtn-text]')).toHaveLength(2);
+    textButtons(document, false);
+    expect(document.querySelector('[data-emc-textbtn-text]')).toBeNull();
+    expect(document.getElementById('row')!.textContent).toContain('Invite All');
+  });
+
+  it('follows a link whose words change after its button was made', () => {
+    document.body.innerHTML = '<a href="#" id="l">Cancel and Close Window</a>';
+    textButtons(document, true);
+    expect(btns().map((b) => b.textContent)).toEqual(['Cancel and Close Window']);
+    document.getElementById('l')!.textContent = 'Save and Send';
+    textButtons(document, true);
+    expect(btns().map((b) => b.textContent)).toEqual(['Save and Send']);
+    expect(btns()[0]!.hasAttribute('data-primary')).toBe(true);
+    document.getElementById('l')!.textContent = 'Something else';
+    textButtons(document, true);
+    expect(btns()).toHaveLength(0);
+    expect(document.getElementById('l')!.hasAttribute('data-emc-textbtn')).toBe(false);
+  });
+
+  it('turns "Save and Send" and "Cancel and Close Window" links into text buttons', () => {
+    document.body.innerHTML =
+      '<div id="foot"><a href="#" id="send"><img src="/images/icons/check.gif"> Save and Send</a> ' +
+      '<a href="#" id="iconlink"><img src="/images/icons/x.gif"></a> <a href="#" id="cancel">Cancel and Close Window</a></div>';
+    const onSend = vi.fn((e: Event) => e.preventDefault());
+    document.getElementById('send')!.addEventListener('click', onSend);
+    expect(textButtons(document, true).buttons).toBe(2);
+    expect(btns().map((b) => b.textContent)).toEqual(['Save and Send', 'Cancel and Close Window']);
+    expect(btns()[0]!.hasAttribute('data-primary')).toBe(true);
+    expect(document.getElementById('iconlink')!.hasAttribute('data-emc-textbtn')).toBe(true);
+    btns()[0]!.click();
+    expect(onSend).toHaveBeenCalledTimes(1);
+    textButtons(document, true);
+    expect(btns()).toHaveLength(2);
+    textButtons(document, false);
+    expect(btns()).toHaveLength(0);
+    expect(document.querySelectorAll('[data-emc-textbtn]')).toHaveLength(0);
+  });
+
+  it('has one table entry per control, with no duplicates', () => {
+    const keys = TEXT_BUTTONS.map((b) => `${b.kind}:${b.match}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const b of TEXT_BUTTONS) if (b.kind !== 'image') expect(b.match).toBe(b.match.toLowerCase());
   });
 });

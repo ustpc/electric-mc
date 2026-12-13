@@ -33,6 +33,10 @@ export default defineConfig({
     // Test builds may also write a live log file through tools/log-host.
     permissions: ['storage', 'sidePanel', 'downloads', 'tabs', 'contextMenus', ...(STORE ? [] : ['nativeMessaging', 'declarativeNetRequestWithHostAccess'])],
     host_permissions: ['https://*.manuscriptcentral.com/*'],
+    // Test builds only: the manuscript database Sheet (developer mode, lib/sheetdb.ts)
+    // writes through an Apps Script web app. Optional: Chrome asks when the
+    // person presses Allow in the Dashboards tab, never at install.
+    ...(STORE ? {} : { optional_host_permissions: ['https://script.google.com/*', 'https://script.googleusercontent.com/*'] }),
     // The project's website (the store listing points there too).
     homepage_url: 'https://ustpc.github.io/electric-mc/',
     icons: { 16: 'icon/16.png', 32: 'icon/32.png', 48: 'icon/48.png', 128: 'icon/128.png' },

@@ -1,0 +1,93 @@
+// Electric MC manuscript database: the Apps Script web app that E-MC writes to.
+// Paste this into Extensions → Apps Script of the Google Sheet, set the
+// TOKEN script property, and deploy as a web app (see README.md here).
+//
+// E-MC POSTs {token, key, columns, rows}. Each row is header → value; the
+// row whose key column ("Manuscript ID") matches is updated, or a new row is
+// added. Only the cells E-MC sends are written, so nothing is blanked, and
+// columns you add yourself (or E-MC doesn't know) are left alone. Headers
+// E-MC knows but the sheet lacks are added at the right end.
+
+var SHEET_NAME = 'Manuscripts';
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
+    if (!token || body.token !== token) return reply({ ok: false, error: 'Wrong or missing token' });
+    var key = String(body.key || 'Manuscript ID');
+    var sheet = manuscriptsSheet(key);
+    var headers = ensureHeaders(sheet, [key].concat(body.columns || []));
+    var keyCol = headers.indexOf(key);
+    var last = sheet.getLastRow();
+    var ids = last > 1 ? sheet.getRange(2, keyCol + 1, last - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+    var added = 0, updated = 0;
+    (body.rows || []).forEach(function (row) {
+      var id = String(row[key] || '');
+      if (!id) return;
+      var unknown = Object.keys(row).filter(function (h) { return headers.indexOf(h) < 0; });
+      if (unknown.length) headers = ensureHeaders(sheet, headers.concat(unknown));
+      var at = ids.indexOf(id);
+      var r;
+      if (at < 0) {
+        r = sheet.getLastRow() + 1;
+        ids.push(id);
+        added++;
+      } else {
+        r = at + 2;
+        updated++;
+      }
+      Object.keys(row).forEach(function (h) {
+        var v = row[h];
+        if (v === undefined || v === null || v === '') return;
+        // Plain text, so MC dates and IDs are not reinterpreted by Sheets.
+        sheet.getRange(r, headers.indexOf(h) + 1).setNumberFormat('@').setValue(literal(v));
+      });
+    });
+    return reply({ ok: true, added: added, updated: updated, columns: headers, sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl() });
+  } catch (err) {
+    return reply({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function manuscriptsSheet(key) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    sheet.getRange(1, 1).setValue(key);
+    sheet.setFrozenRows(1);
+    sheet.setFrozenColumns(1);
+  }
+  return sheet;
+}
+
+/** Row 1's headers, with any of `wanted` that are missing added at the end. */
+function ensureHeaders(sheet, wanted) {
+  var width = Math.max(sheet.getLastColumn(), 1);
+  var headers = sheet.getRange(1, 1, 1, width).getValues()[0].map(String);
+  if (headers.length === 1 && headers[0] === '') headers = [];
+  var missing = wanted.filter(function (h, i) { return headers.indexOf(h) < 0 && wanted.indexOf(h) === i; });
+  if (missing.length) {
+    // A new sheet has 26 columns; E-MC has more.
+    var needed = headers.length + missing.length;
+    if (needed > sheet.getMaxColumns()) sheet.insertColumnsAfter(sheet.getMaxColumns(), needed - sheet.getMaxColumns());
+    sheet.getRange(1, headers.length + 1, 1, missing.length).setValues([missing]).setFontWeight('bold');
+    headers = headers.concat(missing);
+  }
+  return headers;
+}
+
+/** Text that would start a formula (=, +, -, @, tab) is kept as text: MC's pages are not trusted to write formulas. */
+function literal(v) {
+  var s = String(v);
+  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+}
+
+function reply(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
