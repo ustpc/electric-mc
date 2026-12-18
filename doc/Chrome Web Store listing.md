@@ -107,7 +107,7 @@ Improves the ScholarOne Manuscripts (formerly Manuscript Central, "MC") web page
 | `sidePanel` | The extension's interface is a side panel that shows what it found on the current MC page, the manuscripts seen so far, and settings. |
 | `tabs` | The side panel follows the active tab, so it needs to know which tab is active and when its URL changes, and it can reload the tab after a setting changes. It also opens the Team window and the team and AE-menu editors in their own windows. |
 | `downloads` | Lets the user save the extension's debug log to their Downloads folder so they can send it with a bug report. Only on an explicit button click. |
-| `contextMenus` | Adds "Turn off on this site" / "Turn on for this site" to the toolbar icon's right-click menu. |
+| `contextMenus` | Adds "Turn off on this site" / "Turn on for this site" to the toolbar icon's right-click menu, and "Electric MC: Audit" to the right-click menu on MC pages and the extension's own pages, which opens the local audit log of the manuscript ID clicked. |
 | Host permission `https://*.manuscriptcentral.com/*` | The extension only works on ScholarOne Manuscripts (MC). It reads those pages to find manuscript IDs, titles and assignments, and changes them (tab title, highlighting, extra rows). Journals each have their own subdomain, hence the wildcard. |
 
 **Remote code:** No, I am not using remote code. All JavaScript is in the package. The Suggested AEs model and its WebAssembly runtime are bundled too (hence `wasm-unsafe-eval` in the extension's content security policy); nothing is downloaded at run time.

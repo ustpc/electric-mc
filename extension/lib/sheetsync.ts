@@ -27,11 +27,14 @@ export interface SyncDeps {
 }
 
 /** The rows for the manuscripts `ids`, from Seen, with a details page's extras on its own manuscript. */
-export function rowsFor(ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined, version: string): SheetRow[] {
+export function rowsFor(ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined, version: string, stored: Record<string, PageExtras> = {}): SheetRow[] {
   const out: SheetRow[] = [];
   for (const id of new Set(ids)) {
     const m = seen[id];
-    if (m) out.push(rowFor(m, page && page.baseId === id ? page : undefined, version));
+    if (!m) continue;
+    // The page's own extras win; otherwise what the manuscript database knows (lib/db.ts).
+    const extras = page && page.baseId === id ? { ...stored[id], ...page, words: stored[id]?.words } : stored[id];
+    out.push(rowFor(m, extras, version));
   }
   return out;
 }
@@ -176,10 +179,10 @@ export function sheetSync(host: SheetHost) {
       });
     },
     /** After a parse: queue the rows of the manuscripts it touched (developer mode, Sheet set up). */
-    queue: (ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined, destination?: string | null) =>
+    queue: (ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined, destination?: string | null, stored?: () => Promise<Record<string, PageExtras>>) =>
       q(async () => {
         if (!(await host.developer())) return;
-        if (await enqueue(host, rowsFor(ids, seen, page, host.version), destination)) schedule();
+        if (await enqueue(host, rowsFor(ids, seen, page, host.version, await stored?.()), destination)) schedule();
       }),
     /** PIF tab: does the script answer, with this URL and token? */
     test: (destination?: string) => {
@@ -199,10 +202,10 @@ export function sheetSync(host: SheetHost) {
       });
     },
     /** PIF tab: queue every Seen manuscript, then send. */
-    sendAll: async (seen: Record<string, SeenManuscript>, destination?: string) => {
+    sendAll: async (seen: Record<string, SeenManuscript>, destination?: string, stored: Record<string, PageExtras> = {}) => {
       const start = generation;
       if (!(await host.developer())) return { ok: false, error: 'Developer mode is off' };
-      const queued = await q(() => enqueue(host, rowsFor(Object.keys(seen), seen, undefined, host.version), destination));
+      const queued = await q(() => enqueue(host, rowsFor(Object.keys(seen), seen, undefined, host.version, stored), destination));
       if (queued === null || start !== generation) return { ok: false, error: 'Sheet connection changed' };
       const r = await flushNow(start);
       return { ok: !r.error, queued, ...r };

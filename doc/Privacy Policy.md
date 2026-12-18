@@ -104,10 +104,31 @@ turn it off for a site, it:
 **Word counts on PDFs** (extension 0.0.75). When a manuscript PDF from MC
 opens, the extension fetches the same PDF from MC again and reads its text
 with pdf.js, bundled in the extension and run in that tab, to count the
-body's words. The text and the count are kept only in that tab while it is
-open: they are not stored, sent anywhere, or given to any AI model. The log
-records only the numbers (words, pages, line numbers dropped). A setting
-turns it off.
+body's words. The text is kept only in that tab while it is open: it is not
+stored, sent anywhere, or given to any AI model. Since 0.9.3, when the PDF's
+cover page carries the manuscript ID, the counts (words, words including
+references, pages) are saved in the manuscript database below, in that
+browser only. The log records only the numbers (words, pages, line numbers
+dropped). A setting turns it off.
+
+**The manuscript database** (extension 0.9.3). The extension keeps one local
+record per manuscript, in the browser's IndexedDB, with everything it has
+read on MC's pages for each version: ID, title, type, authors, abstract,
+keywords, status, the manuscript list it was last listed in, submission and
+decision dates, the Associate Editor, the co-chair, reviewers, and the PDF
+word count. Next to that it keeps a history of what was done with the
+manuscript in this browser: viewed, seen in a manuscript list (at most once
+a day), PDF opened, words counted, recommendation or decision seen, PDFs
+downloaded, note saved. Before 0.9.3 the abstract and keywords were read
+only in developer mode, for the PIF Sheet; they are now read for every
+manuscript, for this database. The database never leaves the browser: it is
+not synced, not sent to any server, and not given to any AI model. Its only
+outputs are the hover cards on manuscript IDs, the Seen tab's Authors and
+Words columns, the Audit page (right-click a manuscript ID and choose
+"Electric MC: Audit"), which opens in a browser tab and can copy the record
+as text to the clipboard when you press its button, and, in developer mode
+only, the PIF Sheet you set up yourself. Manuscripts not viewed in 2 years
+are deleted with their history, and **Clear all data** deletes all of it.
 
 **Debug logs** stay on your computer. The side panel can export them to your
 Downloads folder. The *redacted* export replaces manuscript IDs with hashes
@@ -470,6 +491,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-18 | Added the local manuscript database (0.9.3): per-version metadata (now including authors, abstract, keywords and word count for every user, not only developer mode) and a history of actions, kept in IndexedDB in that browser only, shown in hover cards, the Seen tab and the Audit page, deleted after 2 years without a view or by Clear all data. |
 | 2026-12-18 | Terminology only, no change in what is collected (0.9.0): the manuscript database Sheet is now the Publication In-Flight (PIF) Sheet, MC's account number is called the MC Person ID (MCID), and plagiarism results are MC's iThenticate Originality Report. |
 | 2026-12-11 | Added the manuscript database Sheet (0.0.138): developer mode in test builds only, sends one row per manuscript to an Apps Script web app the person sets up; optional script.google.com permission; AI columns left empty. |
 | 2026-12-07 | Documented Download all submissions (0.0.120): where PDFs go, that Clear all data doesn't delete them, the folder handle in IndexedDB and the short-lived job in session storage (from Copilot's review of PR #105). |

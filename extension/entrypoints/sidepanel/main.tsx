@@ -24,6 +24,8 @@ import { SuggestedAes } from './SuggestedAes';
 import { AeMenuSettings } from './AeMenuSettings';
 import { openAeMenuEditor, openMatrix } from '../../lib/windows';
 import { installQuickTips } from '../../lib/quicktip';
+import { installMidHoverViaRuntime } from '../../lib/midhover';
+import { allManuscripts, openDb, summarize, type Summary } from '../../lib/db';
 
 const params = new URLSearchParams(location.search);
 const POPOUT = params.has('popout');
@@ -449,8 +451,22 @@ function SeenView({ tabId, url, flash }: { tabId?: number; url?: string; flash: 
   };
   const seen = useStorage<Record<string, SeenManuscript>>('local', KEY.seen, {});
   const [query, setQuery] = useState('');
+  // Authors and word counts come from the manuscript database, read again whenever Seen changes.
+  const [known, setKnown] = useState<Record<string, Summary>>({});
+  useEffect(() => {
+    let live = true;
+    void openDb()
+      .then(allManuscripts)
+      .then((recs) => {
+        const out: Record<string, Summary> = {};
+        for (const s of recs.map(summarize).sort((a, b) => a.lastSeen.localeCompare(b.lastSeen))) out[s.baseId] = s;
+        if (live) setKnown(out);
+      })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [seen]);
   const all = Object.values(seen).sort((a, b) => b.lastSeen.localeCompare(a.lastSeen));
-  const list = filterSeen(all, query);
+  const list = filterSeen(all, query, (m) => known[m.baseId]?.authors ?? '');
   return (
     <section>
       <h2>Manuscripts seen in this browser ({query.trim() ? `${list.length} of ${all.length}` : all.length})</h2>
@@ -458,16 +474,18 @@ function SeenView({ tabId, url, flash }: { tabId?: number; url?: string; flash: 
       <input
         class="search"
         type="search"
-        placeholder="Search ID or title"
+        placeholder="Search ID, title or authors"
         value={query}
         onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
       />
       <table>
-        <tr><th>ID</th><th>Title</th><th>Status</th><th>Seen</th></tr>
+        <tr><th>ID</th><th>Title</th><th>Authors</th><th>Words</th><th>Status</th><th>Seen</th></tr>
         {list.map((m) => (
           <tr>
-            <td><a href="#" onClick={(e) => { e.preventDefault(); void open(m.latestId); }} title="Open in MC">{m.latestId}</a></td>
+            <td><a href="#" onClick={(e) => { e.preventDefault(); void open(m.latestId); }}>{m.latestId}</a></td>
             <td>{m.title ?? '—'}</td>
+            <td>{known[m.baseId]?.authors ?? ''}</td>
+            <td class="muted" title={known[m.baseId]?.wordsFor ? `Counted on ${known[m.baseId]?.wordsFor}` : undefined}>{known[m.baseId]?.words?.toLocaleString('en-US') ?? ''}</td>
             <td class="lines">{m.status ?? m.queue ?? ''}</td>
             <td class="muted" title={m.seenOn.join(', ')}>{new Date(m.lastSeen).toLocaleString()}</td>
           </tr>
@@ -856,7 +874,7 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
     setS(next);
     void saveSettings(next);
   };
-  const box = (k: 'developer' | 'rewriteTitle' | 'autoLogin' | 'loginToCoChair' | 'autoTakeAction' | 'highlightRevisions' | 'flagLabels' | 'oneButtonReject' | 'lookupEarlierVersions' | 'autoAttach' | 'keepAlive' | 'autoAdvance' | 'backPages' | 'pdfWordCount' | 'backLinkExperiment', label: string) => (
+  const box = (k: 'developer' | 'rewriteTitle' | 'autoLogin' | 'loginToCoChair' | 'autoTakeAction' | 'highlightRevisions' | 'flagLabels' | 'oneButtonReject' | 'lookupEarlierVersions' | 'autoAttach' | 'keepAlive' | 'autoAdvance' | 'backPages' | 'pdfWordCount' | 'midTooltips' | 'backLinkExperiment', label: string) => (
     <label class="chk"><input type="checkbox" checked={s[k]} onChange={(e) => update({ [k]: (e.target as HTMLInputElement).checked })} />{label}</label>
   );
   const adv = s.showAdvanced;
@@ -892,6 +910,7 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
       {box('oneButtonReject', 'One-button review next to MC\'s Assign button (co-chairs)')}
       {box('flagLabels', 'Name MC\'s flag icons (learned from the Flag This Manuscript panel)')}
       {box('pdfWordCount', "Count the words in manuscript PDFs (the body only: no cover page, line numbers or references)")}
+      {box('midTooltips', 'Show what Electric MC knows (title, authors, word count) when the pointer rests on a manuscript ID on MC’s pages; right-click one for its audit log')}
       {box('autoLogin', 'Log me in once my password manager fills the login form')}
       {box('loginToCoChair', 'After I log in, go to the Co-Chair Center (when I could also pick the Associate Editor Center)')}
       {box('autoAdvance', 'After I submit a recommendation or commit a decision, go on to the next manuscript in the list, on the same task')}
@@ -945,5 +964,6 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
   );
 }
 
+installMidHoverViaRuntime(document);
 render(<App />, document.getElementById('app')!);
 installQuickTips();

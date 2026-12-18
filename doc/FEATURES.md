@@ -54,6 +54,16 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   MC tabs only and stays out of the way on every other site.
 - **Click the ID to open a manuscript.** No more aiming for the
   little Take Action button.
+- **Hover over any manuscript ID (now).** Wherever a manuscript ID shows,
+  on MC's pages, in the side panel and in the Team window, resting the
+  pointer on it shows what Electric MC has learned: title, authors, word
+  count and status. Right-click it and choose **Electric MC: Audit** for
+  its full record and history in a new tab.
+- **A manuscript database in your browser (now).** Every manuscript you
+  open or see in a list gets one local record with each version's
+  metadata (authors, abstract, keywords, word count and more) and a history
+  of what you did with it. The Seen tab shows authors and word counts and
+  searches by author. It never leaves your browser.
 - **"+ Search" is ready to type in (now).** Pressing MC's "+ Search" puts
   the cursor in the search box, so you can type or paste an ID at once.
 - **One search result opens itself (optional).** When a search finds
@@ -178,7 +188,7 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   download, are coming.
 - **Suggested AEs for each manuscript (in development).** On the side panel's Assigning tab (co-chairs and the EIC): open a manuscript and the
   side panel ranks your AEs by how close their published work is to its
-  title, abstract and keywords, with each AE's current load and the paper of
+  title, abstract and keywords, with each AE's current load and the manuscript of
   theirs that matched best. AE profiles are built from public OpenAlex and
   DBLP records; the matching runs on your computer with no AI service and
   nothing about the manuscript leaves it.
@@ -196,6 +206,8 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
 
 ## Privacy
 
+- The manuscript database, hover cards and Audit page are local to your
+  browser: nothing in them is synced or sent anywhere.
 - Nothing leaves your browser unless you set a notes server or, in
   developer mode, the PIF Sheet. The Sheet gets one row of
   MC data per manuscript, including its title, authors and abstract, in a

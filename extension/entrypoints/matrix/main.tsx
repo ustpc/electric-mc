@@ -22,6 +22,7 @@ import { currentTeam, saveTeamFile, storeTeam, teamFileTarget, teamFromFile } fr
 import { TeamTree } from '../../components/TeamTree';
 import { PersonForm } from '../../components/PersonForm';
 import { installQuickTips } from '../../lib/quicktip';
+import { installMidHoverViaRuntime } from '../../lib/midhover';
 import { trapFind } from '../../lib/findkey';
 import { openInMc } from '../../lib/mctab';
 
@@ -335,6 +336,7 @@ function App() {
   );
 }
 
+installMidHoverViaRuntime(document);
 render(<App />, document.getElementById('app')!);
 installQuickTips();
 // Cmd-F / Ctrl-F goes to the search box (lib/findkey.ts).

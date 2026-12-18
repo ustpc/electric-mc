@@ -10,6 +10,7 @@
 import { countPdfWords, type WordCount } from './wordcount';
 import { pdfPages } from './pdftext';
 import { EMC_COLOR } from './ui';
+import { parseManuscriptId } from './ids';
 
 type PdfJs = Parameters<typeof pdfPages>[0];
 
@@ -40,8 +41,18 @@ async function loadPdfJs(): Promise<PdfJs> {
   return (await import(/* @vite-ignore */ url('pdf.min.mjs'))) as PdfJs;
 }
 
-/** Fetch this tab's PDF, count it, and show the count. Resolves to what the log should get. */
-export async function showPdfWordCount(doc: Document = document): Promise<Record<string, unknown>> {
+/** The MID on MC's cover page (page 1), when it has one. */
+export function coverPageId(pages: { items: { str: string }[] }[], idPattern?: string): string | null {
+  const first = pages[0]?.items.map((i) => i.str).join(' ') ?? '';
+  return parseManuscriptId(first, idPattern)?.id ?? null;
+}
+
+/**
+ * Fetch this tab's PDF, count it, and show the count. Resolves to what the
+ * log should get (numbers only) and, for the manuscript database, the MID
+ * from the cover page with the count (lib/db.ts).
+ */
+export async function showPdfWordCount(doc: Document = document, idPattern?: string): Promise<Record<string, unknown> & { record?: { id: string; words: number; withReferences?: number; pages: number } }> {
   const t0 = Date.now();
   const r = await fetch(doc.location.href, { credentials: 'include', cache: 'force-cache' });
   const bytes = new Uint8Array(await r.arrayBuffer());
@@ -51,10 +62,14 @@ export async function showPdfWordCount(doc: Document = document): Promise<Record
     return { ok: false, status: r.status, type: r.headers.get('content-type'), bytes: bytes.length };
   }
   const pdfjs = await loadPdfJs();
-  const count = countPdfWords(await pdfPages(pdfjs, bytes));
+  const pages = await pdfPages(pdfjs, bytes);
+  const count = countPdfWords(pages);
   const { head, detail } = describeCount(count);
   badge(doc, head, detail);
+  const id = count.versions.length ? coverPageId(pages, idPattern) : null;
   return {
+    ...(id ? { record: { id, words: count.words, withReferences: count.versions[0]?.allWords, pages: count.pages } } : {}),
+    cover: !!id,
     ok: true,
     words: count.words,
     pages: count.pages,

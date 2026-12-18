@@ -35,6 +35,7 @@ import { oneButtonReject } from '../lib/features/onebutton';
 import { eicList } from '../lib/features/eic';
 import { flagLabels } from '../lib/features/flags';
 import { pageLook } from '../lib/features/look';
+import { midCards } from '../lib/features/midcards';
 import { searchFocus } from '../lib/features/searchfocus';
 import { autoAdvance } from '../lib/features/advance';
 import { backLinkExperiment } from '../lib/features/backexp';
@@ -80,8 +81,11 @@ async function start() {
   // It also gets a word count (lib/pdfcount.ts).
   if (pdf) {
     if (settings.pdfWordCount && isEnabledFor(settings, location.href)) {
-      showPdfWordCount().then(
-        (data) => send({ type: 'log', level: 'info', event: 'PDF words', data }),
+      showPdfWordCount(document, settings.idPattern).then(
+        ({ record, ...data }) => {
+          send({ type: 'log', level: 'info', event: 'PDF words', data });
+          if (record) send({ type: 'word-count', ...record });
+        },
         (e: unknown) => send({ type: 'log', level: 'warn', event: 'PDF words', data: { error: String(e) } }),
       );
     }
@@ -105,7 +109,7 @@ async function start() {
   const actions: Feature[] = diagKeep([oneButtonReject()]);
   const navigation: Feature[] = diagKeep([autoAdvance(), backLinkExperiment(), searchFocus()]);
   const queue: Feature[] = diagKeep([queueMarks(), eicList(), downloadAllSubmissions()]);
-  const look: Feature[] = diagKeep([flagLabels(), pageLook()]);
+  const look: Feature[] = diagKeep([flagLabels(), pageLook(), midCards()]);
   if (DIAG.size) send({ type: 'log', level: 'warn', event: 'diagnostic build', data: { off: [...DIAG] } });
   const features = [...recorders, ...actions, ...navigation, ...queue, ...look];
   // The latest run's context, for click handlers and stored-value changes.
@@ -163,8 +167,8 @@ async function start() {
     const title = settings.rewriteTitle && !popup ? titleFor(r) : null;
     if (settings.rewriteTitle && !popup) titles.set(title);
     if (changed || reason !== 'mutation') {
-      // Developer mode: the whole abstract and keywords for the manuscript database Sheet (lib/sheetdb.ts).
-      const sheet = settings.developer && r.manuscript && supportsSheet() ? abstractAndKeywords(document) : undefined;
+      // The whole abstract and keywords, for the manuscript database (lib/db.ts) and, in developer mode, the PIF Sheet (lib/sheetdb.ts).
+      const sheet = r.manuscript ? abstractAndKeywords(document) : undefined;
       sendForPage({ type: 'parsed', result: r, reason, title, ...(sheet && (sheet.abstract || sheet.keywords) ? { sheet } : {}) });
     }
     if (settings.developer) (overlay ??= new Overlay()).show(r, title);

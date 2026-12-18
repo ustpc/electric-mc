@@ -51,7 +51,7 @@ export const COLUMNS: readonly SheetColumn[] = [
   { header: 'AEs by version', source: 'mc', note: '"R0: name; R1: name"' },
   { header: 'Co-chair', source: 'mc', note: 'Co-chair of the latest version seen' },
   { header: 'Reviewers', source: 'mc', note: 'Number of reviewers on the latest version' },
-  { header: 'Word count', source: 'pdf', note: 'Not collected yet: the PDF viewer does not know the manuscript ID' },
+  { header: 'Word count', source: 'pdf', note: 'Body words of the latest counted version, from its PDF (cover page and line numbers excluded)' },
   { header: 'Summary', source: 'ai', note: 'Needs an LLM; empty until AI use is approved' },
   { header: 'Topics', source: 'ai', note: 'Needs an LLM; empty until AI use is approved' },
   { header: 'Suggested section', source: 'ai', note: 'Needs an LLM; empty until AI use is approved' },
@@ -70,7 +70,7 @@ export type SheetRow = Record<string, string>;
  * and keywords come from the content script within their export limits (parsers/extract.ts
  * abstractAndKeywords); `fields` holds only 300-character excerpts.
  */
-export type PageExtras = Pick<ManuscriptDetails, 'id' | 'type' | 'submitted' | 'authors' | 'fields'> & { abstract?: string; keywords?: string };
+export type PageExtras = Pick<ManuscriptDetails, 'id' | 'type' | 'submitted' | 'authors' | 'fields'> & { abstract?: string; keywords?: string; words?: number };
 
 const pickField = (fields: Record<string, string> | undefined, res: RegExp[]) => {
   for (const [k, v] of Object.entries(fields ?? {})) if (res.some((r) => r.test(k)) && v.trim()) return v.trim();
@@ -119,6 +119,7 @@ export function rowFor(m: SeenManuscript, page?: PageExtras, version = ''): Shee
     Reviewers: m.reviewers !== undefined ? String(m.reviewers) : '',
     'First seen by E-MC': m.firstSeen,
     'Last seen by E-MC': m.lastSeen,
+    'Word count': page?.words !== undefined ? String(page.words) : '',
     'Updated by': version ? `E-MC ${version}` : '',
   };
   return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== ''));

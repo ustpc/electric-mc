@@ -1,6 +1,6 @@
 # Manuscript database: one local record per manuscript, plus its history
 
-Status: design, approved by Simson 2026-12-18; **build after the 1.0 release**.
+Status: approved by Simson 2026-12-18 and **implemented in extension 0.9.3** for the 1.0 release (lib/db.ts, lib/dbobserve.ts, lib/midhover.ts, entrypoints/audit/).
 
 Electric MC (E-MC) learns a lot about each manuscript as the person works in
 ScholarOne Manuscripts (formerly Manuscript Central, "MC"), but today keeps it
@@ -226,7 +226,7 @@ Notes stay in `notes` (their own sync and signing rules).
 - The redacted log export never includes database content.
 - Fixtures and tests use synthetic data only (AGENTS.md).
 
-## Plan (after 1.0)
+## Plan (built in 0.9.3)
 
 1. `lib/db.ts`: open/upgrade, typed get/put, event append, prune; Vitest with
    `fake-indexeddb` (dev dependency).
@@ -238,6 +238,11 @@ Notes stay in `notes` (their own sync and signing rules).
 6. Privacy Policy, FEATURES and store-listing (`contextMenus`) entries;
    remove `seen` one release later.
 
-Open questions: keep `listed` events at all, or only `viewed`? How long to
-keep events (2 years like the record, or shorter)? Should notes move into the
-database once end-to-end encryption is designed?
+Done in 0.9.3 except: Download all doesn't count words yet (it records a
+`downloaded` event), Earlier Versions still reads `seen`, and `seen` stays
+until a later release.
+
+Open questions, with the defaults 0.9.3 uses until Simson decides: `listed`
+events are kept, at most one a day per version; events are deleted with
+their record after 2 years without a view; notes stay in their own store
+(only a `note` event goes into the database).

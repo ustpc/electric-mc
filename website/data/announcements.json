@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "0.9.3",
+      "date": "2026-12-18",
+      "items": [
+        "Rest the pointer on any manuscript ID, in MC or in the side panel, to see its title, authors and word count. Right-click it and choose Electric MC: Audit for everything Electric MC knows about it, in a new tab.",
+        "A local manuscript database keeps each manuscript's metadata, word count and your history with it, in your browser only. The Seen tab now shows authors and word counts."
+      ]
+    },
+    {
       "version": "0.9.0",
       "date": "2026-12-18",
       "items": [

@@ -30,9 +30,12 @@ import type { ParseResult } from '../parsers/types';
 import type { McIdentity } from '../lib/identity';
 import { applyNoteOpToStore, migrateNotes, needsMigration, nowS, type NoteOp, type NotesStore } from '../lib/notes';
 import { bg, isWorkerGone } from '../lib/worker';
-import { SHEET_ORIGINS, callScript, supportsSheet, type SheetConfig, type SheetRow } from '../lib/sheetdb';
+import { SHEET_ORIGINS, callScript, supportsSheet, type PageExtras, type SheetConfig, type SheetRow } from '../lib/sheetdb';
 import { ERASURE_HOLD, sheetSync } from '../lib/sheetsync';
 import { applyEic, mergeFlags, mergeSeen, mergeVersion, seenUpdates, type SeenStore } from '../lib/model';
+import { allManuscripts, clearDb, findByBaseId, sheetExtras as dbSheetExtras, importFrom, importRecords, once, openDb, prune as pruneDb, record, summariesFor, summarize, type Observation } from '../lib/db';
+import { observationFromVersion, observationsFromParse } from '../lib/dbobserve';
+import { siteFromUrl } from '../parsers';
 
 const BADGE: Record<string, string> = {
   login: 'LOG',
@@ -65,9 +68,20 @@ export default defineBackground(() => {
     // Right-click the toolbar icon to switch the extension off or on for this site.
     chrome.contextMenus.create({ id: MENU_TOGGLE, title: 'Turn off on this site', contexts: ['action'] }, () => void chrome.runtime.lastError);
     chrome.contextMenus.create({ id: MENU_WEBSITE, title: 'View E-MC website', contexts: ['action'] }, () => void chrome.runtime.lastError);
+    // Right-click a manuscript ID (MID) on an MC page, in the side panel or the Team window: its audit page (lib/midhover.ts).
+    chrome.contextMenus.create({
+      id: MENU_AUDIT,
+      title: 'Electric MC: Audit this manuscript',
+      contexts: ['page', 'link', 'selection'],
+      documentUrlPatterns: ['https://*.manuscriptcentral.com/*', chrome.runtime.getURL('*')],
+    }, () => void chrome.runtime.lastError);
   });
 
   chrome.contextMenus.onClicked.addListener((info, tab) => {
+    if (info.menuItemId === MENU_AUDIT) {
+      bg(openAudit(info, tab));
+      return;
+    }
     if (info.menuItemId === MENU_WEBSITE) {
       bg(chrome.tabs.create({ url: `${WEBSITE_URL}/` }).then(() => {}));
       return;
@@ -148,7 +162,22 @@ export default defineBackground(() => {
       action.then(reply, (e: unknown) => reply({ ok: false, error: String(e) }));
       return true;
     }
+    if (msg.type === 'mid-summary') {
+      openDb().then((db) => summariesFor(db, msg.ids.slice(0, 500))).then(reply, () => reply({}));
+      return true;
+    }
+    if (msg.type === 'mid-context') {
+      const key = tabId ?? sender.url?.split(/[?#]/, 1)[0] ?? 'extension';
+      lastMid.set(key, { id: msg.id, at: Date.now() });
+      chrome.contextMenus.update(MENU_AUDIT, { title: msg.id ? `Electric MC: Audit ${msg.id}` : 'Electric MC: Audit this manuscript' }, () => void chrome.runtime.lastError);
+      return false;
+    }
+    if (msg.type === 'word-count') {
+      bg(observe([{ site: siteFromUrl(sender.url ?? ''), baseId: msg.id.replace(/\.R\d+$/, ''), id: msg.id, fields: { wordCount: { words: msg.words, withReferences: msg.withReferences, pages: msg.pages, countedAt: new Date().toISOString(), counter: chrome.runtime.getManifest().version } }, event: { kind: 'word-count', detail: { words: msg.words } } }]));
+      return false;
+    }
     if (msg.type === 'notes') {
+      if (msg.op.op === 'upsert') bg(observe([{ site: null, baseId: msg.m.replace(/\.R\d+$/, ''), id: msg.m, fields: {}, event: { kind: 'note' } }]));
       updateNotes(msg.m, msg.op).then(
         () => reply({ ok: true }),
         (e: unknown) => reply({ error: String(e) }),
@@ -160,6 +189,8 @@ export default defineBackground(() => {
       // take longer than the five minutes Chrome allows one message.
       reply({ started: true });
       void startDownloadAll(msg.items, downloadAll, (result) => {
+        const failed = new Set(result.failed);
+        if (!result.error) bg(observe(msg.items.filter((i) => !failed.has(i.id)).map((i) => ({ site: msg.site, baseId: i.id.replace(/\.R\d+$/, ''), id: i.id, fields: {}, event: { kind: 'downloaded' as const } }))));
         if (tabId !== undefined) chrome.tabs.sendMessage(tabId, { type: 'download-all-done', job: msg.job, result } satisfies Msg, { frameId: sender.frameId ?? 0 }).catch(() => {});
       });
       return false;
@@ -178,6 +209,7 @@ export default defineBackground(() => {
       bg(rememberFlags(msg.journal, msg.map));
     } else if (msg.type === 'version-info') {
       bg(rememberVersion(msg.baseId, msg.id, msg.ae, msg.status, msg.info, msg.destination));
+      bg(observe([observationFromVersion(siteFromUrl(sender.url ?? ''), msg.baseId, msg.id, msg.ae, msg.status, msg.info)]));
     } else if (msg.type === 'ae-load') {
       bg(rememberAeLoad(msg.journal, msg.entries));
     } else if (msg.type === 'pdf-opened' && tabId !== undefined) {
@@ -224,6 +256,9 @@ function downloadAll(list: { id: string; url: string }[]): Promise<DownloadResul
 
 const MENU_TOGGLE = 'toggle-site';
 const MENU_WEBSITE = 'website';
+const MENU_AUDIT = 'audit';
+/** The MID under the pointer at the last right-click, by tab (or extension page). */
+const lastMid = new Map<number | string, { id: string | null; at: number }>();
 const ICON = (dir: string) => ({ 16: `${dir}/16.png`, 32: `${dir}/32.png`, 48: `${dir}/48.png`, 128: `${dir}/128.png` });
 
 /** Add roles seen on a site; roles are never forgotten (except by Clear all data). */
@@ -269,6 +304,10 @@ function updateEic(set?: EicItem, remove?: string): Promise<void> {
     const all = ((await chrome.storage.local.get(KEY.eic))[KEY.eic] as Record<string, EicItem> | undefined) ?? {};
     const next = applyEic(all, set, remove);
     if (next) await chrome.storage.local.set({ [KEY.eic]: next });
+    const before = set && all[set.id];
+    if (set && (!before || before.recommendation !== set.recommendation || before.kind !== set.kind)) {
+      bg(observe([{ site: set.site, baseId: set.baseId, id: set.id, fields: { title: set.title }, event: { kind: set.kind === 'decision' ? 'decided' : 'recommended', detail: { choice: set.recommendation } } }]));
+    }
   });
 }
 
@@ -298,6 +337,10 @@ function pruneOld(): Promise<void> {
     const keep = Object.fromEntries(Object.entries(eic).filter(([, m]) => m.seen >= cutoff));
     if (Object.keys(keep).length !== Object.keys(eic).length) await chrome.storage.local.set({ [KEY.eic]: keep });
     if (r.dropped) await log({ level: 'info', source: 'background', event: 'pruned old manuscripts', data: { dropped: r.dropped } });
+    bg(dbTask(async (db) => {
+      const n = await pruneDb(db, new Date(Date.now() - 730 * 86_400_000).toISOString());
+      if (n) await log({ level: 'info', source: 'background', event: 'pruned old manuscript records', data: { dropped: n } });
+    }));
   });
 }
 
@@ -344,7 +387,7 @@ function rememberVersion(baseId: string, id: string, ae?: string, status?: strin
     const next = mergeVersion(seen, baseId, id, new Date().toISOString(), ae, status, info);
     if (!next) return;
     await chrome.storage.local.set({ [KEY.seen]: next });
-    bg(sheet.queue([baseId], next, undefined, destination));
+    bg(sheet.queue([baseId], next, undefined, destination, () => storedExtras([baseId])));
   });
 }
 
@@ -405,13 +448,14 @@ function liveLogAllowed(): boolean {
 }
 
 function remember(r: ParseResult, sheetExtras?: { abstract?: string; keywords?: string }, destination?: string | null): Promise<void> {
+  bg(observe(observationsFromParse(r, sheetExtras)));
   const updates = seenUpdates(r);
   if (!updates.length) return Promise.resolve();
   return serial(async () => {
     const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
     const next = mergeSeen(seen, updates, r.site, r.pageType, new Date().toISOString());
     await chrome.storage.local.set({ [KEY.seen]: next });
-    bg(sheet.queue(updates.map((u) => u.baseId), next, r.manuscript && { ...r.manuscript, ...sheetExtras }, destination));
+    bg(sheet.queue(updates.map((u) => u.baseId), next, r.manuscript && { ...r.manuscript, ...sheetExtras }, destination, () => storedExtras(updates.map((u) => u.baseId))));
   });
 }
 
@@ -454,6 +498,7 @@ function clearAllData(): Promise<void> {
         await chrome.storage.session.remove(Object.keys(session).filter((key) => key.startsWith('tab:') || key.startsWith('dljob:')));
       }),
       forgetKeys(), forgetTeamFile(), forgetDownloadDir(),
+      drained.then(() => dbTask(clearDb)),
     ]);
     // A finishing Sheet request may have logged its result while the other stores cleared.
     await logQueue(() => chrome.storage.local.remove(KEY.log));
@@ -466,6 +511,77 @@ function clearAllData(): Promise<void> {
 
 async function sheetSendAll(destination?: string) {
   const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
-  return sheet.sendAll(seen, destination);
+  const recs = await openDb().then(allManuscripts).catch(() => []);
+  return sheet.sendAll(seen, destination, dbSheetExtras(recs));
 }
 
+
+// ---- The manuscript database (lib/db.ts) ----
+
+const dbQueue = makeQueue();
+
+/** One database task at a time; a failure is logged, never thrown at the caller. */
+function dbTask(fn: (db: IDBDatabase) => Promise<unknown>): Promise<void> {
+  return dbQueue(async () => {
+    try {
+      const db = await openDb();
+      await migrateOnce(db);
+      await fn(db);
+    } catch (e) {
+      await log({ level: 'error', source: 'background', event: 'manuscript database', data: String(e) });
+    }
+  });
+}
+
+/** Observations and events, unless local data is being cleared. */
+function observe(obs: Observation[]): Promise<void> {
+  if (!obs.length || clearing) return Promise.resolve();
+  return dbTask((db) => record(db, obs));
+}
+
+let migrated = false;
+/** Copy Seen and To EIC into the database, once per database. */
+async function migrateOnce(db: IDBDatabase): Promise<void> {
+  if (migrated) return;
+  migrated = true;
+  const created = await once(db, 'import-seen', async () => {
+    const got = await chrome.storage.local.get([KEY.seen, KEY.eic]);
+    const { records, events } = importFrom((got[KEY.seen] as SeenStore | undefined) ?? {}, (got[KEY.eic] as Record<string, EicItem> | undefined) ?? {});
+    await importRecords(db, records, events);
+  });
+  if (created) await log({ level: 'info', source: 'background', event: 'manuscript database created' });
+}
+
+const MID_IN_TEXT = /[A-Z][A-Z0-9]{1,15}(?:-[A-Z]{1,6})?-\d{2,4}(?:-\d{2})?-\d{3,6}(?:\.R\d{1,2})?/;
+
+/** The Audit right-click item: the MID right-clicked, else a selected MID, else the manuscript on the page, else every manuscript. */
+async function openAudit(info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab): Promise<void> {
+  const fromExtension = info.pageUrl?.startsWith('chrome-extension:') ?? false;
+  const key = !fromExtension && tab?.id !== undefined && tab.id >= 0 ? tab.id : info.pageUrl?.split(/[?#]/, 1)[0] ?? 'extension';
+  const hit = lastMid.get(key);
+  let id = hit && Date.now() - hit.at < 30_000 ? hit.id : null;
+  if (!id && info.selectionText) id = MID_IN_TEXT.exec(info.selectionText)?.[0] ?? null;
+  if (!id && typeof key === 'number') {
+    const state = (await chrome.storage.session.get(KEY.tab(key)))[KEY.tab(key)] as { result?: ParseResult } | undefined;
+    id = state?.result?.manuscript?.id ?? null;
+  }
+  let site = '';
+  if (id) {
+    const recs = await openDb().then((db) => findByBaseId(db, id!.replace(/\.R\d+$/, ''))).catch(() => []);
+    site = recs.map(summarize).sort((a, b) => b.lastSeen.localeCompare(a.lastSeen))[0]?.site ?? '';
+  }
+  const q = id ? `?id=${encodeURIComponent(id.replace(/\.R\d+$/, ''))}&site=${encodeURIComponent(site)}` : '';
+  const next = !fromExtension && tab?.index !== undefined ? { index: tab.index + 1 } : {};
+  await chrome.tabs.create({ url: chrome.runtime.getURL(`audit.html${q}`), ...next });
+}
+
+/** The database's extras for these base IDs, for PIF rows; empty when the database can't be read. */
+async function storedExtras(ids: string[]): Promise<Record<string, PageExtras>> {
+  try {
+    const db = await openDb();
+    const recs = (await Promise.all([...new Set(ids)].map((id) => findByBaseId(db, id)))).flat();
+    return dbSheetExtras(recs);
+  } catch {
+    return {};
+  }
+}

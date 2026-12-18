@@ -28,6 +28,7 @@ The big features (one-button review, word counts, the AE team, notes, Download a
 
 - **Arrows you can hit.** MC's previous/next manuscript arrows are twice as big ([0.0.44](../releases/#v0.0.44)), drawn as sharp round brown buttons ([0.0.48](../releases/#v0.0.48)). The page arrows beside "Manuscripts 1-10 of 19" are twice as big too ([0.0.49](../releases/#v0.0.49), [0.0.67](../releases/#v0.0.67)).
 - **Click the ID to open a manuscript**, instead of aiming for the little Take Action button ([0.0.33](../releases/#v0.0.33)). The IDs are brown so you can see they're links ([0.0.37](../releases/#v0.0.37)).
+- **Hover over a manuscript ID** for its title, authors, word count and status, on MC's pages, in the side panel and in the Team window. Right-click it for **Electric MC: Audit**, the full local record and history in a new tab ([0.9.3](../releases/#v0.9.3)).
 - **"+ Search" is ready to type in.** Pressing "+ Search" puts the cursor in the search box, so you can type or paste an ID at once ([0.0.131](../releases/#v0.0.131)).
 - **One search result opens itself.** When a search finds exactly one manuscript, its Take Action is pressed for you ([0.0.18](../releases/#v0.0.18)).
 - **On to the next manuscript.** After you submit a recommendation or commit a decision, the next manuscript in the list opens ([0.0.49](../releases/#v0.0.49), [0.0.55](../releases/#v0.0.55)), on the same task you were on ([0.0.56](../releases/#v0.0.56)).

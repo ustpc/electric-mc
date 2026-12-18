@@ -13,7 +13,7 @@ import type { ProbeResults } from './probes';
 import type { DownloadItem, DownloadResult } from './bulkdownload';
 
 export type Msg =
-  // `sheet`: the whole abstract and keywords, for the manuscript database Sheet (developer mode only; never logged).
+  // `sheet`: the whole abstract and keywords, for the local manuscript database and, in developer mode, the PIF Sheet (never logged).
   | { type: 'parsed'; destination?: string | null; result: ParseResult; reason: string; title: string | null; sheet?: { abstract?: string; keywords?: string } }
   | { type: 'log'; level: Level; event: string; data?: unknown }
   | { type: 'disabled' }
@@ -36,6 +36,12 @@ export type Msg =
   | { type: 'sheet-configure'; webAppUrl: string; token: string; confirmation?: string; previous?: { webAppUrl: string; token: string; destination?: string } }
   | { type: 'sheet-clear' }
   | { type: 'clear-all-data' }
+  // PDF tab → background: the word count, with the MID read from MC's cover page (lib/pdfcount.ts).
+  | { type: 'word-count'; id: string; words: number; withReferences?: number; pages: number }
+  // Any MC page, the side panel or Team window → background: summaries of these MIDs for tooltips (replies Record<id, Summary>).
+  | { type: 'mid-summary'; ids: string[] }
+  // The same, on right-click: the MID under the pointer, or null (lib/midhover.ts).
+  | { type: 'mid-context'; id: string | null }
   // Side panel → content script (via tabs.sendMessage)
   | { type: 'reparse' }
   | { type: 'capture' }
@@ -111,6 +117,8 @@ export interface Settings {
   pdfZoom: number;
   /** Count the body words of MC's PDFs and show the count over the viewer (lib/pdfcount.ts). */
   pdfWordCount: boolean;
+  /** Hover cards on manuscript IDs with what the manuscript database knows (lib/midhover.ts). */
+  midTooltips: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -140,6 +148,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backLinkExperiment: false,
   pdfZoom: 150,
   pdfWordCount: true,
+  midTooltips: true,
 };
 
 export function isEnabledFor(s: Settings, url: string | undefined): boolean {

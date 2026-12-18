@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parsePage } from '../parsers';
 import type { Msg } from '../lib/messages';
 import { SHEET_ORIGINS } from '../lib/sheetdb';
+import 'fake-indexeddb/auto';
 import { fakeChrome, until } from './fakechrome';
 
 vi.mock('wxt/utils/define-background', () => ({ defineBackground: (main: () => void) => main }));
