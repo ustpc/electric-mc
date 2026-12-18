@@ -95,7 +95,7 @@ and open `http://127.0.0.1:1112/?feature=fonts`. Features are `fonts`, `buttons`
 `arrows`, `width`, `radio`, `notes`, `search`, `team`, `actions` and `seen`.
 Append `&after=1` for enhancements. For `radio`, click the Minor Revision circle
 in the before view and the middle of its row in the after view;
-choose E-MC notes or Seen in the real panel; open the AE pull-down for `team`.
+choose E-MC notes or Seen in the real panel; open the AE drop-down for `team`.
 Capture at a 1280-pixel viewport, cropping to height 440 (620 for notes and team,
 720 for the docked Seen view), and save JPEGs in `static/screenshots/`.
 Use the same framing for each pair.

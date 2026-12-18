@@ -30,7 +30,7 @@ function App() {
       const key = `dljob:${job}`;
       const items = (await chrome.storage.session.get(key))[key] as DownloadItem[] | undefined;
       await chrome.storage.session.remove(key);
-      if (!items?.length) return setSt({ kind: 'error', text: 'Nothing to download. Start again from the list in Manuscript Central.' });
+      if (!items?.length) return setSt({ kind: 'error', text: 'Nothing to download. Start again from the manuscript list in MC.' });
       const dir = await downloadDir();
       if (!dir) return setSt({ kind: 'error', text: 'No download directory is set. Set one in the side panel’s Settings tab.' });
       if ((await dir.queryPermission?.({ mode: 'readwrite' })) === 'granted') return run(dir, items);

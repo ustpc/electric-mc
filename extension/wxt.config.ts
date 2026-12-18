@@ -28,14 +28,14 @@ export default defineConfig({
     // Semantic versioning; the version lives in package.json.
     name: STORE ? 'Electric MC' : `Electric MC (test build v${pkg.version})`,
     description: STORE
-      ? 'Makes ScholarOne Manuscripts easier for editors: readable titles, revisions, a grouped AE menu, notes, and on to the next paper.'
-      : 'Parses Manuscript Central pages, rewrites page titles, and logs what it finds so the parsers can be validated.',
+      ? 'Makes ScholarOne Manuscripts easier for editors: readable titles, revisions, a grouped AE menu, notes and on to the next manuscript.'
+      : 'Parses ScholarOne Manuscripts (MC) pages, rewrites page titles, and logs what it finds so the parsers can be validated.',
     // Test builds may also write a live log file through tools/log-host.
     permissions: ['storage', 'sidePanel', 'downloads', 'tabs', 'contextMenus', ...(STORE ? [] : ['nativeMessaging', 'declarativeNetRequestWithHostAccess'])],
     host_permissions: ['https://*.manuscriptcentral.com/*'],
     // Test builds only: the manuscript database Sheet (developer mode, lib/sheetdb.ts)
     // writes through an Apps Script web app. Optional: Chrome asks when the
-    // person presses Allow in the Dashboards tab, never at install.
+    // person presses Allow in the PIF tab, never at install.
     ...(STORE ? {} : { optional_host_permissions: ['https://script.google.com/*', 'https://script.googleusercontent.com/*'] }),
     // The project's website (the store listing points there too).
     homepage_url: 'https://ustpc.github.io/electric-mc/',

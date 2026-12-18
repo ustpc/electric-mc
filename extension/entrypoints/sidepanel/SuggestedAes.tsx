@@ -49,7 +49,7 @@ export function SuggestedAes({ manuscript, tabId, pageUrl }: { manuscript: Manus
     }
   }, [file]);
 
-  // Current load per profile id, from MC's AE pull-down for this journal.
+  // Current load per profile id, from MC's AE drop-down for this journal.
   const counts = useMemo(() => {
     const out = new Map<string, number>();
     if (!profiles || profiles instanceof Error) return out;

@@ -156,7 +156,7 @@ describe('background linkage', () => {
     await until(() => !local().eic['XYZJ-26-09-9011']);
   });
 
-  it('queues manuscript rows for the Sheet in developer mode, and answers the Dashboards tab', async () => {
+  it('queues manuscript rows for the Sheet in developer mode, and answers the PIF tab', async () => {
     await boot([], SHEET_ORIGINS);
     env.storage.sync.data.settings = { developer: true };
     expect(await send({ type: 'sheet-test' })).toEqual({ ok: false, error: 'No web app URL set' });

@@ -2,6 +2,14 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.0 (2026-12-18)
+
+- Version 0.9: closing in on 1.0. The extension, the website and the documentation now use one set of terms, following ScholarOne's own names.
+- "ScholarOne Manuscripts (formerly Manuscript Central, "MC")" on first mention, then "MC". "Drop-down" everywhere instead of "pull-down"; MC's assignment control is the "Assign Associate Editor drop-down".
+- "Manuscript lists" for the View Manuscripts and Search Results pages, with "queue" kept for the dashboard entries; "Manuscript Details page" for a manuscript's page; "manuscript", not "paper", in messages and the one-button review banner.
+- The person number MC gives each account is the "MC Person ID" (MCID), and plagiarism results are MC's "iThenticate Originality Report".
+- The developer-mode Dashboards tab is now Publication In-Flight (PIF), so it no longer shares a name with MC's own Dashboards.
+
 ## 0.0.147 (2026-12-12)
 
 - Testing a Sheet connection from an older dashboard now reports a changed destination before contacting its replacement.

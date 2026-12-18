@@ -1,6 +1,6 @@
-// AE workloads: MC's pull-down for assigning an Associate Editor lists each
+// AE workloads: MC's drop-down for assigning an Associate Editor lists each
 // editor with the number of manuscripts they currently have, as in
-// "Editor, Pat (3)". We read those counts whenever that pull-down is on the
+// "Editor, Pat (3)". We read those counts whenever that drop-down is on the
 // page, so the Opinions matrix can show them. Text-anchored: a <select> whose
 // options mostly end in a count, near text that mentions an editor.
 
@@ -13,7 +13,7 @@ export interface AeLoadEntry {
 }
 
 export interface AeLoad {
-  /** When the pull-down was read (ISO). */
+  /** When the drop-down was read (ISO). */
   at: string;
   /** Journal key, "host/first-path-segment". */
   journal: string;
@@ -78,7 +78,7 @@ export function mcText(o: HTMLOptionElement): string {
 }
 
 /**
- * MC's AE-assignment pull-down on this page, or null when there isn't one.
+ * MC's AE-assignment drop-down on this page, or null when there isn't one.
  * Most non-placeholder options must end in a count (at least two of them),
  * and the text around the select must mention an editor and not reviewers.
  */
@@ -95,7 +95,7 @@ export function findAeSelect(doc: Document): { select: HTMLSelectElement; entrie
   return null;
 }
 
-/** The AE pull-down's entries on this page, or null when there isn't one. */
+/** The AE drop-down's entries on this page, or null when there isn't one. */
 export function readAeLoad(doc: Document): AeLoadEntry[] | null {
   return findAeSelect(doc)?.entries ?? null;
 }

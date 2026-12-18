@@ -1,5 +1,5 @@
 // "AE assignment menu" in the side panel's Settings tab: whether MC's Assign
-// Associate Editor pull-down is regrouped and relabeled (lib/aemenu.ts),
+// Associate Editor drop-down is regrouped and relabeled (lib/aemenu.ts),
 // whether it follows this browser's config or the one downloaded from the
 // server, copying the server's here for editing, and a button that opens
 // the editor in its own window (entrypoints/aemenu).
@@ -57,7 +57,7 @@ export function AeMenuSettings({ flash, advanced }: { flash: (s: string) => void
     <>
       <label class="chk">
         <input type="checkbox" checked={used ? used.enabled : true} onChange={(e) => toggle((e.target as HTMLInputElement).checked)} />
-        Group and color the Assign Associate Editor pull-down (co-chairs and staff)
+        Group and color the Assign Associate Editor drop-down (co-chairs and staff)
       </label>
       {advanced && <>
       <label class="chk">

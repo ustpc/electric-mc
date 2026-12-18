@@ -8,10 +8,11 @@ technical details are in the design documents linked from each section.
 ## Current release
 
 The extension has **no default backend connection** and uses no analytics or
-tracking service. It reads and interacts with Manuscript Central, and
+tracking service. It reads and interacts with ScholarOne Manuscripts (formerly
+Manuscript Central, "MC"), and
 Chrome can sync your settings. An optional notes server can be configured
 explicitly; its limitations are described in section 5.1. It reads
-Manuscript Central pages in your browser to restyle them and rename tabs.
+MC pages in your browser to restyle them and rename tabs.
 Your settings are stored in `chrome.storage.sync`, so they follow your Chrome
 profile. Page data and debug logs are stored in `chrome.storage.local`, in
 that browser only, and leave it only if you export a log yourself. Test
@@ -42,8 +43,7 @@ prototype and optional shared-notes protocol are implemented; their current
 behavior is described in sections 3 and 5.1. Other backend behavior in sections
 4–10 is planned unless expressly described as current.
 
-Electric MC is a Chrome extension for Manuscript Central (ScholarOne
-Manuscripts), with an optional notes-server implementation that can be
+Electric MC is a Chrome extension for ScholarOne Manuscripts (MC), with an optional notes-server implementation that can be
 deployed to Amazon Web Services. The implementation is not operated by
 Clarivate, Silverchair, or any AI company.
 
@@ -94,7 +94,7 @@ turn it off for a site, it:
   assigned, so it can show the current manuscript and rename the browser tab (the tab
   title rewrite makes your browser history readable);
 - restyles the page. Styling rules are data, never remote code;
-- reads the Assign Associate Editor pull-down when it is on the page, and
+- reads the Assign Associate Editor drop-down when it is on the page, and
   keeps each editor's name and current number of assigned manuscripts, the
   latest reading only, for the Team window, formerly the editorial matrix (extension 0.0.32);
 - (planned) if you opt in, notes when the tab is visible and you are active (mouse,
@@ -141,14 +141,14 @@ a handle to that file in the browser's IndexedDB so later saves can write
 over it; the handle holds no team data, and Clear all data forgets it.
 
 **The AE assignment menu's config** (extension 0.0.51). The extension can
-regroup, relabel and color MC's Assign Associate Editor pull-down by a
+regroup, relabel and color MC's Assign Associate Editor drop-down by a
 config you keep in `chrome.storage.local` in that browser only. It names
 editors only if you type names into it; otherwise it draws on the team
 database. It changes how the options are labeled, ordered and drawn, never
 what MC submits. A shared store on the notes server is planned but not
 built, so nothing about it leaves the browser. Clear all data removes it.
 
-**Suggested AEs** (extension 0.0.43). On a manuscript page, the side panel
+**Suggested AEs** (extension 0.0.43). On a Manuscript Details page, the side panel
 reads the title, abstract and keywords, turns them into an embedding vector
 with the model bundled in the extension, compares it with the AE profiles
 you loaded, and shows the ranking. The abstract and the vector are kept only
@@ -170,18 +170,18 @@ which MC roles you have. It never keeps your comments to the EIC or the
 author. Items leave the list when the EIC acts; Clear all data removes the
 list and the roles.
 
-**MC's flag labels** (extension 0.0.78). When a manuscript page shows MC's
+**MC's flag labels** (extension 0.0.78). When a Manuscript Details page shows MC's
 "Flag This Manuscript" panel, the extension keeps each flag icon's file name
 and label, per journal, in `chrome.storage.local`, so it can name the icons
 on other pages. Only MC's own labels are kept, nothing about the manuscript.
 Clear all data removes them.
 
 **Who is logged in** (extension 0.0.40). MC's pages carry the logged-in
-person's name, email address and account ID in the setup call for MC's
+person's name, email address and MC Person ID (MCID) in the setup call for MC's
 analytics service (Pendo, which MC uses; the extension never contacts it).
 The extension reads them from the page and keeps them per MC site in
 `chrome.storage.local`, whether or not a notes server is set: they sign your
-notes, find your own entry in the AE pull-down for one-button review, and
+notes, find your own entry in the Assign Associate Editor drop-down for one-button review, and
 pick the page to land on after login. Clear all data removes them.
 
 **One-button review** (called one-button reject before 0.0.125; extension 0.0.78; on by default since 0.0.80). While a run is in
@@ -189,7 +189,7 @@ progress, the recommendation you picked (MC's label, such as "Reject") and the c
 that tab's `sessionStorage` (cleared when the tab closes), so they can be
 copied from the AE recommendation into the co-chair
 recommendation on the next pages. The log records each step without any text
-from the paper or your comments. A run expires after two hours, but expiry
+from the manuscript or your comments. A run expires after two hours, but expiry
 is checked only when the run is next read; it is not a timed deletion.
 Clear all data does not clear MC-origin sessionStorage in open tabs, downloaded
 files, browser history or Chrome's page cache. Close MC tabs to discard their
@@ -227,8 +227,8 @@ page is read or kept for that. The times of your last activity, last
 keepalive and last answered keepalive are kept in `chrome.storage.local`; Clear all data
 removes them. Nothing is sent anywhere but MC.
 
-**Manuscript database Sheet** (extension 0.0.138; test builds, developer
-mode only, off until you set it up). In the side panel's Dashboards tab you
+**Publication In-Flight (PIF) Sheet** (extension 0.0.138; test builds,
+developer mode only, off until you set it up). In the side panel's PIF tab you
 can give E-MC the address of a Google Apps Script web app bound to a Google
 Sheet you own (tools/sheets/ in the repository) and a token you chose. E-MC
 then sends that script, for every manuscript the MC pages you open show, one
@@ -264,10 +264,10 @@ sections 2 and 6.
 
 ## 4. Notification emails (planned)
 
-Manuscript Central's notification emails to the co-chair mailbox are passed
+MC's notification emails to the co-chair mailbox are passed
 to the backend (Amazon SES, then a Lambda function). From each email we
 **extract a few fields** (manuscript ID, title, status, who was assigned,
-due dates, decision type, plagiarism-check percentage) and **discard the
+due dates, decision type, iThenticate Originality Report percentage) and **discard the
 rest**:
 
 - the email body, personal notes, reviewer comments, and attachments are
@@ -299,7 +299,7 @@ Each note on a manuscript is signed with its author's name and the time its
 editing session began.
 
 **Who you are.** The extension reads who is logged in from information MC
-puts in its own pages: your MC email, first and last name, MC person number
+puts in its own pages: your MC email, first and last name, MCID
 and role type. The first time you write a note, it asks for the name you
 want on notes. If that name differs from MC's, notes show both, like "Pat
 Example (MC account name)". Your name is kept in your Chrome profile's
@@ -309,7 +309,7 @@ synced settings, and the MC details in this browser's local storage.
 
 **With a notes server** set in Settings, the extension sends the server:
 - once per browser, a public key it made for you, with your MC email, MC
-  name, person number, role type, journal and the name you chose. The
+  name, MCID, role type, journal and the name you chose. The
   matching private key can't be exported and never leaves the browser.
   You may have several keys (one per browser profile);
 - for each note: the manuscript's base ID, the session time, the text and
@@ -318,7 +318,7 @@ synced settings, and the MC details in this browser's local storage.
 - with every request, a SHA-256 hash of the manuscript's title. **The title
   itself is never sent or stored.** The server keeps only an HMAC (a keyed
   hash, with a secret only the server knows) of the ID and that hash, to
-  check that later requests are about the same paper.
+  check that later requests are about the same manuscript.
 
 The server lets you edit and delete your own notes. Co-chairs and the EIC
 can delete anyone's. The project owner can ban a key or an email, and a
@@ -327,7 +327,7 @@ until they are deleted; Clear all data removes only this browser's copy.
 
 **Current limit.** For now, the first upload of a key is taken as
 legitimate. Anyone could register a key with someone else's MC details, and
-the person who knows a paper's ID and exact title (including its authors)
+the person who knows a manuscript's ID and exact title (including its authors)
 can read its notes. Until the owner approves identities, use the notes
 server only for notes that wouldn't harm anyone if read. Approval and
 per-assignment visibility come later (sections 5, 5.2 and 10).
@@ -340,7 +340,7 @@ section 5.5.
 
 - An editor or AE sees notes only for the manuscripts assigned to them.
 - Assignments come from ScholarOne's assignment emails, not from what the
-  extension reads on Manuscript Central pages, so a page can't be used to
+  extension reads on MC pages, so a page can't be used to
   claim access.
 - A sign-in is linked to a person only after they verify the email address
   that ScholarOne uses for them.
@@ -360,8 +360,8 @@ message board.md](planning/Column-head%20assignment%20requests%20and%20message%2
   note of up to 500 characters, and who claimed the task. The request is
   deleted once the assignment is made, declined or cancelled; a short record
   of the outcome is kept for 2 years.
-- Only the people who can make assignments in Manuscript Central (the
-  co-chairs and editorial staff) see the queue.
+- Only the people who can make assignments in MC (the
+  co-chairs and editorial staff) see the list of requests.
 - Message-board messages name a manuscript by its ID only; the title is
   filled in from your own browser and never reaches the server. Messages are
   limited to 1 KB and never contain email bodies, reviews or author names.
@@ -378,8 +378,8 @@ deleted automatically after one year.
 
 **AE last-seen (planned).** For assignment, co-chairs, staff and column
 heads will see, for each AE, the date of the AE's latest action that appears
-in Manuscript Central's own emails, and, only if the AE turns it on, the date
-(not the time) they last used Manuscript Central with the extension. Only the
+in MC's own emails, and, only if the AE turns it on, the date
+(not the time) they last used MC with the extension. Only the
 latest date is kept.
 
 ## 7. AE recruitment (planned)
@@ -436,7 +436,7 @@ systems, including LLMs, that do not promise confidentiality.
 ## 9. Emails Electric MC sends (planned)
 
 Electric MC sends a daily digest of reminders and alerts (follow-ups due,
-overdue items, plagiarism threshold exceeded). **For now, every such email
+overdue items, iThenticate Originality Report over its threshold). **For now, every such email
 goes only to the co-chair** (currently Simson), even when it is about someone
 else's task. That person is named in the email. Direct delivery to other
 staff will be switched on later, and this page will say so.
@@ -453,7 +453,7 @@ staff will be switched on later, and this page will say so.
 - No advertising, analytics, or tracking services are used, and no data is
   sold or shared.
 - Test builds only (extension 0.0.59): so that Back works, the extension
-  replaces Manuscript Central's "Cache-Control: no-store" header on MC pages
+  replaces MC's "Cache-Control: no-store" header on MC pages
   with "private", so Chrome keeps those pages in its own cache on your
   computer. Since 0.0.103 this covers only pages reached by a form post in
   the main MC tab, never popups. Nothing is sent anywhere. After you log out, Back can still show
@@ -470,6 +470,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-18 | Terminology only, no change in what is collected (0.9.0): the manuscript database Sheet is now the Publication In-Flight (PIF) Sheet, MC's account number is called the MC Person ID (MCID), and plagiarism results are MC's iThenticate Originality Report. |
 | 2026-12-11 | Added the manuscript database Sheet (0.0.138): developer mode in test builds only, sends one row per manuscript to an Apps Script web app the person sets up; optional script.google.com permission; AI columns left empty. |
 | 2026-12-07 | Documented Download all submissions (0.0.120): where PDFs go, that Clear all data doesn't delete them, the folder handle in IndexedDB and the short-lived job in session storage (from Copilot's review of PR #105). |
 | 2026-12-05 | One-button reject renamed one-button review (0.0.125); during a run the tab's sessionStorage also keeps MC's label for the recommendation you picked, so the co-chair recommendation can match it. |
@@ -480,7 +481,7 @@ staff will be switched on later, and this page will say so.
 | 2026-10-19 | Added "Current release": the published extension has no backend and sends nothing off the device. |
 | 2026-10-23 | Added 5.1, who can see manuscript notes (planned; design in PR #21). |
 | 2026-10-22 | Local manuscript data (Seen list and its notes) is removed after 2 years without a view; added Clear all data (extension 0.0.30). |
-| 2026-10-23 | The editorial matrix: AE assignment counts read from MC's pull-down, and a roster loaded from a file, both kept in local storage only; Clear all data removes them (extension 0.0.32). |
+| 2026-10-23 | The editorial matrix: AE assignment counts read from MC's drop-down, and a roster loaded from a file, both kept in local storage only; Clear all data removes them (extension 0.0.32). |
 | 2026-10-24 | The To EIC list (your recommendations, without comments) and the MC roles you have, kept in local storage only; Clear all data removes them (extension 0.0.33). |
 | 2026-10-27 | Test builds in developer mode can append the log to a local file through a helper the user installs (native messaging; not in the Web Store build) (extension 0.0.34). |
 | 2026-10-28 | Authored notes (section 5.1): the extension reads the logged-in person from MC's page metadata; with a notes server set, notes, a public key per browser and the person's MC details go to the server; titles never leave the browser, only a hash, which the server stores as an HMAC (extension 0.0.40). |

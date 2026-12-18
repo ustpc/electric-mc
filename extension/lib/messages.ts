@@ -210,7 +210,7 @@ export const KEY = {
   seen: 'seen',
   notes: 'notes',
   lastPrune: 'lastPrune',
-  /** AE workloads read from MC's assignment pull-down, by journal (lib/aeload.ts). */
+  /** AE workloads read from MC's assignment drop-down, by journal (lib/aeload.ts). */
   aeLoad: 'aeLoad',
   /** The editorial team database (lib/team.ts); the roster below is derived from it. */
   team: 'team',

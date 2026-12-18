@@ -1,4 +1,4 @@
 +++
-title = "A better Manuscript Central"
+title = "A better ScholarOne Manuscripts"
 template = "index.html"
 +++

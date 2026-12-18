@@ -15,7 +15,7 @@
     <p class="eyebrow">For editors who use ScholarOne Manuscripts</p>
     <h1 id="content" tabindex="-1">Improved usability<br>for ScholarOne</h1>
     <p class="lede">Less clicking. More room to read. A clearer view of your editorial work.</p>
-    <p>Electric MC is a Chrome extension that makes the ScholarOne (previously known as Manuscript Central) pages you already use easier to work with, with readable layouts, revision history and a useful side panel.</p>
+    <p>Electric MC is a Chrome extension that makes the ScholarOne Manuscripts (formerly Manuscript Central, "MC") pages you already use easier to work with, with readable layouts, revision history and a useful side panel.</p>
     <div class="actions"><a class="button" href="{{ config.extra.install_url }}">Install from the Chrome Web Store</a><a class="text-link" href="{{ get_url(path='@/guide.md') }}">Read the user guide</a></div>
     <p class="small">No Electric MC account needed. Works with your existing journal login.</p>
   </div>
@@ -38,8 +38,8 @@
     <li><strong>Bigger navigation buttons.</strong></li>
     <li><strong>Control the font size of text</strong> and the <strong>initial magnification of PDFs.</strong></li>
     <li><strong>Large text buttons</strong> replace cryptic picture buttons.</li>
-    <li><strong>One-button review</strong> gets feedback to authors fast when the assigning editor can review a paper without sending it out.</li>
-    <li><strong>Keeps a list of your AE team</strong> and styles their names in the assignment pull-down, showing what each person specializes in.</li>
+    <li><strong>One-button review</strong> gets feedback to authors fast when the assigning editor can review a manuscript without sending it out.</li>
+    <li><strong>Keeps a list of your AE team</strong> and styles their names in MC's Assign Associate Editor drop-down, showing what each person specializes in.</li>
     <li><strong>Remembers the previous associate editor</strong> when a new revision arrives.</li>
     <li><strong>Keep private notes on each article.</strong></li>
     <li><strong>Download up to 10 PDFs at a time</strong> from a manuscript list.</li>
@@ -62,7 +62,7 @@
   </article>
   <article class="feature" id="navigation-arrows">
     <h3>Larger navigation arrows</h3>
-    <p>Previous- and next-manuscript arrows are redrawn as sharp brown buttons at twice their original size. Queue paging arrows are enlarged too.</p>
+    <p>Previous- and next-manuscript arrows are redrawn as sharp brown buttons at twice their original size. Paging arrows in manuscript lists are enlarged too.</p>
     {{ screenshots::pair(name="arrows", before="Small round document arrows beside the page count.", after="Larger brown document arrows beside the same page count.", width=640, height=220) }}
   </article>
   <article class="feature" id="window-width">
@@ -78,7 +78,7 @@
   <article class="feature" id="manuscript-notes">
     <h3>Take notes on each manuscript</h3>
     <p>Open <strong>E-MC notes</strong> in the side panel to write dated, authored notes. They save as you type and stay with the manuscript across revisions. With the default settings, notes stay in this browser and are separate from MC's own Notes.</p>
-    {{ screenshots::pair(name="notes", before="The manuscript page without an Electric MC notes panel.", after="The manuscript beside its dated note and a box for a new note.", height=620) }}
+    {{ screenshots::pair(name="notes", before="The Manuscript Details page without an Electric MC notes panel.", after="The manuscript beside its dated note and a box for a new note.", height=620) }}
   </article>
   <article class="feature" id="single-result-search">
     <h3>Searches that return one result immediately open it</h3>
@@ -91,7 +91,7 @@
   <article class="feature featured" id="one-button-review">
     <p class="eyebrow">Faster answers for authors</p>
     <h3>One-button review</h3>
-    <p>When the assigning editor can review a submission without sending it out, authors shouldn't wait weeks for a decision. MC's workflow still makes the co-chair assign the paper to an AE, recommend as that AE, then recommend again as co-chair. With <strong>one-button review</strong>, open the PDF, check <strong>review</strong> next to MC's Assign button and press <strong>one-button review</strong>. Electric MC assigns the paper to your own AE entry and takes you straight to the recommendation. You pick the recommendation and write your comments; Electric MC then makes the same co-chair recommendation with the same comments and submits it. A banner shows each step, and anything unexpected stops the run so you can finish by hand.</p>
+    <p>When the assigning editor can review a submission without sending it out, authors shouldn't wait weeks for a decision. MC's workflow still makes the co-chair assign the manuscript to an AE, recommend as that AE, then recommend again as co-chair. With <strong>one-button review</strong>, open the PDF, check <strong>review</strong> next to MC's Assign button and press <strong>one-button review</strong>. Electric MC assigns the paper to your own AE entry and takes you straight to the recommendation. You pick the recommendation and write your comments; Electric MC then makes the same co-chair recommendation with the same comments and submits it. A banner shows each step, and anything unexpected stops the run so you can finish by hand.</p>
   </article>
   <article class="feature" id="download-all">
     <h3>Download every submission on a list</h3>
@@ -99,18 +99,18 @@
   </article>
   <article class="feature" id="editorial-team">
     <h3>Organize and annotate your editorial team</h3>
-    <p>The <strong>Team</strong> window stores Associate Editors, section heads, columnists, their areas of expertise and your notes. The <strong>AE menu</strong> configuration groups and labels MC's <strong>Assign Associate Editor</strong> pull-down using that team database, while preserving MC's assignment counts and selected account.</p>
+    <p>The <strong>Team</strong> window stores Associate Editors, section heads, columnists, their areas of expertise and your notes. The <strong>AE menu</strong> configuration groups and labels MC's <strong>Assign Associate Editor</strong> drop-down using that team database, while preserving MC's assignment counts and selected account.</p>
     <figure class="screenshot"><a data-screenshot href="{{ get_url(path='screenshots/team-after.jpg') }}"><img src="{{ get_url(path='screenshots/team-after.jpg') }}" width="1280" height="620" loading="lazy" alt="Open Assign Associate Editor menu with one section head, two Associate Editors and two Columnists, labeled with their areas."></a><figcaption>Synthetic team: Pat Editor is a section head; Robin Editor and Taylor Editor are Associate Editors; Morgan Columnist and Casey Columnist write columns. You supply the team records and menu configuration.</figcaption></figure>
   </article>
   <article class="feature" id="seen-manuscripts">
     <h3>List the articles you have seen</h3>
     <p>The side panel's <strong>Seen</strong> tab lists manuscripts encountered in this browser, with their title, last observed status and visit time. Filter by ID or title. Click a manuscript ID to open it through MC's search from a page with a search box. This is your browser's observed history, rather than a complete journal inventory.</p>
-    <figure class="screenshot"><a data-screenshot href="{{ get_url(path='screenshots/seen-after.jpg') }}"><img src="{{ get_url(path='screenshots/seen-after.jpg') }}" width="1280" height="720" loading="lazy" alt="Electric MC's Seen tab docked along the right edge beside a synthetic manuscript page, listing three manuscripts with ID links, titles, statuses and visit times."></a><figcaption>The Seen tab in the sidebar beside the journal page, populated entirely with synthetic manuscript records.</figcaption></figure>
+    <figure class="screenshot"><a data-screenshot href="{{ get_url(path='screenshots/seen-after.jpg') }}"><img src="{{ get_url(path='screenshots/seen-after.jpg') }}" width="1280" height="720" loading="lazy" alt="Electric MC's Seen tab docked along the right edge beside a synthetic Manuscript Details page, listing three manuscripts with ID links, titles, statuses and visit times."></a><figcaption>The Seen tab in the sidebar beside the journal page, populated entirely with synthetic manuscript records.</figcaption></figure>
   </article>
   <article class="feature" id="remembered-actions">
     <h3>Remember and show actions applied to each article</h3>
-    <p>Electric MC remembers your recommendations and immediate decisions, including the choice and whether you acted as AE or co-chair. Queue annotations show that remembered action beside the manuscript. The <strong>To EIC</strong> tab lists co-chair recommendations awaiting the EIC. These records are learned from visited pages and submitted choices; recommendation comments are not stored.</p>
-    {{ screenshots::pair(name="actions", before="The queue still says AE Not Assigned after a recommendation.", after="An annotation records Minor Revision, the co-chair role and the observation date.") }}
+    <p>Electric MC remembers your recommendations and immediate decisions, including the choice and whether you acted as AE or co-chair. Annotations in manuscript lists show that remembered action beside the manuscript. The <strong>To EIC</strong> tab lists co-chair recommendations awaiting the EIC. These records are learned from visited pages and submitted choices; recommendation comments are not stored.</p>
+    {{ screenshots::pair(name="actions", before="The manuscript list still says AE Not Assigned after a recommendation.", after="An annotation records Minor Revision, the co-chair role and the observation date.") }}
   </article>
   <p><a href="{{ get_url(path='@/guide.md') }}#for-assigning-editors">Assigning-editor setup and limitations</a></p>
 </section>

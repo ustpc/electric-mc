@@ -1,16 +1,16 @@
-// One-button review, for a co-chair who decides on a paper without sending
-// it out (most often a reject). MC's CACM workflow only lets the paper leave
+// One-button review, for a co-chair who decides on a manuscript without sending
+// it out (most often a reject). MC's CACM workflow only lets the manuscript leave
 // the Assign AE queue through an AE's recommendation, so the co-chair assigns
-// the paper to the AE account of the login they're using, recommends as that
+// the manuscript to the AE account of the login they're using, recommends as that
 // AE, then makes the same co-chair recommendation. This does the clicking.
 // Next to MC's Assign button we add "| [ ] review [one-button review]"; the
-// button works only once the PDF has been opened on this visit to the paper
-// and the box is checked. Pressing it assigns the paper to the logged-in
-// person's AE entry, switches to the AE center, opens the paper by search,
+// button works only once the PDF has been opened on this visit to the manuscript
+// and the box is checked. Pressing it assigns the manuscript to the logged-in
+// person's AE entry, switches to the AE center, opens the manuscript by search,
 // sets the reviewers needed to 0 when MC shows such a field, opens Make
 // Recommendation and puts the cursor in the comments. Nothing is picked: the
 // person picks the recommendation, writes the comments and presses Submit.
-// Then it switches back to the Co-Chair Center, opens the paper, opens the
+// Then it switches back to the Co-Chair Center, opens the manuscript, opens the
 // co-chair recommendation, picks the same choice, copies both comment boxes
 // and presses Submit. Every step happens
 // in the visible tab, one page at a time; the state is in sessionStorage
@@ -83,7 +83,7 @@ export function pdfViewed(doc: Document, id: string | undefined): boolean {
   return !!id && tabGet<string>(doc, 'oneButtonPdf') === id;
 }
 
-/** On each page: leaving the paper (another paper, or a page that isn't a paper) forgets the PDF. */
+/** On each page: leaving the manuscript (another manuscript, or a page that isn't a manuscript) forgets the PDF. */
 export function forgetPdfUnless(doc: Document, id: string | undefined): void {
   if (tabGet<string>(doc, 'oneButtonPdf') !== id) tabSet(doc, 'oneButtonPdf', null);
 }
@@ -98,9 +98,9 @@ export function isPdfLink(target: EventTarget | null): boolean {
 
 // ---------- page pieces ----------
 
-/** MC's Assign button next to the AE pull-down. */
+/** MC's Assign button next to the AE drop-down. */
 export function findAssignButton(select: HTMLSelectElement): HTMLElement | null {
-  // Usually in the pull-down's own table row; on some pages MC puts it in the
+  // Usually in the drop-down's own table row; on some pages MC puts it in the
   // next cell of an enclosing table, so look a few rows out, nearest first.
   // Each enclosing table row in turn (at most three), then the parent element.
   let scope: Element | null = select.closest('tr') ?? select.parentElement;
@@ -121,13 +121,13 @@ function assignIn(scope: Element): HTMLElement | null {
   return hit ? (hit.tagName === 'IMG' ? (hit.closest<HTMLElement>('a, button') ?? hit) : hit) : null;
 }
 
-/** "Last, First" for the logged-in person, as MC's pull-down writes names. */
+/** "Last, First" for the logged-in person, as MC's drop-down writes names. */
 export function aeNameFor(id: McIdentity): { first: string; last: string } | null {
   return id.firstName && id.lastName ? { first: foldName(id.firstName), last: foldName(id.lastName) } : null;
 }
 
 
-/** The pull-down option for the logged-in person: exactly one "Last, First (n)" match. */
+/** The drop-down option for the logged-in person: exactly one "Last, First (n)" match. */
 export function ownOption(select: HTMLSelectElement, who: McIdentity): HTMLOptionElement | null {
   const name = aeNameFor(who);
   if (!name) return null;
@@ -218,7 +218,7 @@ export function recommendTask(doc: Document, role: 'ae' | 'cc'): HTMLElement | n
 }
 
 /**
- * MC's "reviewers needed" field, when the page has one: a pull-down or text
+ * MC's "reviewers needed" field, when the page has one: a drop-down or text
  * box in a row that talks about the number of reviewers.
  */
 export function reviewersField(doc: Document): HTMLSelectElement | HTMLInputElement | null {
@@ -316,7 +316,7 @@ export function refreshControls(doc: Document, ready: boolean): void {
   go.disabled = !(ready && armed);
   go.style.opacity = go.disabled ? '0.45' : '1';
   go.style.cursor = go.disabled ? 'not-allowed' : 'pointer';
-  go.title = !ready ? 'Open the PDF first (on this visit to the paper).' : !armed ? 'Check "review" first.' : 'Assign to your AE account; you pick the recommendation as AE, and the same is made as co-chair.';
+  go.title = !ready ? 'Open the PDF first (on this visit to the manuscript).' : !armed ? 'Check "review" first.' : 'Assign to your AE account; you pick the recommendation as AE, and the same is made as co-chair.';
 }
 
 // ---------- banner ----------
@@ -364,10 +364,10 @@ export interface Hooks {
 /** Start: pick the person's own AE and press Assign. Returns why not, or null. */
 export function startRun(doc: Document, id: string, who: McIdentity | null): string | null {
   const found = findAeSelect(doc);
-  if (!found) return "MC's AE pull-down isn't on this page.";
+  if (!found) return "MC's Assign Associate Editor drop-down isn't on this page.";
   if (!who) return "MC didn't say who is logged in.";
   const opt = ownOption(found.select, who);
-  if (!opt) return `No single entry for ${who.lastName ?? '?'}, ${who.firstName ?? '?'} in the AE pull-down.`;
+  if (!opt) return `No single entry for ${who.lastName ?? '?'}, ${who.firstName ?? '?'} in the Assign Associate Editor drop-down.`;
   const assign = findAssignButton(found.select);
   if (!assign) return "MC's Assign button isn't on this page.";
   found.select.value = opt.value;
@@ -378,12 +378,12 @@ export function startRun(doc: Document, id: string, who: McIdentity | null): str
 }
 
 const LABEL: Record<Step, string> = {
-  assigned: 'assigning the paper to your AE account',
+  assigned: 'assigning the manuscript to your AE account',
   'ae-center': 'switching to the Associate Editor Center',
   'ae-details': 'opening Make Recommendation as AE',
   'ae-form': 'write your comments, then press Submit',
   'ae-sent': 'switching back to the Co-Chair Center',
-  'cc-center': 'opening the paper as co-chair',
+  'cc-center': 'opening the manuscript as co-chair',
   'cc-details': 'filling in and submitting the co-chair recommendation',
   'cc-sent': 'finishing',
   'info-tab': 'going back to Manuscript Information',
@@ -402,7 +402,7 @@ export function stopRun(doc: Document, s: RunState, why: string, hooks: Hooks): 
 
 /**
  * On each page load: carry out the run's next step. `aeName` is the AE on
- * the paper's details page, when it shows one.
+ * the manuscript's details page, when it shows one.
  */
 export function stepRun(doc: Document, page: Page, aeName: string | undefined, hooks: Hooks): void {
   const s = readRun(doc);
@@ -426,7 +426,7 @@ export function stepRun(doc: Document, page: Page, aeName: string | undefined, h
       // MC may show a page or two in between (an e-mail step); give it three loads.
       const shown = page.isDetails && !wrongPaper && !!aeName && foldName(aeName).replace(/\s/g, '').includes(foldName(s.ae).replace(/\s/g, ''));
       if (!shown) {
-        if ((s.tries ?? 0) >= 2) return stopRun(doc, s, page.isDetails ? `the paper doesn't show ${s.ae} as AE.` : "MC didn't come back to the paper after Assign.", hooks);
+        if ((s.tries ?? 0) >= 2) return stopRun(doc, s, page.isDetails ? `the manuscript doesn't show ${s.ae} as AE.` : "MC didn't come back to the manuscript after Assign.", hooks);
         writeRun(doc, { ...s, tries: (s.tries ?? 0) + 1 });
         return;
       }
@@ -500,13 +500,13 @@ export function stepRun(doc: Document, page: Page, aeName: string | undefined, h
           hooks.log('one-button review reviewers', { reviewers: why.trim() });
         }
         // The co-chair's task can lag the AE's Submit, and a slow connection
-        // can leave the page short: open the paper again, twice at most.
+        // can leave the page short: open the manuscript again, twice at most.
         if (role === 'cc' && (s.tries ?? 0) < 2) {
           writeRun(doc, { ...s, tries: (s.tries ?? 0) + 1 });
           hooks.log('one-button review retry', { step: s.step, why: 'no co-chair recommendation task yet' });
           if (hooks.openBySearch(s.id)) return;
         }
-        return stopRun(doc, s, `no ${role === 'ae' ? 'Make Recommendation' : 'co-chair recommendation'} task on the paper${role === 'ae' && s.reviewers === 'saved' ? ', even with the reviews required set to 0' : why}.`, hooks);
+        return stopRun(doc, s, `no ${role === 'ae' ? 'Make Recommendation' : 'co-chair recommendation'} task on the manuscript${role === 'ae' && s.reviewers === 'saved' ? ', even with the reviews required set to 0' : why}.`, hooks);
       }
       writeRun(doc, { ...s, tries: (s.tries ?? 0) + 1 });
       pageClick(task);
@@ -535,7 +535,7 @@ export function stepRun(doc: Document, page: Page, aeName: string | undefined, h
       if (formCameBack(doc, page, s.id, 'cc')) {
         return stopRun(doc, s, "MC sent the co-chair form back instead of taking the Submit. Check what it says and press Submit yourself; the AE's recommendation is already in.", hooks);
       }
-      // MC leaves the paper open on its next task (Make Immediate Decision);
+      // MC leaves the manuscript open on its next task (Make Immediate Decision);
       // go back to the Manuscript Information tab, and say done there.
       const info = page.isDetails && !wrongPaper ? infoTabLink(doc) : null;
       if (info) {
@@ -580,7 +580,7 @@ export function noteAeSubmit(doc: Document, hooks: Hooks): void {
   const boxes = commentBoxes(doc);
   writeRun(doc, { ...s, step: 'ae-sent', tries: 0, toAuthor: boxes.toAuthor?.value, toEditor: boxes.toEditor?.value, choice: choiceLabel(picked) });
   hooks.log('one-button review step', { step: 'ae-sent' });
-  // Our own next page is the Co-Chair Center, not the next paper. Auto-advance
+  // Our own next page is the Co-Chair Center, not the next manuscript. Auto-advance
   // notes the press in a listener that may run after this one, so clear again
   // once every listener has run.
   const clear = () => cancelAdvance(doc);

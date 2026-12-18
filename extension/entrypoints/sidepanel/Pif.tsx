@@ -1,4 +1,4 @@
-// The side panel's Dashboards tab (developer mode, 0.0.138): the manuscript
+// The side panel's Publication In-Flight (PIF) tab (developer mode, 0.0.138; renamed from Dashboards in 0.9.0): the manuscript
 // database Google Sheet. Where to send rows (the Apps Script web app URL and
 // its token), Chrome's permission to reach it, a connection test, sending
 // every Seen manuscript, and the column list with the AI-only columns marked.
@@ -34,7 +34,7 @@ function useLocal<T>(key: string, fallback: T): T {
   return v;
 }
 
-export function DashboardsView({ flash }: { flash: (s: string) => void }) {
+export function PifView({ flash }: { flash: (s: string) => void }) {
   const cfg = useLocal<SheetConfig | null>(KEY.sheetDb, null);
   const pending = useLocal<Record<string, SheetRow>>(KEY.sheetPending, {});
   const [url, setUrl] = useState('');
@@ -92,7 +92,7 @@ export function DashboardsView({ flash }: { flash: (s: string) => void }) {
   return (
     <>
       <section>
-        <h2>Manuscript database (Google Sheet)</h2>
+        <h2>Publication In-Flight (PIF): manuscript database in a Google Sheet</h2>
         <p>
           One row per manuscript, keyed by its manuscript ID, updated from the MC pages you open. Build views on other sheets of the same
           spreadsheet (<code>QUERY()</code>, <code>FILTER()</code>). <a href={SETUP_URL} target="_blank" rel="noreferrer">How to set up the Sheet and its script</a>.

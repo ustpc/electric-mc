@@ -1,6 +1,6 @@
 +++
 title = "Minor UI improvements"
-description = "The small fixes to ScholarOne's pages that add up: every one Electric MC makes, grouped by what you're doing."
+description = "The small fixes to MC's pages that add up: every one Electric MC makes, grouped by what you're doing."
 template = "page.html"
 +++
 
@@ -10,7 +10,7 @@ The big features (one-button review, word counts, the AE team, notes, Download a
 
 - **Your password manager works on the login page.** 1Password and Chrome's own password manager recognize MC's login form and fill it ([0.0.15](../releases/#v0.0.15)). MC's "Create an Account" links made 1Password offer a new password instead; they still work but are drawn as pictures of the words "New Account" ([0.0.39](../releases/#v0.0.39)).
 - **Log In is pressed for you** once your password manager fills the form ([0.0.15](../releases/#v0.0.15)).
-- **Straight to the Co-Chair Center.** If you can pick either the AE Center or the Co-Chair Center, logging in takes you to the Co-Chair Center ([0.0.74](../releases/#v0.0.74)).
+- **Straight to the Co-Chair Center.** If you can pick either the Associate Editor Center or the Co-Chair Center, logging in takes you to the Co-Chair Center ([0.0.74](../releases/#v0.0.74)).
 - **Stay logged in.** After 10 idle minutes Electric MC keeps your MC session alive, for up to 48 hours, and restarts the logout countdown each MC page runs ([0.0.45](../releases/#v0.0.45), [0.0.97](../releases/#v0.0.97)).
 
 ## Reading the page
@@ -43,15 +43,15 @@ The big features (one-button review, word counts, the AE team, notes, Download a
 
 - **PDFs at a readable size.** Manuscript PDFs open at 150% instead of fit to width, or at the zoom you pick (125 to 200%); only that tab is zoomed ([0.0.68](../releases/#v0.0.68), [0.0.95](../releases/#v0.0.95)).
 
-## Lists and queues
+## Manuscript lists
 
 - **Revisions stand out.** Rows for revised manuscripts (.R1, .R2, …) are bold on light yellow (since the first release).
 - **Flags, named.** MC's flag icons get their labels beside them: "(flagged: 3 or more rejections)" ([0.0.78](../releases/#v0.0.78)).
-- **Your decisions, marked.** A decision you made shows under the manuscript's ID in queue lists until the decision letter goes out, since MC keeps listing it under Assign AE ([0.0.78](../releases/#v0.0.78)).
+- **Your decisions, marked.** A decision you made shows under the manuscript's ID in manuscript lists until the decision letter goes out, since MC keeps listing it under Assign AE ([0.0.78](../releases/#v0.0.78)).
 
 ## The side panel and Electric MC's own windows
 
-- **The side panel only where it belongs.** It shows on Manuscript Central tabs only, one per tab, and stays out of the way on other sites ([0.0.64](../releases/#v0.0.64)).
+- **The side panel only where it belongs.** It shows on MC tabs only, one per tab, and stays out of the way on other sites ([0.0.64](../releases/#v0.0.64)).
 - **An Assigning tab** for co-chairs and the EIC, with the manuscript's editor, earlier AEs and Suggested AEs ([0.0.130](../releases/#v0.0.130)).
 - **Seen is searchable** by ID or title ([0.0.24](../releases/#v0.0.24)), and clicking an ID there opens the manuscript ([0.0.18](../releases/#v0.0.18)).
 - **Notes save as you type.** No Save button ([0.0.31](../releases/#v0.0.31)).

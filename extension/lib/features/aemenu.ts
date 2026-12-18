@@ -1,4 +1,4 @@
-// The AE-assignment pull-down. MC shows each editor's current number of
+// The AE-assignment drop-down. MC shows each editor's current number of
 // manuscripts there (kept for the Opinions matrix, lib/aeload.ts); we style
 // it from the menu layout and roster (lib/aemenu.ts), and on a revision
 // mark and group the AEs of its earlier versions (lib/earlierae.ts).
@@ -14,7 +14,7 @@ export function aeAssignMenu(): Feature {
   let menu: AeMenuStore | undefined;
   let team: Team | null = null;
   let loadKey = '';
-  // Logged once per page that has an AE pull-down: whether it was styled, or why not.
+  // Logged once per page that has an AE drop-down: whether it was styled, or why not.
   let logged = '';
   let earlier: { on: string; list: EarlierAe[] } | null = null;
   let last: PageContext | null = null;
@@ -39,11 +39,11 @@ export function aeAssignMenu(): Feature {
       const cfg = menu?.source === 'server' ? menu.server : menu?.local;
       status = !cfg ? `off: no ${menu?.source === 'server' ? 'server' : 'browser'} config` : 'off: config not enabled';
     }
-    if (status === 'no AE pull-down' || (!c && !findAeSelect(doc))) {
-      // A pull-down full of "Name (3)" options that wasn't recognized: say so once.
+    if (status === 'no AE drop-down' || (!c && !findAeSelect(doc))) {
+      // A drop-down full of "Name (3)" options that wasn't recognized: say so once.
       const counted = Array.from(doc.querySelectorAll('select')).some((sel) => Array.from(sel.options).filter((o) => parseOption(o.text)).length >= 5);
       if (!counted) return;
-      status = 'not recognized as the AE pull-down';
+      status = 'not recognized as the AE drop-down';
     }
     const key = `${doc.location?.href ?? ''}|${status}`;
     if (key === logged) return;

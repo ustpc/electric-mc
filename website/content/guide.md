@@ -8,14 +8,14 @@ template = "page.html"
 
 1. [Install Electric MC from the Chrome Web Store](https://chromewebstore.google.com/detail/jihifdamelimkliohjickcjhcocblaij).
 2. In Chrome's Extensions menu, pin Electric MC to the toolbar.
-3. Open your journal's ScholarOne Manuscripts site and log in as usual. Reload any MC tabs that were already open when you installed or updated the extension.
-4. Click the Electric MC icon to open its side panel. It is available on Manuscript Central tabs. **Pop out** opens it in its own window; **Pop in** returns it to the browser.
+3. Open your journal's ScholarOne Manuscripts (formerly Manuscript Central, "MC") site and log in as usual. Reload any MC tabs that were already open when you installed or updated the extension.
+4. Click the Electric MC icon to open its side panel. It is available on MC tabs. **Pop out** opens it in its own window; **Pop in** returns it to the browser.
 
-There is no Electric MC account to create. Your journal's existing MC permissions still determine which pages you can open. Journals configure ScholarOne differently, so some features may not recognize every journal's layout.
+There is no Electric MC account to create. Your journal's existing MC permissions still determine which pages you can open. Journals configure MC differently, so some features may not recognize every journal's layout.
 
 ## Read and navigate
 
-Electric MC widens the page, replaces many picture buttons with readable text, and gives tabs useful titles. Revisions stand out in bold on a light yellow background. Click a manuscript ID in a queue to use its **Take Action** control.
+Electric MC widens the page, replaces many picture buttons with readable text, and gives tabs useful titles. Revisions stand out in bold on a light yellow background. Click a manuscript ID in a manuscript list to use its **Take Action** control.
 
 The **Page** tab shows details read from the page you have open. **Seen** is a searchable list built from pages visited in this browser; it is not a complete journal database. Click a manuscript ID in Seen to open its latest observed version through MC's search; the active MC page must have a search box. Earlier-version AE names and milestones appear after you open those versions yourself.
 
@@ -47,9 +47,9 @@ These are Electric MC's notes, separate from MC's **Add a Note** feature. With t
 
 **Team** opens the editorial team window. Use **Edit team** to build your tree, or load a team file. The extension ships with no editorial roster. Save a team file to share or back it up; it contains people and organization, not manuscript assignments.
 
-**People & assignments** shows assignments this browser has observed. Workload counts come from MC's Assign Associate Editor pull-down and show when they were read. They may be newer or more complete than the individual manuscripts Electric MC has seen.
+**People & assignments** shows assignments this browser has observed. Workload counts come from MC's Assign Associate Editor drop-down and show when they were read. They may be newer or more complete than the individual manuscripts Electric MC has seen.
 
-Use **AE menu** or **Settings → AE assignment menu** to arrange and label the assignment pull-down. It changes the presentation while preserving MC's submitted option values. Suggested AEs require separately prepared public-publication profiles and the bundled model; matching runs on your computer. These team and matching features remain in development.
+Use **AE menu** or **Settings → AE assignment menu** to arrange and label MC's Assign Associate Editor drop-down. It changes the presentation while preserving MC's submitted option values. Suggested AEs require separately prepared public-publication profiles and the bundled model; matching runs on your computer. These team and matching features remain in development.
 
 Co-chairs also get a **To EIC** list of observed recommendations awaiting action. It updates when you revisit the relevant MC pages.
 

@@ -9,7 +9,7 @@
 // AI is approved (ACM peer-review policy, doc/Privacy Policy.md).
 //
 // Pure functions only: the background stores and sends, the side panel
-// configures (Dashboards tab).
+// configures (Publication In-Flight tab).
 
 import type { SeenManuscript } from './messages';
 import type { ManuscriptDetails } from '../parsers/types';
@@ -38,10 +38,10 @@ export const COLUMNS: readonly SheetColumn[] = [
   { header: 'Title', source: 'mc', note: 'Latest version' },
   { header: 'Manuscript type', source: 'mc', note: 'Opinion, Viewpoint, …' },
   { header: 'Authors', source: 'mc', note: 'As MC lists them' },
-  { header: 'Abstract', source: 'mc', note: 'From the details page' },
+  { header: 'Abstract', source: 'mc', note: 'From the Manuscript Details page' },
   { header: 'Keywords', source: 'mc', note: "The authors' keywords" },
   { header: 'Status', source: 'mc', note: "MC's status of the latest version" },
-  { header: 'Queue', source: 'mc', note: 'Last queue list it was seen in' },
+  { header: 'Queue', source: 'mc', note: 'The dashboard queue it was last listed under' },
   { header: 'Date first submitted', source: 'mc', note: 'Original version' },
   { header: 'Date latest version submitted', source: 'mc', note: 'Latest version' },
   { header: 'Latest decision', source: 'mc', note: 'Decision on the latest decided version' },

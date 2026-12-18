@@ -4,7 +4,7 @@
 // Associate Editors, columnists), each followed by one row per manuscript
 // assigned to them (ID and title, from the manuscripts E-MC has seen in MC), from the team database (lib/team.ts, through the roster derived
 // from it), with each editor's current assignment count read from MC's AE
-// pull-down (lib/aeload.ts). The matrix is for viewing: a person's name opens
+// drop-down (lib/aeload.ts). The matrix is for viewing: a person's name opens
 // their details form, + adds a person, and the hierarchy is edited in the
 // team window. Nothing here leaves the browser.
 
@@ -148,7 +148,7 @@ function App() {
   const badge = (p: RosterPerson) => {
     const n = countOf(p);
     if (n !== undefined) return <span class="load">{assignedLabel(n)}</span>;
-    return p.assignable && load ? <span class="load none" title="Not in MC's AE pull-down">not in MC's list</span> : null;
+    return p.assignable && load ? <span class="load none" title="Not in MC's Assign Associate Editor drop-down">not in MC's list</span> : null;
   };
   const byId = new Map(people.map((p) => [p.id, p]));
   // The People tab's sections that have anyone in them, for the section links under the tabs.
@@ -207,8 +207,8 @@ function App() {
       </div>
       <p class="loads">
         {load
-          ? <>Assignment counts from MC's AE pull-down on {load.journal}, read {when(load.at)}. They update each time you open that pull-down in MC.</>
-          : <>No assignment counts yet. Open the Assign Associate Editor pull-down on any manuscript in MC, and the counts appear here.</>}
+          ? <>Assignment counts from MC's Assign Associate Editor drop-down on {load.journal}, read {when(load.at)}. They update each time you open that drop-down in MC.</>
+          : <>No assignment counts yet. Open the Assign Associate Editor drop-down on any manuscript in MC, and the counts appear here.</>}
       </p>
       {error && <p class="error">{error}</p>}
       <div class="tabs" role="tablist">
@@ -290,7 +290,7 @@ function App() {
                     </tr>
                     {mine.map((a) => (
                       <tr class="ms">
-                        <td colSpan={3}><a class="ms-open" href="#" title={`Search for ${a.id} in Manuscript Central`} onClick={(e) => { e.preventDefault(); void openMs(a.id, a.site); }}><span class="ms-id">{hl(a.id, words)}</span> {a.title ? hl(a.title, words) : null}</a></td>
+                        <td colSpan={3}><a class="ms-open" href="#" title={`Search for ${a.id} in MC`} onClick={(e) => { e.preventDefault(); void openMs(a.id, a.site); }}><span class="ms-id">{hl(a.id, words)}</span> {a.title ? hl(a.title, words) : null}</a></td>
                       </tr>
                     ))}
                     {n !== undefined && n > mine.length && (

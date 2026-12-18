@@ -52,7 +52,7 @@ const same = (a: SheetRow | undefined, b: SheetRow) => !!a && JSON.stringify(a) 
 
 /** Check the current settings at the point of sending, including between batches. */
 async function send(deps: SyncDeps, cfg: SheetConfig, rows: SheetRow[], current?: () => boolean): Promise<ScriptReply> {
-  if (!(await deps.allowed())) return { ok: false, error: 'Chrome has not allowed E-MC to reach Google Apps Script (Dashboards tab → Allow)' };
+  if (!(await deps.allowed())) return { ok: false, error: 'Chrome has not allowed E-MC to reach Google Apps Script (PIF tab → Allow Google Apps Script)' };
   if (await deps.erasurePending()) return { ok: false, error: ERASURE_HOLD };
   if (!(await deps.developer())) return { ok: false, error: 'Developer mode is off' };
   if (current && !current()) return { ok: false, error: 'Sheet connection is changing' };
@@ -169,7 +169,7 @@ export function sheetSync(host: SheetHost) {
           const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
           const snapshot = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
           if (!confirmation) return { ok: false, pending: count, confirmation: snapshot };
-          if (confirmation !== snapshot) return { ok: false, error: 'The unsent rows changed. Save again to review the current queue.' };
+          if (confirmation !== snapshot) return { ok: false, error: 'The unsent rows changed. Save again to review the unsent rows.' };
         }
         await host.replaceConnection({ webAppUrl, token, destination: crypto.randomUUID() });
         return { ok: true };
@@ -181,7 +181,7 @@ export function sheetSync(host: SheetHost) {
         if (!(await host.developer())) return;
         if (await enqueue(host, rowsFor(ids, seen, page, host.version), destination)) schedule();
       }),
-    /** Dashboards tab: does the script answer, with this URL and token? */
+    /** PIF tab: does the script answer, with this URL and token? */
     test: (destination?: string) => {
       const start = generation;
       return q(async (): Promise<ScriptReply> => {
@@ -198,7 +198,7 @@ export function sheetSync(host: SheetHost) {
         return reply;
       });
     },
-    /** Dashboards tab: queue every Seen manuscript, then send. */
+    /** PIF tab: queue every Seen manuscript, then send. */
     sendAll: async (seen: Record<string, SeenManuscript>, destination?: string) => {
       const start = generation;
       if (!(await host.developer())) return { ok: false, error: 'Developer mode is off' };

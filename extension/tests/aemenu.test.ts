@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The AE-assignment menu (lib/aemenu.ts), on a synthetic MC pull-down and a
+// The AE-assignment menu (lib/aemenu.ts), on a synthetic MC drop-down and a
 // synthetic team (lib/team.ts) with made-up editors. Checks the order, the
 // dividers, the labels and styles, that values, the selection and the load
 // counts survive, that a second run changes nothing, and that clearing puts
@@ -167,7 +167,7 @@ describe('AE menu', () => {
     const t: Team = { ...team, people: [...team.people, person('p5', 'Tim', 'Gray', { ae: true }), person('p6', 'Len', 'Hale', { ae: true }), person('p7', 'Jo', 'Hale')] };
     expect(personFor('Gray, Timothy', t)?.id).toBe('p5');
     expect(personFor('Gray, Timothy', t, ['Gray, Timothy', 'Adams, Alex'])?.id).toBe('p5');
-    // Another Gray in the same pull-down might be the one MC means.
+    // Another Gray in the same drop-down might be the one MC means.
     expect(personFor('Gray, Timothy', t, ['Gray, Timothy', 'Gray, Robin'])).toBeUndefined();
     // Two team members named Hale: no guess.
     expect(personFor('Hale, Leonard', t)).toBeUndefined();
@@ -176,7 +176,7 @@ describe('AE menu', () => {
     expect(groupCounts(['Gray, Timothy', 'Diaz, Dana'], { ...defaultAeMenu(), label: '' }, t).at(-1)).toBe(1);
   });
 
-  it('puts a nickname-matched AE in the AE group of the real pull-down', () => {
+  it('puts a nickname-matched AE in the AE group of the real drop-down', () => {
     const t: Team = { ...team, people: [...team.people, person('p5', 'Tim', 'Gray', { ae: true })] };
     document.head.innerHTML = '';
     document.body.innerHTML = `<table><tr><td>Assign Associate Editor</td><td><select id="ae" name="AE_SELECT">

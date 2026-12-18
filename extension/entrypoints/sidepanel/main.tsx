@@ -2,7 +2,7 @@
 // current Manuscript Central tab, the seen-manuscripts index, authored notes,
 // the debug log and its export, and capture of page HTML for the validator.
 
-import { DashboardsView } from './Dashboards';
+import { PifView } from './Pif';
 import { brokenProbes, NEEDS, type ProbeName, type ProbeStore } from '../../lib/probes';
 import { canKeepBackPages } from '../../lib/backcache';
 import { WEBSITE_URL, WHATS_NEW_URL, RELEASE_NOTES_URL } from '../../lib/releasefeed';
@@ -28,8 +28,8 @@ import { installQuickTips } from '../../lib/quicktip';
 const params = new URLSearchParams(location.search);
 const POPOUT = params.has('popout');
 
-type Tab = 'page' | 'assigning' | 'seen' | 'eic' | 'notes' | 'log' | 'dashboards' | 'settings';
-const TAB_LABEL: Partial<Record<Tab, string>> = { eic: 'To EIC', notes: 'E-MC notes' };
+type Tab = 'page' | 'assigning' | 'seen' | 'eic' | 'notes' | 'log' | 'pif' | 'settings';
+const TAB_LABEL: Partial<Record<Tab, string>> = { eic: 'To EIC', notes: 'E-MC notes', pif: 'PIF' };
 // Test builds carry the native-messaging permission; Web Store builds don't.
 const TEST_BUILD = chrome.runtime.getManifest().permissions?.includes('nativeMessaging') ?? false;
 
@@ -193,7 +193,7 @@ function logFromPanel(level: Level, event: string, data?: unknown) {
 }
 
 /** Tabs shown only with Developer on in Settings; they get a box and a tooltip. */
-const DEV_ONLY = new Set<Tab>(['page', 'log', 'dashboards']);
+const DEV_ONLY = new Set<Tab>(['page', 'log', 'pif']);
 
 function App() {
   const [tab, setTab] = useState<Tab>('page');
@@ -223,7 +223,7 @@ function App() {
     try {
       const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
       const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });
-      if (tab?.id === undefined || !panelEnabledFor(tab.url)) return flash('Switch your browser window to a Manuscript Central tab, then press Pop in again.');
+      if (tab?.id === undefined || !panelEnabledFor(tab.url)) return flash('Switch your browser window to an MC tab, then press Pop in again.');
       await chrome.sidePanel.open({ tabId: tab.id });
       window.close();
     } catch (e) {
@@ -238,7 +238,7 @@ function App() {
           <h1>Electric MC <span class="muted">{TEST_BUILD ? 'test build ' : ''}v{chrome.runtime.getManifest().version}{dev && buildLabel()}</span></h1>
           {dev && state && <span class={`pill ${state.result.warnings.length ? 'warn' : ''}`}>{state.result.pageType}</span>}
           <button class="act" onClick={() => void openMatrix()} title="The team: each person's role, column and current assignments">Team</button>
-          <button class="act" onClick={() => void openAeMenuEditor()} title="Edit how MC's Assign Associate Editor pull-down is grouped and labeled">AE menu</button>
+          <button class="act" onClick={() => void openAeMenuEditor()} title="Edit how MC's Assign Associate Editor drop-down is grouped and labeled">AE menu</button>
           <button class="act" onClick={() => void (POPOUT ? popIn() : popOut())} title={POPOUT ? 'Back into the side panel' : 'Open in its own window'}>
             {POPOUT ? 'Pop in' : 'Pop out'}
           </button>
@@ -250,8 +250,8 @@ function App() {
         <StaleTab tabId={tabId} url={url} />
         <McChanged />
         <nav>
-          {([...(dev ? ['page'] : []), ...(assigning ? ['assigning'] : []), 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log', 'dashboards'] : []), 'settings'] as Tab[]).map((t) => (
-            <button class={`${(tab === 'page' && !dev ? 'seen' : tab) === t ? 'on' : ''}${DEV_ONLY.has(t) ? ' dev-only' : ''}`} onClick={() => setTab(t)} title={DEV_ONLY.has(t) ? 'Developer only' : undefined}>
+          {([...(dev ? ['page'] : []), ...(assigning ? ['assigning'] : []), 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log', 'pif'] : []), 'settings'] as Tab[]).map((t) => (
+            <button class={`${(tab === 'page' && !dev ? 'seen' : tab) === t ? 'on' : ''}${DEV_ONLY.has(t) ? ' dev-only' : ''}`} onClick={() => setTab(t)} title={t === 'pif' ? 'Publication In-Flight (developer only)' : DEV_ONLY.has(t) ? 'Developer only' : undefined}>
               {TAB_LABEL[t] ?? t[0]!.toUpperCase() + t.slice(1)}
             </button>
           ))}
@@ -264,7 +264,7 @@ function App() {
         {tab === 'eic' && coChair && <EicView tabId={tabId} url={url} flash={flash} />}
         {tab === 'notes' && <NotesView current={state?.result.manuscript?.baseId ?? state?.result.manuscriptIds[0]?.baseId} title={state?.result.manuscript?.title} site={state?.result.site} />}
         {tab === 'log' && dev && <LogView flash={flash} />}
-        {tab === 'dashboards' && dev && <DashboardsView flash={flash} />}
+        {tab === 'pif' && dev && <PifView flash={flash} />}
         {tab === 'settings' && <SettingsView flash={flash} />}
       </main>
       {toast && <div class="toast">{toast}</div>}
@@ -286,7 +286,7 @@ function McChanged() {
 }
 
 const PROBE_LABEL: Partial<Record<ProbeName, string>> = {
-  editorBlock: 'the AE/CC lines', taskLinks: 'the task links', navBar: 'the next/previous arrows', aeSelect: 'the Assign AE pull-down',
+  editorBlock: 'the AE/CC lines', taskLinks: 'the task links', navBar: 'the next/previous arrows', aeSelect: 'the Assign Associate Editor drop-down',
   recommendsForm: 'the Recommends form', takeActionGrid: 'the Take Action list', searchForm: 'the search bar', searchToggle: 'the "+ Search" toggle', identity: 'who is logged in',
 };
 
@@ -312,7 +312,7 @@ function PageView({ state, tabId, flash, dev }: { state: TabState | null; tabId?
   const [raw, setRaw] = useState(false);
   const [saveAs, setSaveAs] = useState(false);
   if (!state) {
-    return <p class="muted">No Manuscript Central page parsed in this tab yet. Open a page on *.manuscriptcentral.com.</p>;
+    return <p class="muted">No MC page parsed in this tab yet. Open a page on *.manuscriptcentral.com.</p>;
   }
   const r = state.result;
 
@@ -443,7 +443,7 @@ function EarlierAes({ baseId, current }: { baseId: string; current: string }) {
 function SeenView({ tabId, url, flash }: { tabId?: number; url?: string; flash: (s: string) => void }) {
   // Opens the manuscript in the current MC tab through MC's own search.
   const open = async (id: string) => {
-    if (tabId === undefined || !url || !/^https:\/\/([^/]+\.)?manuscriptcentral\.com\//.test(url)) return flash('Switch to a Manuscript Central tab first.');
+    if (tabId === undefined || !url || !/^https:\/\/([^/]+\.)?manuscriptcentral\.com\//.test(url)) return flash('Switch to an MC tab first.');
     const r = (await chrome.tabs.sendMessage(tabId, { type: 'open', id }, TOP).catch(() => null)) as { ok?: boolean } | null;
     if (!r?.ok) flash('No search box on this page. Go to a dashboard page and try again.');
   };
@@ -487,7 +487,7 @@ function EicView({ tabId, url, flash }: { tabId?: number; url?: string; flash: (
   // A recommendation made as AE waits for the co-chair's, not the EIC.
   const list = Object.values(items).filter(waitsForEic).sort((a, b) => a.seen.localeCompare(b.seen));
   const open = async (id: string) => {
-    if (tabId === undefined || !panelEnabledFor(url)) return flash('Switch to a Manuscript Central tab first.');
+    if (tabId === undefined || !panelEnabledFor(url)) return flash('Switch to an MC tab first.');
     const r = (await chrome.tabs.sendMessage(tabId, { type: 'open', id }, TOP).catch(() => null)) as { ok?: boolean } | null;
     if (!r?.ok) flash('No search box on this page. Go to a dashboard page and try again.');
   };
@@ -548,7 +548,7 @@ function AskName({ site }: { site?: string | null }) {
   useEffect(() => {
     if (identity && !name) setName(mcName(identity));
   }, [identity]);
-  if (!identity) return <p class="muted">Open any Manuscript Central page while logged in, so Electric MC can see who you are. Notes are signed in your MC account's name.</p>;
+  if (!identity) return <p class="muted">Open any MC page while logged in, so Electric MC can see who you are. Notes are signed in your MC account's name.</p>;
   const save = async () => {
     if (!name.trim()) return;
     await saveSettings({ ...(await getSettings()), displayName: name.trim() });
@@ -808,7 +808,7 @@ function summary(d: unknown): string {
  * since Chrome needs it to put the panel back.
  */
 async function clearAllData() {
-  if (!window.confirm('Clear all Electric MC data in this browser: the Seen list, your notes, the To EIC list, the roles and flags learned, who is logged in, the log, AE assignment counts, the Opinions roster, the AE profiles, the team database, the AE menu config, the manuscript database Sheet settings and unsent rows, the activity times and this browser\'s note-signing keys (a new key is made the next time you post)? Your settings are kept. This cannot be undone.')) return;
+  if (!window.confirm('Clear all Electric MC data in this browser: the Seen list, your notes, the To EIC list, the roles and flags learned, who is logged in, the log, AE assignment counts, the Opinions roster, the AE profiles, the team database, the AE menu config, the Publication In-Flight (PIF) Sheet settings and unsent rows, the activity times and this browser\'s note-signing keys (a new key is made the next time you post)? Your settings are kept. This cannot be undone.')) return;
   const cleared = (await chrome.runtime.sendMessage({ type: 'clear-all-data' } satisfies Msg)) as { ok: boolean; error?: string } | undefined;
   if (!cleared?.ok) throw new Error(cleared?.error ?? 'Could not finish clearing local data');
 }

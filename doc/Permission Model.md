@@ -9,7 +9,7 @@ same pull request, with what the change means for privacy in the
 ## 1. The rule
 
 **E-MC never shows anyone information they could not already see in
-Manuscript Central (MC), unless this document names the role that may see
+ScholarOne Manuscripts (formerly Manuscript Central, "MC"), unless this document names the role that may see
 it and says how that is enforced.**
 
 Today every piece of manuscript data E-MC shows was read from an MC page
@@ -48,7 +48,7 @@ shows it to that person.
 |---|---|---|---|---|
 | Manuscripts seen: IDs, titles, status, handling AE per version (`seen`) | Local | What they opened in MC | What they opened in MC | MC: only pages the person could open |
 | **Team assignments**: each editor's manuscripts, with IDs and titles (Team window, People tab, 0.0.100) | Local, built from `seen` | Yes | **No** (see below) | Today MC. Never served to AEs by any server |
-| AE workloads (count per editor, from MC's Assign AE pull-down) | Local | Yes | No | MC shows that pull-down only to those who assign |
+| AE workloads (count per editor, from MC's Assign Associate Editor drop-down) | Local | Yes | No | MC shows that drop-down only to those who assign |
 | Team database: names, MC emails, roles, sections, expertise, notes, photos | Local; a team file the person saves | Yes | Only if a co-chair gives them a file | The person who holds the file decides; holds no assignments |
 | To EIC list, flag labels, MC roles, logged-in identity | Local | Own | Own | Local only |
 | AE menu config | Local; a server store is planned | Yes | Yes (layout only) | Planned: anyone may list and download; only the admin's signed config is saved |
@@ -63,7 +63,7 @@ team database only), and no server may ever serve it, or any part of it, to
 an AE, a column head, a columnist or staff.
 
 The list is built slowly. E-MC does not yet see every manuscript's AE and
-title; it remembers each assignment it sees (from a manuscript's details
+title; it remembers each assignment it sees (from a Manuscript Details
 page) and the list grows as the co-chair works in MC. A manuscript whose
 title E-MC hasn't seen is listed by ID alone. When MC's count for an editor
 is higher than the manuscripts E-MC knows of, the Team window says so.

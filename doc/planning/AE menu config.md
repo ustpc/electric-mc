@@ -1,7 +1,7 @@
 # AE menu config and team database: local now, DynamoDB later
 
 Extension 0.0.51 groups, relabels and colors MC's Assign Associate Editor
-pull-down by a config (`extension/lib/aemenu.ts`). This note records how
+drop-down by a config (`extension/lib/aemenu.ts`). This note records how
 the config works today and how the shared store on the notes server should
 work when it is built.
 
@@ -55,8 +55,8 @@ person saves, or in `var/` (git-ignored).
 - The editor (`entrypoints/aemenu`) edits the table (rows, paste from a
   spreadsheet, sort), the label, the groups and their styles, and the menu
   font and order; saves to and loads from a JSON file; previews the result
-  on a copy of the last pull-down MC showed; and marks table rows MC's
-  pull-down doesn't list.
+  on a copy of the last drop-down MC showed; and marks table rows MC's
+  drop-down doesn't list.
 
 ## Later: configs in DynamoDB
 

@@ -1,8 +1,8 @@
 // The AEs of a revision's earlier versions, where the co-chair assigns one.
 // On the Assign AE page MC shows an empty "Associate Editor List" and the
-// pull-down, but not who handled the earlier versions. We add a row to that
+// drop-down, but not who handled the earlier versions. We add a row to that
 // list naming them (from what was recorded when those versions were viewed),
-// and lib/aemenu.ts puts them at the top of the pull-down.
+// and lib/aemenu.ts puts them at the top of the drop-down.
 
 import { findAeSelect } from './aeload';
 import { versionName } from './milestones';
@@ -32,7 +32,7 @@ export function earlierAeLines(list: EarlierAe[]): string[] {
 
 /**
  * Add (or refresh) a row at the top of the Associate Editor List, just above
- * the row with the AE pull-down. Returns whether it is on the page.
+ * the row with the AE drop-down. Returns whether it is on the page.
  */
 export function markAeList(doc: Document, list: EarlierAe[]): boolean {
   const found = findAeSelect(doc);
@@ -43,8 +43,8 @@ export function markAeList(doc: Document, list: EarlierAe[]): boolean {
   }
   const lines = earlierAeLines(list);
   const want = lines.join('\n');
-  // The table that holds the list: the nearest one around the pull-down
-  // whose heading says so, else the pull-down's own table.
+  // The table that holds the list: the nearest one around the drop-down
+  // whose heading says so, else the drop-down's own table.
   let table: HTMLTableElement | null = found.select.closest('table');
   for (let t = table; t; t = t.parentElement?.closest('table') ?? null) {
     if (/associate editor list/i.test(textOf(t).slice(0, 300))) {

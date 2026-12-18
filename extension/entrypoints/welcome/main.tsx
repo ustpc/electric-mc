@@ -8,12 +8,12 @@ function App() {
   return (
     <div class="wrap">
       <h1>Welcome to <span class="emc">Electric MC</span></h1>
-      <p class="lead">Version {v}. Electric MC makes ScholarOne Manuscripts (Manuscript Central) easier to use. It isn't made by or affiliated with ScholarOne or Silverchair.</p>
+      <p class="lead">Version {v}. Electric MC makes ScholarOne Manuscripts (formerly Manuscript Central, "MC") easier to use. It isn't made by or affiliated with ScholarOne, Silverchair (which owns ScholarOne) or Clarivate.</p>
       <div class="card">
         <h2>Getting started</h2>
         <ol>
           <li>Pin Electric MC: click the puzzle piece in Chrome's toolbar, then the pin beside Electric MC.</li>
-          <li>Go to your journal's Manuscript Central site (an address ending in <code>manuscriptcentral.com</code>) and log in. Your password manager now fills MC's login form.</li>
+          <li>Go to your journal's MC site (an address ending in <code>manuscriptcentral.com</code>) and log in. Your password manager now fills MC's login form.</li>
           <li>Click the Electric MC icon to open the side panel. It shows what E-MC knows about the page you're on, and its <b>Settings</b> tab has every switch.</li>
           <li>Use MC as usual. Everything E-MC adds to a page is <b class="emc">bold brown</b>, so you can always tell it from MC's own.</li>
         </ol>

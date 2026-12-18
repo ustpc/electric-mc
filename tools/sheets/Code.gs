@@ -1,4 +1,4 @@
-// Electric MC manuscript database: the Apps Script web app that E-MC writes to.
+// Electric MC Publication In-Flight (PIF) manuscript database: the Apps Script web app that E-MC writes to.
 // Paste this into Extensions → Apps Script of the Google Sheet, set the
 // TOKEN script property, and deploy as a web app (see README.md here).
 //
