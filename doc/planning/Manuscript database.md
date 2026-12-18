@@ -150,7 +150,54 @@ E-MC computes the count whenever a manuscript PDF is opened
   letter (kept in its own store until the migration is proven, then folded in).
 - **PIF Sheet:** an export of `manuscripts`; "Send all" fills every column,
   including authors, abstract, keywords and word count.
-- **A manuscript's history** in the side panel: its events, newest first.
+- **A manuscript's history**: the audit page, in its own tab (below).
+
+## Manuscript ID (MID) tooltips and the audit page
+
+Simson, 2026-12-18. Wherever E-MC shows or recognizes a manuscript ID (MID
+on second reference) it adds two things:
+
+1. **A tooltip** with what the database knows: title, authors and word count
+   of the latest version (plus version and status when known). It appears
+   on every MID in MC's pages (manuscript lists, the Manuscript Header,
+   Version History, search results) and every MID in the side panel and the
+   Team window.
+2. **An "Audit" right-click item** that opens the manuscript's audit page
+   **in a new browser tab** (not the side panel): an extension page,
+   `audit.html?site=…&id=…`, listing the manuscript record (every version's
+   fields, with when each was read) and its `events`, newest first, with a
+   copy-as-text button.
+
+In the side panel a left click on a MID keeps today's behavior (search MC and
+open the Manuscript Details page in the person's MC tab); the tooltip and the
+Audit right-click item are added.
+
+**Permissions: none new.** The extension already has `contextMenus` (for the
+toolbar icon's "Turn off on this site"). Audit is added to Chrome's own
+right-click menu, not a replacement menu:
+
+- `chrome.contextMenus.create({ id: 'emc-audit', title: 'Electric MC: Audit
+  this manuscript', contexts: ['link', 'selection', 'page'], documentUrlPatterns:
+  ['https://*.manuscriptcentral.com/*', '<side panel and Team page URLs>'], visible: false })`.
+- Chrome's menu can't ask the page what was clicked, so the content script
+  (and the side panel) listen for `contextmenu`: if the target is, or is
+  inside, a recognized MID, they send its ID to the background, which makes
+  the item visible with the ID in its title ("Audit CACM-26-12-1000");
+  otherwise it hides it. On click the background opens the audit tab for
+  the last ID sent from that tab. If the update races the menu, the item
+  still opens the right ID; at worst it shows on a non-MID once.
+- The Chrome Web Store justification for `contextMenus` gets one more line.
+
+**Tooltip privacy.** A tooltip drawn into MC's page is part of MC's DOM, so
+MC's own scripts could read it. Title and authors are MC's data already;
+word count and anything else of ours are not. The hover card is therefore
+rendered in a closed shadow root attached by the content script, filled
+only on hover, and removed on mouse-out; MC's page never gets a `title`
+attribute with our data. E-MC notes never appear in tooltips. In the side
+panel and Team window (extension pages) an ordinary tooltip is fine.
+
+The content script asks the background for a MID's summary on hover
+(cached per page), so pages don't load the whole database.
 
 ## Writing
 
@@ -185,8 +232,11 @@ Notes stay in `notes` (their own sync and signing rules).
    `fake-indexeddb` (dev dependency).
 2. Background writer from parses; migration from `seen`/`eic`.
 3. Word count keyed by cover-page ID; Download all counts.
-4. Seen tab, Earlier Versions and PIF read from the database; history view.
-5. Privacy Policy and FEATURES entries; remove `seen` one release later.
+4. Seen tab, Earlier Versions and PIF read from the database.
+5. MID tooltips (MC pages, side panel, Team window), the Audit right-click
+   item and the audit page in its own tab.
+6. Privacy Policy, FEATURES and store-listing (`contextMenus`) entries;
+   remove `seen` one release later.
 
 Open questions: keep `listed` events at all, or only `viewed`? How long to
 keep events (2 years like the record, or shorter)? Should notes move into the
