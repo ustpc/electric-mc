@@ -31,7 +31,7 @@ E-MC creates a `Manuscripts` sheet with the headers on the first write.
 It adds rows for new manuscripts. When a newer revision arrives,
 its details replace the older revision’s details. Missing revision fields stay
 empty until E-MC sees them for that revision.
-The script chooses the manuscript key and column names. It writes only E-MC’s collected fields and preserves custom columns, word counts and the reserved AI columns. Build views on other
+The script chooses the manuscript key and column names. It writes only E-MC’s collected fields and preserves custom columns and the reserved AI columns. Since 0.9.3 E-MC also fills **Word count** from the PDFs it has counted (the body only, latest counted version); a count typed into the Sheet stays until E-MC has counted that manuscript, then E-MC’s count replaces it. Build views on other
 sheets with `QUERY()` or `FILTER()` over `Manuscripts!A:Z`.
 
 ## After changing Code.gs
@@ -39,9 +39,15 @@ sheets with `QUERY()` or `FILTER()` over `Manuscripts!A:Z`.
 **Deploy → Manage deployments → Edit → Version: New version**, so the same
 URL serves the new code.
 
+**Updating from before 0.9.3.** Older copies of Code.gs refuse the Word count
+column. E-MC then sends the rows again without word counts, so nothing stalls,
+and the PIF tab says the script needs updating. Paste the new Code.gs and
+deploy a new version to receive word counts.
+
 ## What is written
 
-Only what E-MC reads from the MC pages you open (see the PIF tab for
-the column list). The AI columns (Summary, Topics, Suggested section) stay
+Only what E-MC reads from the MC pages you open and the word counts of PDFs
+it has counted, from the manuscript database in your browser (see the PIF tab
+for the column list). The AI columns (Summary, Topics, Suggested section) stay
 empty until the use of AI on submissions is approved. See "Publication
 In-Flight (PIF) Sheet" in doc/Privacy Policy.md.

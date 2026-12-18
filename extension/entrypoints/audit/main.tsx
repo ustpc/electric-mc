@@ -30,7 +30,7 @@ const FIELD_LABELS: Record<string, string> = {
   submitted: 'Submitted', decided: 'Decided', ae: 'Associate Editor', coChair: 'Co-chair', reviewers: 'Reviewers', wordCount: 'Word count',
 };
 const KIND_LABELS: Record<string, string> = {
-  viewed: 'Viewed', listed: 'Seen in a manuscript list', 'pdf-opened': 'PDF opened', 'word-count': 'Words counted', recommended: 'Recommendation seen',
+  viewed: 'Viewed', listed: 'Seen in a manuscript list', 'word-count': 'Words counted', recommended: 'Recommendation seen',
   decided: 'Decision seen', downloaded: 'Downloaded', note: 'Note saved', imported: 'Imported from the Seen list',
 };
 
@@ -74,7 +74,7 @@ function One({ rec }: { rec: ManuscriptRecord }) {
     void navigator.clipboard.writeText(text).then(() => setCopied('Copied.'), () => setCopied('Could not copy.'));
   };
   return (
-    <section>
+    <section data-site={rec.site}>
       <div class="tools">
         <a href="audit.html">All manuscripts</a>
         <button onClick={copy}>Copy as text</button>
@@ -115,7 +115,7 @@ function All({ recs }: { recs: ManuscriptRecord[] }) {
       <table>
         <tr><th>ID</th><th>Title</th><th>Authors</th><th>Words</th><th>Last seen</th></tr>
         {list.map((s) => (
-          <tr>
+          <tr data-site={s.site}>
             <td class="k"><a href={`audit.html?id=${encodeURIComponent(s.baseId)}&site=${encodeURIComponent(s.site)}`}>{s.latestId}</a></td>
             <td>{s.title ?? ''}</td>
             <td>{s.authors ?? ''}</td>

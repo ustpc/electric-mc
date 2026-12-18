@@ -63,7 +63,6 @@ export interface ManuscriptRecord {
 export type EventKind =
   | 'viewed'
   | 'listed'
-  | 'pdf-opened'
   | 'word-count'
   | 'recommended'
   | 'decided'
@@ -99,7 +98,6 @@ export interface Observation {
 export const RATE_LIMIT_MS: Partial<Record<EventKind, number>> = {
   listed: 86_400_000,
   viewed: 10 * 60_000,
-  'pdf-opened': 10 * 60_000,
   'word-count': 10 * 60_000,
 };
 
@@ -145,6 +143,8 @@ export interface Summary {
   words?: number;
   wordsFor?: string;
   lastSeen: string;
+  /** Several journals have this ID and the journal wasn't known: their names, and nothing else. */
+  ambiguous?: string[];
 }
 
 export function summarize(rec: ManuscriptRecord): Summary {
@@ -300,11 +300,13 @@ export async function record(db: IDBDatabase, observations: Observation[], now =
   let kept = 0;
   const cache = new Map<string, ManuscriptRecord | undefined>();
   for (const o of observations) {
-    // An observation without a site (a PDF, a note) joins the record that has its base ID.
+    // An observation without a site (a note) joins the record that has its
+    // base ID only when exactly one journal has it; with none or several it
+    // stays under the unknown journal (''), rather than guess.
     let site = o.site ?? '';
     if (!site) {
-      const known = (await req(ms.index('baseId').getAll(o.baseId))) as ManuscriptRecord[];
-      site = known.sort((a, b) => b.lastSeen.localeCompare(a.lastSeen))[0]?.site ?? '';
+      const known = ((await req(ms.index('baseId').getAll(o.baseId))) as ManuscriptRecord[]).filter((r) => r.site);
+      if (known.length === 1) site = known[0]!.site;
     }
     const key = `${site}\u0000${o.baseId}`;
     const prev = cache.has(key) ? cache.get(key) : ((await req(ms.get([site, o.baseId]))) as ManuscriptRecord | undefined);
@@ -344,14 +346,27 @@ export async function eventsFor(db: IDBDatabase, site: string, baseId: string): 
   return (await req(db.transaction(EVENTS).objectStore(EVENTS).index('byManuscript').getAll(range(site, baseId)))) as EventRecord[];
 }
 
-/** Summaries for these IDs (full or base), by the ID asked for. */
-export async function summariesFor(db: IDBDatabase, ids: string[]): Promise<Record<string, Summary>> {
+/**
+ * The record for this base ID in this journal. With the journal unknown
+ * (null), only when one journal has the ID: `ambiguous` lists the journals
+ * when several do, so callers never show one journal's data for another's.
+ */
+export async function resolveManuscript(db: IDBDatabase, baseId: string, site: string | null): Promise<{ rec?: ManuscriptRecord; ambiguous?: string[] }> {
+  const recs = await findByBaseId(db, baseId);
+  if (site) return { rec: recs.find((r) => r.site === site) ?? recs.find((r) => r.site === '') };
+  const named = recs.filter((r) => r.site);
+  if (named.length > 1) return { ambiguous: named.map((r) => r.site).sort() };
+  return { rec: named[0] ?? recs[0] };
+}
+
+/** Summaries for these IDs (full or base) in journal `site` (null: unknown), by the ID asked for. */
+export async function summariesFor(db: IDBDatabase, ids: string[], site: string | null = null): Promise<Record<string, Summary>> {
   const out: Record<string, Summary> = {};
   for (const id of new Set(ids)) {
-    const base = id.replace(/\.R\d+$/, '');
-    const recs = await findByBaseId(db, base);
-    const rec = recs.sort((a, b) => b.lastSeen.localeCompare(a.lastSeen))[0];
+    const baseId = id.replace(/\.R\d+$/, '');
+    const { rec, ambiguous } = await resolveManuscript(db, baseId, site);
     if (rec) out[id] = summarize(rec);
+    else if (ambiguous) out[id] = { site: '', baseId, latestId: id, lastSeen: '', ambiguous };
   }
   return out;
 }
@@ -421,10 +436,16 @@ export function auditText(rec: ManuscriptRecord, events: EventRecord[]): string 
   return lines.join('\n');
 }
 
-/** What the database adds to a PIF row: the latest version's metadata and the latest word count, by base ID. */
-export function sheetExtras(recs: ManuscriptRecord[]): Record<string, PageExtras> {
+/**
+ * What the database adds to a PIF row: the latest version's metadata and the
+ * latest word count, by base ID. A PIF row is keyed by base ID and names its
+ * journal, so only the record of that journal (`siteOf`) is used; another
+ * journal's manuscript with the same ID is never added to it.
+ */
+export function sheetExtras(recs: ManuscriptRecord[], siteOf: (baseId: string) => string | null | undefined): Record<string, PageExtras> {
   const out: Record<string, PageExtras> = {};
   for (const r of recs) {
+    if (r.site !== (siteOf(r.baseId) ?? '')) continue;
     const v = r.versions[r.latestId];
     const counted = Object.values(r.versions).sort((a, b) => revisionOf(b.id) - revisionOf(a.id)).find((x) => x.wordCount);
     out[r.baseId] = { id: r.latestId, type: v?.type, submitted: v?.submitted, authors: v?.authors, fields: {}, abstract: v?.abstract, keywords: v?.keywords, words: counted?.wordCount?.words };

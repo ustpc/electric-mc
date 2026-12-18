@@ -17,7 +17,9 @@ var MANAGED_HEADERS = [
   'Date accepted', 'Handling AE', 'AEs by version', 'Co-chair', 'Reviewers', 'Word count', 'Summary', 'Topics',
   'Suggested section', 'First seen by E-MC', 'Last seen by E-MC', 'Updated by',
 ];
-var RESERVED_HEADERS = ['Word count', 'Summary', 'Topics', 'Suggested section'];
+// AI columns stay empty until AI use on submissions is approved. "Word count"
+// was reserved here too before 0.9.3; E-MC now sends it from its PDF counts.
+var RESERVED_HEADERS = ['Summary', 'Topics', 'Suggested section'];
 var SHEET_NAME = 'Manuscripts';
 var VERSION_HEADER = 'Latest version ID';
 var REVISION_COLUMNS = ['Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords', 'Status', 'Queue', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers'];

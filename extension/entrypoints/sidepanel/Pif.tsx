@@ -13,7 +13,7 @@ const SETUP_URL = 'https://github.com/ustpc/electric-mc/blob/main/tools/sheets/R
 const SOURCE: Record<ColumnSource, string> = {
   mc: 'MC page',
   emc: 'E-MC',
-  pdf: 'PDF (not yet)',
+  pdf: 'PDF word count',
   ai: 'AI (not until approved)',
 };
 
@@ -144,6 +144,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
         <p class="muted">
           {cfg?.lastSent ? `Last sent ${new Date(cfg.lastSent).toLocaleString()}; ${cfg.sentRows ?? 0} rows sent in all.` : 'Nothing sent yet.'} {waiting} waiting.
           {cfg?.lastError && <span style="color:#dc2626"> Last error: {cfg.lastError}</span>}
+          {!cfg?.lastError && cfg?.warning && <span style="color:#b45309"> {cfg.warning}</span>}
         </p>
       </section>
       <section>

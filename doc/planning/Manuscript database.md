@@ -112,7 +112,6 @@ interface EventRecord {
   kind:
     | 'viewed'               // a Manuscript Details page or tab
     | 'listed'               // seen in a manuscript list (at most once a day)
-    | 'pdf-opened'
     | 'word-count'
     | 'recommended' | 'decided' | 'one-button'
     | 'assigned'             // AE assigned by the person

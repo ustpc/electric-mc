@@ -147,8 +147,11 @@ describe('download all: URLs and saving', () => {
       },
     };
     const get = (async (url: string) => new Response(url.endsWith('ok') ? '%PDF-1.7 test' : '<html>login</html>', { status: 200 })) as typeof fetch;
-    const r = await saveToFolder([{ id: 'A-1', url: 'https://x/ok' }, { id: 'A-2', url: 'https://x/login' }], dir, () => {}, get);
+    const saved: string[] = [];
+    const r = await saveToFolder([{ id: 'A-1', url: 'https://x/ok' }, { id: 'A-2', url: 'https://x/login' }], dir, () => {}, get, undefined, (id) => saved.push(id));
     expect(r).toEqual({ saved: 1, failed: ['A-2'] });
+    // A partial batch reports only the file that was written.
+    expect(saved).toEqual(['A-1']);
     // An existing A-1.pdf is kept; the new copy gets a free name.
     expect(written).toEqual({ 'A-1.pdf': 3, 'A-1 (1).pdf': 13 });
   });
@@ -160,9 +163,17 @@ describe('download all: URLs and saving', () => {
     const opened: string[] = [];
     await handToFolder(items, session, async (job) => void opened.push(job), 'j1');
     expect(opened).toEqual(['j1']);
-    expect(store).toEqual({ 'dljob:j1': items });
-    await expect(handToFolder(items, session, async () => { throw new Error('no tab'); }, 'j2')).rejects.toThrow('no tab');
-    expect(Object.keys(store)).toEqual(['dljob:j1']);
+    expect(store).toEqual({ 'dljob:j1': items, 'dlrec:j1': { site: null } });
+    await expect(handToFolder(items, session, async () => { throw new Error('no tab'); }, 'j2', 'testj')).rejects.toThrow('no tab');
+    expect(Object.keys(store)).toEqual(['dljob:j1', 'dlrec:j1']);
+  });
+
+  it('reports no saved file when writing into the folder is refused', async () => {
+    const dir = { getFileHandle: async () => { throw Object.assign(new Error('denied'), { name: 'NotAllowedError' }); } };
+    const get = (async () => new Response('%PDF-1.7 test', { status: 200 })) as typeof fetch;
+    const saved: string[] = [];
+    expect(await saveToFolder([{ id: 'A-1', url: 'https://x/ok' }], dir, () => {}, get, undefined, (id) => saved.push(id))).toEqual({ saved: 0, failed: ['A-1'] });
+    expect(saved).toEqual([]);
   });
 
   it('two saving tabs at once never pick the same file name', async () => {

@@ -78,6 +78,10 @@ async function patchCfg(deps: Pick<SyncDeps, 'load' | 'saveCfg'>, used: SheetCon
  * queue only once the script took it, and only if it didn't change while
  * on the way. Stops at the first error, which is kept in the config.
  */
+const WORD_COUNT = 'Word count';
+const OLD_SCRIPT = /Unsupported manuscript key or row fields/;
+const OLD_SCRIPT_WARNING = 'Word counts were left out: update the Sheet’s Apps Script from tools/sheets/Code.gs to receive them.';
+
 export async function flush(deps: SyncDeps, chunk = 100, current?: () => boolean): Promise<{ sent: number; left: number; error?: string }> {
   let sent = 0;
   for (;;) {
@@ -91,10 +95,22 @@ export async function flush(deps: SyncDeps, chunk = 100, current?: () => boolean
       return { sent, left, error };
     };
     let reply: ScriptReply;
+    let stripped = false;
     try {
       reply = await send(deps, cfg, rows, current);
     } catch (e) {
       return fail(`Could not reach the script: ${String(e)}`);
+    }
+    // A script deployed before 0.9.3 reserves "Word count" and refuses the
+    // whole batch: send it again without word counts rather than stall the
+    // queue, and say the script needs updating.
+    if (!reply.ok && OLD_SCRIPT.test(reply.error ?? '') && rows.some((r) => r[WORD_COUNT] !== undefined)) {
+      try {
+        reply = await send(deps, cfg, rows.map(({ [WORD_COUNT]: _, ...rest }) => rest), current);
+      } catch (e) {
+        return fail(`Could not reach the script: ${String(e)}`);
+      }
+      stripped = true;
     }
     if (!reply.ok) return fail(reply.error ?? 'The script refused the rows');
     const after = await deps.load();
@@ -105,7 +121,7 @@ export async function flush(deps: SyncDeps, chunk = 100, current?: () => boolean
     for (const r of rows) if (same(pending[r[KEY_HEADER]!], r)) delete pending[r[KEY_HEADER]!];
     await deps.savePending(pending);
     sent += rows.length;
-    await patchCfg(deps, cfg, (cur) => ({ lastSent: deps.now(), lastError: undefined, sentRows: (cur.sentRows ?? 0) + rows.length, sheetUrl: reply.sheetUrl ?? cur.sheetUrl }));
+    await patchCfg(deps, cfg, (cur) => ({ lastSent: deps.now(), lastError: undefined, warning: stripped ? OLD_SCRIPT_WARNING : undefined, sentRows: (cur.sentRows ?? 0) + rows.length, sheetUrl: reply.sheetUrl ?? cur.sheetUrl }));
     // The rows that changed on the way stay queued; don't resend them in this flush.
     if (Object.keys(pending).length >= left) return { sent, left: Object.keys(pending).length };
   }

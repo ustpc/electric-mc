@@ -6,7 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { HEADERS } from '../lib/sheetdb';
+import { HEADERS, rowFor } from '../lib/sheetdb';
+import type { SeenManuscript } from '../lib/messages';
 import { expect, it } from 'vitest';
 
 it('authenticates before locking, grows the grid, and only clears obsolete revision fields', () => {
@@ -51,4 +52,56 @@ it('authenticates before locking, grows the grid, and only clears obsolete revis
   expect(post([{ 'Manuscript ID': 'A', 'Latest version ID': 'A.R1' }]).ok).toBe(true);
   expect(post([{ 'Manuscript ID': 'A', 'Latest version ID': 'A', Authors: 'Earlier author' }]).ok).toBe(true);
   expect(cells[1]!.slice(0, 4)).toEqual(['A', 'A.R1', '', 'Keep me']);
+});
+
+it('writes a counted word count next to an ordinary row, and keeps the AI columns reserved', () => {
+  const cells: string[][] = [];
+  let maxRows = 1000;
+  const sheet = {
+    getLastRow: () => cells.length,
+    getLastColumn: () => Math.max(1, ...cells.map((r) => r.length)),
+    getMaxRows: () => maxRows,
+    insertRowsAfter: (_: number, count: number) => { maxRows += count; },
+    getRange: (row: number, col: number, height = 1, width = 1) => {
+      const write = (v: string) => { (cells[row - 1] ??= [])[col - 1] = v; };
+      return {
+        getValues: () => Array.from({ length: height }, (_, i) => Array.from({ length: width }, (_, j) => cells[row - 1 + i]?.[col - 1 + j] ?? '')),
+        setValues: (v: string[][]) => {
+          v.forEach((r, i) => r.forEach((x, j) => { (cells[row - 1 + i] ??= [])[col - 1 + j] = x; }));
+          return { setFontWeight: () => undefined };
+        },
+        getValue: () => cells[row - 1]?.[col - 1],
+        setValue: write,
+        setNumberFormat: () => ({ setValue: write }),
+        clearContent: () => write(''),
+      };
+    },
+    insertColumnsAfter: () => {},
+    getMaxColumns: () => 1000,
+    setFrozenRows: () => {},
+    setFrozenColumns: () => {},
+  };
+  const services = {
+    PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'synthetic-test-token' }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() {} }) },
+    SpreadsheetApp: { flush() {}, getActiveSpreadsheet: () => ({ getSheetByName: () => sheet, getUrl: () => 'test' }) },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (text: string) => ({ setMimeType: () => JSON.parse(text) }) },
+  };
+  const doPost = runInNewContext(readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8') + '\ndoPost', services) as
+    (e: { postData: { contents: string } }) => { ok: boolean; added?: number; error?: string };
+  const post = (rows: Record<string, string>[]) =>
+    doPost({ postData: { contents: JSON.stringify({ token: 'synthetic-test-token', key: 'Manuscript ID', columns: HEADERS, rows }) } });
+  const seen = (baseId: string): SeenManuscript => ({ baseId, latestId: baseId, site: 'testj', title: 'This is a test!', firstSeen: '2026-12-01T00:00:00Z', lastSeen: '2026-12-18T00:00:00Z', seenOn: ['manuscript'] });
+  const counted = rowFor(seen('TEST-26-01-1001'), { id: 'TEST-26-01-1001', fields: {}, words: 1234 }, '0.9.4');
+  const plain = rowFor(seen('TEST-26-01-1002'), undefined, '0.9.4');
+  expect(counted['Word count']).toBe('1234');
+  const r = post([counted, plain]);
+  expect(r.error ?? '').toBe('');
+  expect(r).toMatchObject({ ok: true, added: 2 });
+  const header = cells[0]!;
+  const col = (h: string) => header.indexOf(h);
+  const row = (id: string) => cells.find((r) => r[col('Manuscript ID')] === id)!;
+  expect(row('TEST-26-01-1001')[col('Word count')]).toBe('1234');
+  expect(row('TEST-26-01-1002')[col('Title')]).toBe('This is a test!');
+  expect(post([{ 'Manuscript ID': 'TEST-26-01-1003', Summary: 'Reserved' }]).ok).toBe(false);
 });

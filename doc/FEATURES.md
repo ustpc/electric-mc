@@ -202,12 +202,15 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   user-defined columns are preserved. Turning developer mode off holds
   pending rows on the device and stops further sends. Build views on other sheets with
   `QUERY()`. Columns that need AI (summary, topics, suggested section) stay
-  empty until AI use is approved; word count isn't collected yet.
+  empty until AI use is approved. Word count comes from the PDFs E-MC has
+  counted (0.9.3; update the Sheet's Apps Script to receive it).
 
 ## Privacy
 
 - The manuscript database, hover cards and Audit page are local to your
-  browser: nothing in them is synced or sent anywhere.
+  browser: nothing in them is synced or sent anywhere, except to a PIF Sheet
+  you set up yourself in developer mode, which gets the stored authors,
+  abstract, keywords and word count with each row.
 - Nothing leaves your browser unless you set a notes server or, in
   developer mode, the PIF Sheet. The Sheet gets one row of
   MC data per manuscript, including its title, authors and abstract, in a

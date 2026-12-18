@@ -48,6 +48,23 @@ describe('sheet sync', () => {
     expect(d.store.cfg).toMatchObject({ lastSent: 'NOW', sentRows: 3, sheetUrl: 'https://docs.google.com/x', lastError: undefined });
   });
 
+  it('sends word counts again without them to a script from before 0.9.3, rather than stall', async () => {
+    const call = vi.fn(async (_: SheetConfig, rows: SheetRow[]) =>
+      rows.some((r) => r['Word count'] !== undefined) ? { ok: false, error: 'Unsupported manuscript key or row fields' } : { ok: true });
+    const d = deps({ cfg, pending: { A: row('A', { 'Word count': '1234' }), B: row('B') } }, call);
+    expect(await flush(d)).toEqual({ sent: 2, left: 0 });
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(call.mock.calls[1]![1]).toEqual([row('A'), row('B')]);
+    expect(d.store.pending).toEqual({});
+    expect(d.store.cfg?.warning).toMatch(/update the Sheet/);
+    // An updated script takes the counts, and the warning goes.
+    const ok = vi.fn(async () => ({ ok: true }));
+    const d2 = deps({ cfg: d.store.cfg, pending: { A: row('A', { 'Word count': '1234' }) } }, ok);
+    await flush(d2);
+    expect(ok).toHaveBeenCalledTimes(1);
+    expect(d2.store.cfg?.warning).toBeUndefined();
+  });
+
   it('keeps a row that changed while it was being sent', async () => {
     let d: ReturnType<typeof deps>;
     const call = vi.fn(async () => {

@@ -2,9 +2,17 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.4 (2026-12-18)
+
+- Review fixes for the manuscript database. Clear all data now fails, stays pending and keeps Sheet transfers held if the database can't be cleared; choosing it again finishes the job. The confirmation names the manuscript database and its history.
+- Two journals that use the same manuscript ID are kept apart everywhere: hover cards, the Audit page, the Seen tab and PIF rows use the journal the ID was shown for. Where the journal isn't known (the Team window), the hover card names the journals instead of guessing.
+- PIF: the Sheet script accepts the Word count column. A script deployed before 0.9.3 refuses it; E-MC then sends the rows without word counts and the PIF tab says to update the script, instead of retrying the same batch forever.
+- Download all into a picked folder records one history entry for each file actually written; a refused folder or a failed file records nothing, and a late report after Clear all data is ignored. Downloads batches record each saved PDF.
+- "Note saved" goes into the history only after the note is stored. Right-click Audit keeps the ID right-clicked in the Team window and a popped-out side panel. An open Seen tab refreshes when a word count is saved. The unused "PDF opened" history entry is gone.
+
 ## 0.9.3 (2026-12-18)
 
-- A manuscript database in the browser (IndexedDB): one record per manuscript with each version's title, type, authors, abstract, keywords, status, dates, Associate Editor, co-chair, reviewers and PDF word count, plus a history of what was done with it (viewed, seen in a manuscript list at most once a day, PDF opened, words counted, recommendation or decision seen, downloaded, note saved). The Seen list and the To EIC list are imported once. Records not viewed in 2 years are deleted with their history; Clear all data deletes everything. Nothing in it leaves the browser.
+- A manuscript database in the browser (IndexedDB): one record per manuscript with each version's title, type, authors, abstract, keywords, status, dates, Associate Editor, co-chair, reviewers and PDF word count, plus a history of what was done with it (viewed, seen in a manuscript list at most once a day, words counted, recommendation or decision seen, downloaded, note saved). The Seen list and the To EIC list are imported once. Records not viewed in 2 years are deleted with their history; Clear all data deletes everything. Nothing in it leaves the browser.
 - Hover over a manuscript ID, on MC's pages, in the side panel, the Team window or the matrix, for a card with its title, authors, word count and status. A setting turns the cards off on MC's pages.
 - Right-click a manuscript ID and choose "Electric MC: Audit" for its full record and history in a new tab, with a Copy as text button. With no ID under the pointer it uses the manuscript on the page; elsewhere it lists every manuscript in the database.
 - PDF word counts are saved for the manuscript whose ID is on the cover page. The Seen tab shows Authors and Words columns and searches by author. PIF rows get authors, abstract, keywords and word count from the database.

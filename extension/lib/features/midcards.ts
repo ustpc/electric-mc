@@ -10,7 +10,7 @@ export function midCards(): Feature {
     id: 'midcards',
     onPage({ doc, settings }) {
       pattern = settings.idPattern;
-      if (settings.midTooltips && !uninstall) uninstall = installMidHoverViaRuntime(doc, () => pattern);
+      if (settings.midTooltips && !uninstall) uninstall = installMidHoverViaRuntime(doc, () => pattern, false);
       if (!settings.midTooltips && uninstall) {
         uninstall();
         uninstall = null;

@@ -5,7 +5,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import {
   addEvents, allManuscripts, auditText, clearDb, eventDue, eventsFor, getManuscript, importFrom, importRecords, mergeObservation, once, openDb, prune,
-  record, summariesFor, summarize, summaryText,
+  record, resolveManuscript, sheetExtras, summariesFor, summarize, summaryText,
 } from '../lib/db';
 import type { SeenManuscript } from '../lib/messages';
 import type { EicItem } from '../lib/recommend';
@@ -92,5 +92,44 @@ describe('IndexedDB store', () => {
     expect(rec?.versions['TEST-26-01-1002.R1']).toMatchObject({ title: 'Imported', status: 'In Review' });
     expect(rec?.firstSeen).toBe(T0);
     expect((await eventsFor(db, 'testj', 'TEST-26-01-1002')).map((e) => e.kind)).toEqual(['recommended', 'imported']);
+  });
+});
+
+describe('two journals with the same ID', () => {
+  const ID = 'TEST-26-01-9200';
+  const visit = (site: string, title: string, authors: string, at: string) =>
+    ({ obs: { site, baseId: ID, id: ID, fields: { title, authors, abstract: `Abstract of ${site}` }, event: { kind: 'viewed' as const } }, at });
+
+  for (const order of [['onej', 'twoj'], ['twoj', 'onej']]) {
+    it(`keeps them apart when ${order.join(' then ')} is visited first`, async () => {
+      const db = await fresh();
+      const data: Record<string, ReturnType<typeof visit>> = { onej: visit('onej', 'One Journal Title', 'Pat One', T0), twoj: visit('twoj', 'Two Journal Title', 'Sam Two', T1) };
+      for (const site of order) await record(db, [data[site]!.obs], data[site]!.at);
+      // With the journal known, each gets only its own.
+      expect((await summariesFor(db, [ID], 'onej'))[ID]).toMatchObject({ site: 'onej', title: 'One Journal Title', authors: 'Pat One' });
+      expect((await summariesFor(db, [ID], 'twoj'))[ID]).toMatchObject({ site: 'twoj', title: 'Two Journal Title', authors: 'Sam Two' });
+      // Unknown journal: no guess, just the journals.
+      const unknown = (await summariesFor(db, [ID], null))[ID]!;
+      expect(unknown.ambiguous).toEqual(['onej', 'twoj']);
+      expect(unknown.title).toBeUndefined();
+      expect(unknown.authors).toBeUndefined();
+      // A siteless observation (a note) joins neither.
+      await record(db, [{ site: null, baseId: ID, id: ID, fields: {}, event: { kind: 'note' } }], T2);
+      expect((await eventsFor(db, 'onej', ID)).map((e) => e.kind)).toEqual(['viewed']);
+      expect((await eventsFor(db, 'twoj', ID)).map((e) => e.kind)).toEqual(['viewed']);
+      // PIF rows take only the row's own journal.
+      const recs = await allManuscripts(db);
+      expect(sheetExtras(recs, () => 'twoj')[ID]).toMatchObject({ authors: 'Sam Two', abstract: 'Abstract of twoj' });
+      expect(sheetExtras(recs, () => 'onej')[ID]).toMatchObject({ authors: 'Pat One', abstract: 'Abstract of onej' });
+      expect(sheetExtras(recs, () => 'otherj')[ID]).toBeUndefined();
+    });
+  }
+
+  it('joins a siteless observation to the only journal that has the ID', async () => {
+    const db = await fresh();
+    await record(db, [visit('onej', 'One Journal Title', 'Pat One', T0).obs], T0);
+    await record(db, [{ site: null, baseId: ID, id: ID, fields: {}, event: { kind: 'note' } }], T1);
+    expect((await eventsFor(db, 'onej', ID)).map((e) => e.kind)).toEqual(['viewed', 'note']);
+    expect((await resolveManuscript(db, ID, null)).rec?.site).toBe('onej');
   });
 });

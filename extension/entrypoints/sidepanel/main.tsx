@@ -453,20 +453,37 @@ function SeenView({ tabId, url, flash }: { tabId?: number; url?: string; flash: 
   const [query, setQuery] = useState('');
   // Authors and word counts come from the manuscript database, read again whenever Seen changes.
   const [known, setKnown] = useState<Record<string, Summary>>({});
+  // The background says when a database write has committed (a PDF count changes no Seen entry).
+  const [dbRev, setDbRev] = useState(0);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const on = (m: Msg) => {
+      if (m?.type !== 'db-changed') return;
+      clearTimeout(t);
+      t = setTimeout(() => setDbRev((n) => n + 1), 300);
+    };
+    chrome.runtime.onMessage.addListener(on);
+    return () => {
+      clearTimeout(t);
+      chrome.runtime.onMessage.removeListener(on);
+    };
+  }, []);
   useEffect(() => {
     let live = true;
     void openDb()
       .then(allManuscripts)
       .then((recs) => {
+        // By journal and ID: two journals can use the same ID.
         const out: Record<string, Summary> = {};
-        for (const s of recs.map(summarize).sort((a, b) => a.lastSeen.localeCompare(b.lastSeen))) out[s.baseId] = s;
+        for (const s of recs.map(summarize)) out[`${s.site}\u0000${s.baseId}`] = s;
         if (live) setKnown(out);
       })
       .catch(() => undefined);
     return () => { live = false; };
-  }, [seen]);
+  }, [seen, dbRev]);
+  const knownFor = (m: SeenManuscript): Summary | undefined => known[`${m.site ?? ''}\u0000${m.baseId}`];
   const all = Object.values(seen).sort((a, b) => b.lastSeen.localeCompare(a.lastSeen));
-  const list = filterSeen(all, query, (m) => known[m.baseId]?.authors ?? '');
+  const list = filterSeen(all, query, (m) => knownFor(m)?.authors ?? '');
   return (
     <section>
       <h2>Manuscripts seen in this browser ({query.trim() ? `${list.length} of ${all.length}` : all.length})</h2>
@@ -481,11 +498,11 @@ function SeenView({ tabId, url, flash }: { tabId?: number; url?: string; flash: 
       <table>
         <tr><th>ID</th><th>Title</th><th>Authors</th><th>Words</th><th>Status</th><th>Seen</th></tr>
         {list.map((m) => (
-          <tr>
+          <tr data-site={m.site ?? ''}>
             <td><a href="#" onClick={(e) => { e.preventDefault(); void open(m.latestId); }}>{m.latestId}</a></td>
             <td>{m.title ?? '—'}</td>
-            <td>{known[m.baseId]?.authors ?? ''}</td>
-            <td class="muted" title={known[m.baseId]?.wordsFor ? `Counted on ${known[m.baseId]?.wordsFor}` : undefined}>{known[m.baseId]?.words?.toLocaleString('en-US') ?? ''}</td>
+            <td>{knownFor(m)?.authors ?? ''}</td>
+            <td class="muted" title={knownFor(m)?.wordsFor ? `Counted on ${knownFor(m)?.wordsFor}` : undefined}>{knownFor(m)?.words?.toLocaleString('en-US') ?? ''}</td>
             <td class="lines">{m.status ?? m.queue ?? ''}</td>
             <td class="muted" title={m.seenOn.join(', ')}>{new Date(m.lastSeen).toLocaleString()}</td>
           </tr>
@@ -521,8 +538,8 @@ function EicView({ tabId, url, flash }: { tabId?: number; url?: string; flash: (
       <table>
         <tr><th>ID</th><th>Title</th><th>Recommended</th><th>Seen</th><th /></tr>
         {list.map((m) => (
-          <tr>
-            <td><a href="#" onClick={(e) => { e.preventDefault(); void open(m.id); }} title="Open in MC">{m.id}</a></td>
+          <tr data-site={m.site ?? ''}>
+            <td><a href="#" onClick={(e) => { e.preventDefault(); void open(m.id); }}>{m.id}</a></td>
             <td>{m.title ?? '—'}</td>
             <td>{m.recommendation}</td>
             <td class="muted">{m.seen}</td>
@@ -826,7 +843,7 @@ function summary(d: unknown): string {
  * since Chrome needs it to put the panel back.
  */
 async function clearAllData() {
-  if (!window.confirm('Clear all Electric MC data in this browser: the Seen list, your notes, the To EIC list, the roles and flags learned, who is logged in, the log, AE assignment counts, the Opinions roster, the AE profiles, the team database, the AE menu config, the Publication In-Flight (PIF) Sheet settings and unsent rows, the activity times and this browser\'s note-signing keys (a new key is made the next time you post)? Your settings are kept. This cannot be undone.')) return;
+  if (!window.confirm('Clear all Electric MC data in this browser: the Seen list, your notes, the To EIC list, the roles and flags learned, who is logged in, the log, AE assignment counts, the Opinions roster, the AE profiles, the team database, the AE menu config, the manuscript database and each manuscript’s history, the Publication In-Flight (PIF) Sheet settings and unsent rows, the activity times and this browser\'s note-signing keys (a new key is made the next time you post)? Your settings are kept. This cannot be undone.')) return;
   const cleared = (await chrome.runtime.sendMessage({ type: 'clear-all-data' } satisfies Msg)) as { ok: boolean; error?: string } | undefined;
   if (!cleared?.ok) throw new Error(cleared?.error ?? 'Could not finish clearing local data');
 }

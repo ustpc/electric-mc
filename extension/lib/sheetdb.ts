@@ -51,7 +51,7 @@ export const COLUMNS: readonly SheetColumn[] = [
   { header: 'AEs by version', source: 'mc', note: '"R0: name; R1: name"' },
   { header: 'Co-chair', source: 'mc', note: 'Co-chair of the latest version seen' },
   { header: 'Reviewers', source: 'mc', note: 'Number of reviewers on the latest version' },
-  { header: 'Word count', source: 'pdf', note: 'Body words of the latest counted version, from its PDF (cover page and line numbers excluded)' },
+  { header: 'Word count', source: 'pdf', note: 'Body words of the latest counted version, from its PDF (cover page and line numbers excluded); a count typed into the Sheet stays until E-MC counts that manuscript' },
   { header: 'Summary', source: 'ai', note: 'Needs an LLM; empty until AI use is approved' },
   { header: 'Topics', source: 'ai', note: 'Needs an LLM; empty until AI use is approved' },
   { header: 'Suggested section', source: 'ai', note: 'Needs an LLM; empty until AI use is approved' },
@@ -154,6 +154,8 @@ export interface SheetConfig {
   sheetUrl?: string;
   lastSent?: string;
   lastError?: string;
+  /** Sent, but not everything: an Apps Script older than 0.9.3 refuses word counts. */
+  warning?: string;
   sentRows?: number;
 }
 

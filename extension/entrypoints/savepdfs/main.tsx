@@ -8,6 +8,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { downloadDir, type DirHandle } from '../../lib/downloaddir';
 import { saveToFolder } from '../../lib/savepdfs';
 import type { DownloadItem } from '../../lib/bulkdownload';
+import type { Msg } from '../../lib/messages';
 import '../welcome/style.css';
 
 type State =
@@ -19,14 +20,17 @@ type State =
 
 function App() {
   const [st, setSt] = useState<State>({ kind: 'loading' });
+  const job = new URLSearchParams(location.search).get('job') ?? '';
+  // Each file written is reported once, for the manuscript's history.
+  const report = (m: Msg) => void chrome.runtime.sendMessage(m).catch(() => undefined);
   const run = async (dir: DirHandle, items: DownloadItem[]) => {
     setSt({ kind: 'saving', dir: dir.name, done: 0, total: items.length });
-    const r = await saveToFolder(items, dir, (done) => setSt({ kind: 'saving', dir: dir.name, done, total: items.length }));
+    const r = await saveToFolder(items, dir, (done) => setSt({ kind: 'saving', dir: dir.name, done, total: items.length }), undefined, undefined, (id) => report({ type: 'folder-saved', job, id }));
+    report({ type: 'folder-saved', job, id: null, last: true });
     setSt({ kind: 'done', dir: dir.name, ...r });
   };
   useEffect(() => {
     void (async () => {
-      const job = new URLSearchParams(location.search).get('job') ?? '';
       const key = `dljob:${job}`;
       const items = (await chrome.storage.session.get(key))[key] as DownloadItem[] | undefined;
       await chrome.storage.session.remove(key);
@@ -52,7 +56,10 @@ function App() {
                   const { dir, items } = st;
                   void Promise.resolve(dir.requestPermission?.({ mode: 'readwrite' })).then((p) => {
                     if (p === 'granted') void run(dir, items);
-                    else setSt({ kind: 'error', text: `Chrome didn’t allow saving into ${dir.name}.` });
+                    else {
+                      report({ type: 'folder-saved', job, id: null, last: true });
+                      setSt({ kind: 'error', text: `Chrome didn’t allow saving into ${dir.name}.` });
+                    }
                   });
                 }}
               >

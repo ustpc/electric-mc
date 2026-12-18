@@ -8,6 +8,7 @@
 
 import { DEFAULT_ID_PATTERN, idRegex } from './ids';
 import type { Summary } from './db';
+import type { Msg } from './messages';
 
 const DWELL_MS = 350;
 const CACHE_MS = 60_000;
@@ -15,14 +16,27 @@ const CACHE_MS = 60_000;
 export interface MidHoverOptions {
   /** The site's MID pattern (settings.idPattern), read on each use. */
   pattern?: () => string | undefined;
-  /** What the database knows about these MIDs (the 'mid-summary' message). */
-  lookup: (ids: string[]) => Promise<Record<string, Summary>>;
+  /**
+   * The journal of an MID shown in `el`: a string, null when unknown, or
+   * undefined to let the background use the MC page's own journal.
+   */
+  siteOf?: (el: Element | null) => string | null | undefined;
+  /** What the database knows about these MIDs in that journal (the 'mid-summary' message). */
+  lookup: (ids: string[], site: string | null | undefined) => Promise<Record<string, Summary>>;
   /** The MID right-clicked, or null (the 'mid-context' message). */
-  context: (id: string | null) => void;
+  context: (id: string | null, site: string | null | undefined) => void;
 }
+
+/** On extension pages: the journal from the nearest data-site attribute, else unknown. */
+export const siteFromAttribute = (el: Element | null): string | null => el?.closest('[data-site]')?.getAttribute('data-site') || null;
 
 /** The MID at viewport point (x, y), if the text there is one. */
 export function midAt(doc: Document, x: number, y: number, pattern = DEFAULT_ID_PATTERN): string | null {
+  return hitAt(doc, x, y, pattern)?.id ?? null;
+}
+
+/** The MID at (x, y) and the element holding its text. */
+function hitAt(doc: Document, x: number, y: number, pattern: string): { id: string; el: Element | null } | null {
   const caret = doc.caretRangeFromPoint?.(x, y);
   const node = caret?.startContainer;
   if (!caret || !node || node.nodeType !== Node.TEXT_NODE) return null;
@@ -36,8 +50,8 @@ export function midAt(doc: Document, x: number, y: number, pattern = DEFAULT_ID_
     r.setStart(node, m.index);
     r.setEnd(node, m.index + m[0].length);
     const on = Array.from(r.getClientRects()).some((b) => x >= b.left - 1 && x <= b.right + 1 && y >= b.top - 1 && y <= b.bottom + 1);
-    if (!on) return null;
-    return m[2] ? `${m[1]}.R${Number(m[2])}` : m[1] ?? null;
+    if (!on || !m[1]) return null;
+    return { id: m[2] ? `${m[1]}.R${Number(m[2])}` : m[1], el: node.parentElement };
   }
   return null;
 }
@@ -45,7 +59,9 @@ export function midAt(doc: Document, x: number, y: number, pattern = DEFAULT_ID_
 /** The hover card's lines for one MID. */
 export function cardLines(id: string, s: Summary | undefined): Array<{ text: string; cls?: string }> {
   const out: Array<{ text: string; cls?: string }> = [{ text: id, cls: 'id' }];
-  if (!s) {
+  if (s?.ambiguous) {
+    out.push({ text: `Several journals use this ID (${s.ambiguous.join(', ')}). Open it from its journal's page for details.`, cls: 'dim' });
+  } else if (!s) {
     out.push({ text: 'Not in the manuscript database yet: open it once in MC.', cls: 'dim' });
   } else {
     if (s.title) out.push({ text: s.title, cls: 'title' });
@@ -98,21 +114,22 @@ export function installMidHover(doc: Document, opts: MidHoverOptions): () => voi
     return card;
   };
 
-  const lookup = async (id: string): Promise<Summary | undefined> => {
-    const hit = cache.get(id);
+  const lookup = async (id: string, site: string | null | undefined): Promise<Summary | undefined> => {
+    const key = `${site === undefined ? '*page' : site ?? '*unknown'}\u0000${id}`;
+    const hit = cache.get(key);
     if (hit && Date.now() - hit.at < CACHE_MS) return hit.s;
     let s: Summary | undefined;
     try {
-      s = (await opts.lookup([id]))[id];
+      s = (await opts.lookup([id], site))[id];
     } catch {
       s = undefined;
     }
-    cache.set(id, { at: Date.now(), s });
+    cache.set(key, { at: Date.now(), s });
     return s;
   };
 
-  const show = async (id: string, x: number, y: number) => {
-    const s = await lookup(id);
+  const show = async (id: string, site: string | null | undefined, x: number, y: number) => {
+    const s = await lookup(id, site);
     if (pending !== id) return;
     const c = ensure();
     c.replaceChildren(
@@ -134,21 +151,25 @@ export function installMidHover(doc: Document, opts: MidHoverOptions): () => voi
     shown = id;
   };
 
+  const siteOf = opts.siteOf ?? (() => undefined);
   const onMove = (e: MouseEvent) => {
-    const id = midAt(doc, e.clientX, e.clientY, pattern());
-    if (!id) {
+    const hit = hitAt(doc, e.clientX, e.clientY, pattern());
+    const id = hit?.id;
+    if (!hit || !id) {
       if (pending || shown) hide();
       return;
     }
     if (id === pending || id === shown) return;
     hide();
     pending = id;
-    timer = win.setTimeout(() => void show(id, e.clientX, e.clientY), DWELL_MS);
+    const site = siteOf(hit.el);
+    timer = win.setTimeout(() => void show(id, site, e.clientX, e.clientY), DWELL_MS);
   };
 
   const onContext = (e: MouseEvent) => {
     hide();
-    opts.context(midAt(doc, e.clientX, e.clientY, pattern()));
+    const hit = hitAt(doc, e.clientX, e.clientY, pattern());
+    opts.context(hit?.id ?? null, hit ? siteOf(hit.el) : undefined);
   };
 
   doc.addEventListener('mousemove', onMove, { passive: true });
@@ -166,11 +187,17 @@ export function installMidHover(doc: Document, opts: MidHoverOptions): () => voi
   };
 }
 
-/** installMidHover wired to the background through chrome.runtime messages. */
-export function installMidHoverViaRuntime(doc: Document, pattern?: () => string | undefined): () => void {
+/**
+ * installMidHover wired to the background through chrome.runtime messages.
+ * On MC's pages the background knows the journal from the page; on the
+ * extension's own pages it comes from data-site attributes (else unknown).
+ */
+export function installMidHoverViaRuntime(doc: Document, pattern?: () => string | undefined, extensionPage = true): () => void {
+  const withSite = (site: string | null | undefined) => (site === undefined ? {} : { site });
   return installMidHover(doc, {
     pattern,
-    lookup: (ids) => chrome.runtime.sendMessage({ type: 'mid-summary', ids }).then((r: unknown) => (r ?? {}) as Record<string, Summary>),
-    context: (id) => void chrome.runtime.sendMessage({ type: 'mid-context', id }).catch(() => undefined),
+    siteOf: extensionPage ? siteFromAttribute : undefined,
+    lookup: (ids, site) => chrome.runtime.sendMessage({ type: 'mid-summary', ids, ...withSite(site) } satisfies Msg).then((r: unknown) => (r ?? {}) as Record<string, Summary>),
+    context: (id, site) => void chrome.runtime.sendMessage({ type: 'mid-context', id, ...withSite(site) } satisfies Msg).catch(() => undefined),
   });
 }

@@ -118,8 +118,11 @@ keywords, status, the manuscript list it was last listed in, submission and
 decision dates, the Associate Editor, the co-chair, reviewers, and the PDF
 word count. Next to that it keeps a history of what was done with the
 manuscript in this browser: viewed, seen in a manuscript list (at most once
-a day), PDF opened, words counted, recommendation or decision seen, PDFs
-downloaded, note saved. Before 0.9.3 the abstract and keywords were read
+a day), words counted, recommendation or decision seen, each PDF saved by
+Download all, note saved (never the note's text). Two journals can use the
+same manuscript ID; their records are kept apart, and where the journal isn't
+known (the Team window) the hover card names the journals and shows nothing
+else. Before 0.9.3 the abstract and keywords were read
 only in developer mode, for the PIF Sheet; they are now read for every
 manuscript, for this database. The database never leaves the browser: it is
 not synced, not sent to any server, and not given to any AI model. Its only
@@ -127,7 +130,9 @@ outputs are the hover cards on manuscript IDs, the Seen tab's Authors and
 Words columns, the Audit page (right-click a manuscript ID and choose
 "Electric MC: Audit"), which opens in a browser tab and can copy the record
 as text to the clipboard when you press its button, and, in developer mode
-only, the PIF Sheet you set up yourself. Manuscripts not viewed in 2 years
+in test builds only, the PIF Sheet you set up yourself, which receives the
+stored authors, abstract, keywords, type and word count (see the PIF Sheet
+below). Manuscripts not viewed in 2 years
 are deleted with their history, and **Clear all data** deletes all of it.
 
 **Debug logs** stay on your computer. The side panel can export them to your
@@ -255,8 +260,13 @@ Sheet you own (tools/sheets/ in the repository) and a token you chose. E-MC
 then sends that script, for every manuscript the MC pages you open show, one
 row keyed by the manuscript ID: its ID, version, journal, title, type,
 authors, abstract, keywords, status, queue, submission and decision dates,
-handling AE and AEs of earlier versions, co-chair, number of reviewers, and
-when E-MC saw it. This is submission data: it lands in that Google Sheet,
+handling AE and AEs of earlier versions, co-chair, number of reviewers, the
+PDF word count, and when E-MC saw it. Since 0.9.3 the authors, abstract,
+keywords, type and word count can come from the manuscript database in your
+browser (section 3) as well as from the page you are on: a row can carry
+what E-MC learned on an earlier visit, or the word count of a PDF you opened,
+even when the current manuscript list doesn't show it. Only the database
+record of the row's own journal is used. This is submission data: it lands in that Google Sheet,
 under your Google account and your organization's Google Workspace terms, and
 anyone you share the Sheet with can read it. Choose the Sheet's sharing
 accordingly. Nothing is sent until you press **Allow Google Apps Script**
@@ -491,6 +501,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-18 | Clarified (0.9.4): the PIF Sheet can carry stored authors, abstract, keywords, type and word count from the manuscript database, of the row's own journal only; same IDs in two journals are kept apart; no "PDF opened" history entry; a note's history entry is written only once the note is saved. |
 | 2026-12-18 | Added the local manuscript database (0.9.3): per-version metadata (now including authors, abstract, keywords and word count for every user, not only developer mode) and a history of actions, kept in IndexedDB in that browser only, shown in hover cards, the Seen tab and the Audit page, deleted after 2 years without a view or by Clear all data. |
 | 2026-12-18 | Terminology only, no change in what is collected (0.9.0): the manuscript database Sheet is now the Publication In-Flight (PIF) Sheet, MC's account number is called the MC Person ID (MCID), and plagiarism results are MC's iThenticate Originality Report. |
 | 2026-12-11 | Added the manuscript database Sheet (0.0.138): developer mode in test builds only, sends one row per manuscript to an Apps Script web app the person sets up; optional script.google.com permission; AI columns left empty. |
