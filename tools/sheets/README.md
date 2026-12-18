@@ -22,7 +22,7 @@ project or OAuth client is needed, and E-MC never holds Google credentials.
      Google answers with a sign-in page.
    - Authorize the script when asked.
 5. Copy the web app URL (ends in `/exec`).
-6. In E-MC's side panel (developer mode), open the **PIF** tab, paste the URL
+6. In E-MC's side panel (developer mode), open the **PIF** tab (called **Dashboards** before 0.9.0), paste the URL
    and the token, press **Save**, then **Allow Google Apps Script**, then
    **Test**. Then **Send all Seen manuscripts** fills the Sheet from what
    E-MC has seen so far.

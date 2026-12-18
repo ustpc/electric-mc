@@ -35,7 +35,7 @@ describe('learning probes per page', () => {
     expect(brokenProbes(back.store)).toEqual([]);
   });
 
-  it("never calls a part broken that MC shows only in some states (the Assign AE drop-down, the arrows)", () => {
+  it("never calls a part broken that MC shows only in some states (the Assign Associate Editor drop-down, the arrows)", () => {
     let store: ProbeStore = {};
     const page = (ok: boolean) => applyProbes(store, 'ASSOCIATE_EDITOR_MANUSCRIPT_DETAILS', { aeSelect: ok, navBar: ok });
     for (let i = 0; i < ESTABLISHED; i++) store = page(true).store;
