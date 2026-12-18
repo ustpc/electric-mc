@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.1 (2026-12-18)
+
+- Dependency updates folded in from Dependabot: preact 11.3.0, and for development jsdom 31.2.0, Oxlint 1.97.0, Playwright 1.66.0 and Chrome types 0.3.10; the notes server gets serde 1.0.230 and serde_json 1.0.157. No change in behavior.
+
 ## 0.9.0 (2026-12-18)
 
 - Version 0.9: closing in on 1.0. The extension, the website and the documentation now use one set of terms, following ScholarOne's own names.
