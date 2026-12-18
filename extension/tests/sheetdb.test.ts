@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { COLUMNS, HEADERS, KEY_HEADER, callScript, queueRows, rowFor, validWebAppUrl } from '../lib/sheetdb';
+import { manuscriptKey } from '../lib/seen';
+import { COLUMNS, HEADERS, KEY_HEADER, SHEET_KEY, callScript, queueRows, rowFor, validWebAppUrl } from '../lib/sheetdb';
 import type { SeenManuscript } from '../lib/messages';
 
 const seen: SeenManuscript = {
@@ -82,8 +83,8 @@ describe('manuscript database rows', () => {
 
   it('drops obsolete revision details and ignores later arrivals from older revisions', () => {
     const first = { [KEY_HEADER]: 'A', 'Latest version ID': 'A', Authors: 'Author, Robin', Abstract: 'Synthetic text', Journal: 'test' };
-    const second = { [KEY_HEADER]: 'A', 'Latest version ID': 'A.R1', Status: 'New' };
-    expect(queueRows({ A: first }, [second, first]).A).toEqual({ ...second, Journal: 'test' });
+    const second = { [KEY_HEADER]: 'A', Journal: 'test', 'Latest version ID': 'A.R1', Status: 'New' };
+    expect(queueRows({ A: first }, [second, first])[manuscriptKey('test', 'A')]).toEqual({ ...second, Journal: 'test' });
   });
 
   it('accepts only Apps Script web app URLs', () => {
@@ -95,13 +96,13 @@ describe('manuscript database rows', () => {
   });
 
   it('posts the token, columns and rows as text, and reads the reply', async () => {
-    const fetchFn = vi.fn(async () => ({ ok: true, status: 200, text: async () => '{"ok":true,"added":1}' }));
+    const fetchFn = vi.fn(async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, added: 1, key: SHEET_KEY }) }));
     const r = await callScript({ webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 't' }, [{ [KEY_HEADER]: 'A' }], fetchFn);
-    expect(r).toEqual({ ok: true, added: 1 });
+    expect(r).toMatchObject({ ok: true, added: 1 });
     const [, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(init.method).toBe('POST');
-    expect(JSON.parse(init.body as string)).toMatchObject({ token: 't', key: KEY_HEADER, columns: HEADERS, rows: [{ [KEY_HEADER]: 'A' }] });
+    expect(JSON.parse(init.body as string)).toMatchObject({ token: 't', key: SHEET_KEY, columns: HEADERS, rows: [{ [KEY_HEADER]: 'A' }] });
   });
 
   it('explains a sign-in page, a bad status and a reply that is not the script', async () => {

@@ -62,8 +62,9 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
 - **A manuscript database in your browser (now).** Every manuscript you
   open or see in a list gets one local record with each version's
   metadata (authors, abstract, keywords, word count and more) and a history
-  of what you did with it. The Seen tab shows authors and word counts and
-  searches by author. It never leaves your browser.
+  of what you did with it. The Seen tab shows the journal, authors and
+  word count and searches by author. To open a Seen entry, switch to an
+  MC tab for its journal first.
 - **"+ Search" is ready to type in (now).** Pressing MC's "+ Search" puts
   the cursor in the search box, so you can type or paste an ID at once.
 - **One search result opens itself (optional).** When a search finds
@@ -195,7 +196,7 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
 - **Publication In-Flight (PIF): a manuscript database in a Google Sheet
   (developer mode, test builds).** The side panel's PIF tab connects E-MC to a Google Sheet you own,
   through a small Apps Script you paste into it (tools/sheets/). Every
-  manuscript you open in MC becomes one row, keyed by its manuscript ID:
+  manuscript you open in MC becomes one row keyed by journal and base ID. It includes
   title, type, authors, abstract, keywords, status, revision count,
   submission and decision dates, the date accepted, AEs and more. Rows are
   updated by revision. A new revision clears earlier revision details, and
@@ -203,7 +204,9 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   pending rows on the device and stops further sends. Build views on other sheets with
   `QUERY()`. Columns that need AI (summary, topics, suggested section) stay
   empty until AI use is approved. Word count comes from the PDFs E-MC has
-  counted (0.9.3; update the Sheet's Apps Script to receive it).
+  counted. From 0.9.5, update and redeploy the Sheet's Apps Script to send
+  rows. Older scripts can overwrite another journal's row, so E-MC keeps
+  pending rows until the script supports both keys.
 
 ## Privacy
 

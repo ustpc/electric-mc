@@ -15,7 +15,7 @@ export interface TabLike {
 const MC = /^https:\/\/([^/]+\.)?manuscriptcentral\.com\//;
 
 /** The journal ("cacm") a tab is on: the first path segment of an MC URL. */
-function journalOf(url: string | undefined): string | null {
+export function journalOf(url: string | undefined): string | null {
   if (!url || !MC.test(url)) return null;
   return new URL(url).pathname.split('/').filter(Boolean)[0] ?? null;
 }

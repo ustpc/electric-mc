@@ -35,6 +35,7 @@ import { ERASURE_HOLD, sheetSync } from '../lib/sheetsync';
 import { applyEic, mergeFlags, mergeSeen, mergeVersion, seenUpdates, type SeenStore } from '../lib/model';
 import { allManuscripts, clearDb, findByBaseId, sheetExtras as dbSheetExtras, importFrom, importRecords, once, openDb, prune as pruneDb, record, summariesFor, type Observation } from '../lib/db';
 import { observationFromVersion, observationsFromParse } from '../lib/dbobserve';
+import { manuscriptKey } from '../lib/seen';
 import { siteFromUrl } from '../parsers';
 
 const BADGE: Record<string, string> = {
@@ -225,8 +226,9 @@ export default defineBackground(() => {
     } else if (msg.type === 'flags') {
       bg(rememberFlags(msg.journal, msg.map));
     } else if (msg.type === 'version-info') {
-      bg(rememberVersion(msg.baseId, msg.id, msg.ae, msg.status, msg.info, msg.destination));
-      bg(observe([observationFromVersion(siteFromUrl(sender.url ?? ''), msg.baseId, msg.id, msg.ae, msg.status, msg.info)]));
+      const site = siteFromUrl(sender.url ?? '');
+      bg(rememberVersion(site, msg.baseId, msg.id, msg.ae, msg.status, msg.info, msg.destination));
+      bg(observe([observationFromVersion(site, msg.baseId, msg.id, msg.ae, msg.status, msg.info)]));
     } else if (msg.type === 'ae-load') {
       bg(rememberAeLoad(msg.journal, msg.entries));
     } else if (msg.type === 'pdf-opened' && tabId !== undefined) {
@@ -397,14 +399,14 @@ async function onParsed(tabId: number, result: ParseResult, reason: string, titl
 }
 
 /** AE (and status) of an earlier version, looked up by the content script. */
-function rememberVersion(baseId: string, id: string, ae?: string, status?: string, info?: VersionInfo, destination?: string | null): Promise<void> {
+function rememberVersion(site: string | null, baseId: string, id: string, ae?: string, status?: string, info?: VersionInfo, destination?: string | null): Promise<void> {
   if (!ae && !status && !info) return Promise.resolve();
   return serial(async () => {
     const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
-    const next = mergeVersion(seen, baseId, id, new Date().toISOString(), ae, status, info);
+    const next = mergeVersion(seen, site, baseId, id, new Date().toISOString(), ae, status, info);
     if (!next) return;
     await chrome.storage.local.set({ [KEY.seen]: next });
-    bg(sheet.queue([baseId], next, undefined, destination, () => storedExtras([baseId], next)));
+    bg(sheet.queue([manuscriptKey(site, baseId)], next, undefined, destination, () => storedExtras([baseId])));
   });
 }
 
@@ -472,7 +474,8 @@ function remember(r: ParseResult, sheetExtras?: { abstract?: string; keywords?: 
     const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
     const next = mergeSeen(seen, updates, r.site, r.pageType, new Date().toISOString());
     await chrome.storage.local.set({ [KEY.seen]: next });
-    bg(sheet.queue(updates.map((u) => u.baseId), next, r.manuscript && { ...r.manuscript, ...sheetExtras }, destination, () => storedExtras(updates.map((u) => u.baseId), next)));
+    const ids = updates.map((u) => u.baseId);
+    bg(sheet.queue(ids.map((id) => manuscriptKey(r.site, id)), next, r.manuscript && { ...r.manuscript, ...sheetExtras, site: r.site }, destination, () => storedExtras(ids)));
   });
 }
 
@@ -533,8 +536,7 @@ function clearAllData(): Promise<void> {
 
 async function sheetSendAll(destination?: string) {
   const seen = ((await chrome.storage.local.get(KEY.seen))[KEY.seen] as SeenStore | undefined) ?? {};
-  const recs = await openDb().then(allManuscripts).catch(() => []);
-  return sheet.sendAll(seen, destination, dbSheetExtras(recs, (id) => seen[id]?.site));
+  return sheet.sendAll(seen, destination, await storedExtras());
 }
 
 
@@ -614,15 +616,15 @@ async function openAudit(info: chrome.contextMenus.OnClickData, tab?: chrome.tab
   await chrome.tabs.create({ url: chrome.runtime.getURL(`audit.html${q}`), ...next });
 }
 
-/** The database's extras for these base IDs, each from its Seen entry's journal, for PIF rows; empty when the database can't be read. */
-async function storedExtras(ids: string[], seen: SeenStore): Promise<Record<string, PageExtras>> {
-  try {
+/** Read PIF extras after prior observations commit. A failed read leaves page fields available. */
+function storedExtras(ids?: string[]): Promise<Record<string, PageExtras>> {
+  return dbQueue(async () => {
     const db = await openDb();
-    const recs = (await Promise.all([...new Set(ids)].map((id) => findByBaseId(db, id)))).flat();
-    return dbSheetExtras(recs, (id) => seen[id]?.site);
-  } catch {
-    return {};
-  }
+    const recs = ids
+      ? (await Promise.all([...new Set(ids)].map((id) => findByBaseId(db, id)))).flat()
+      : await allManuscripts(db);
+    return dbSheetExtras(recs);
+  }).catch(() => ({}));
 }
 
 /** A file saved into the picked folder: one `downloaded` event, if its job is still known. */

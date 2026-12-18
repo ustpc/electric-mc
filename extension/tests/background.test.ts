@@ -7,6 +7,7 @@ import { JSDOM } from 'jsdom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parsePage } from '../parsers';
 import type { Msg } from '../lib/messages';
+import { manuscriptKey } from '../lib/seen';
 import { SHEET_ORIGINS } from '../lib/sheetdb';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
@@ -130,9 +131,9 @@ describe('background linkage', () => {
     const result = parsePage(dom.window.document, 'https://mc.manuscriptcentral.com/cacm');
     expect(result.manuscript).toBeTruthy();
     await send({ type: 'parsed', result, reason: 'load', title: 't' }, 7);
-    await until(() => !!local().seen?.[result.manuscript!.baseId]);
+    await until(() => !!local().seen?.[manuscriptKey(result.site, result.manuscript!.baseId)]);
     expect((env.storage.session.data['tab:7'] as { result: { pageType: string } }).result.pageType).toBe('manuscript');
-    expect(local().seen[result.manuscript!.baseId]).toMatchObject({ latestId: result.manuscript!.id });
+    expect(local().seen[manuscriptKey(result.site, result.manuscript!.baseId)]).toMatchObject({ latestId: result.manuscript!.id });
   });
 
   it('applies note changes from the side panel in order, without losing any', async () => {
@@ -170,14 +171,43 @@ describe('background linkage', () => {
     const dom = new JSDOM(html, { url: 'https://mc.manuscriptcentral.com/cacm' });
     const result = parsePage(dom.window.document, 'https://mc.manuscriptcentral.com/cacm');
     await send({ type: 'parsed', result, reason: 'load', title: 't' }, 7);
-    await until(() => !!local().sheetPending?.[result.manuscript!.baseId]);
-    expect(local().sheetPending[result.manuscript!.baseId]).toMatchObject({ 'Manuscript ID': result.manuscript!.baseId });
+    await until(() => !!local().sheetPending?.[manuscriptKey(result.site, result.manuscript!.baseId)]);
+    expect(local().sheetPending[manuscriptKey(result.site, result.manuscript!.baseId)]).toMatchObject({ 'Manuscript ID': result.manuscript!.baseId });
     await send({ type: 'version-info', baseId: 'XYZJ-26-09-9011', id: 'XYZJ-26-09-9011', info: { id: 'XYZJ-26-09-9011', responded: '01-Jan-2026' }, source: 'page' });
     await until(() => !!local().sheetPending?.['XYZJ-26-09-9011']);
     expect(local().sheetPending['XYZJ-26-09-9011']).toMatchObject({ 'Date of latest decision': '01-Jan-2026' });
     // The fake chrome grants no optional permission, so nothing is sent.
     expect(await send({ type: 'sheet-test' })).toMatchObject({ ok: false, error: expect.stringMatching(/not allowed/) });
     expect(await send({ type: 'sheet-send-all' })).toMatchObject({ ok: false, queued: 2, sent: 0 });
+  });
+
+  it('keeps both journals through parse, revision updates, queueing and Send all', async () => {
+    await boot([], SHEET_ORIGINS);
+    env.storage.sync.data.settings = { developer: true };
+    env.storage.local.data.sheetDb = { webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 'synthetic-test-token' };
+    const doc = new JSDOM(readFileSync(join(__dirname, 'fixtures', 'manuscript.html'), 'utf8')).window.document;
+    const id = 'TEST-26-01-1001';
+    for (const site of ['onej', 'twoj']) {
+      const url = 'https://mc.manuscriptcentral.com/' + site;
+      const result = parsePage(doc, url);
+      Object.assign(result.manuscript!, { id, baseId: id, revision: 0, handlingEditor: 'Editor, Robin', title: 'Synthetic ' + site, authors: 'Author ' + site });
+      await send({ type: 'parsed', result, reason: 'load', title: null, sheet: { abstract: 'Abstract ' + site } }, 7, url);
+      await until(() => !!local().sheetPending?.[manuscriptKey(site, id)]?.Abstract);
+    }
+    await send({ type: 'version-info', baseId: id, id, ae: 'Editor, Pat', source: 'page' }, 7, 'https://mc.manuscriptcentral.com/twoj');
+    const one = manuscriptKey('onej', id), two = manuscriptKey('twoj', id);
+    await until(() => local().sheetPending?.[two]?.['Handling AE'] === 'Editor, Pat');
+    expect(local().seen[one].aeByVersion[id]).toBe('Editor, Robin');
+    expect(local().seen[two].aeByVersion[id]).toBe('Editor, Pat');
+    expect(local().sheetPending[one]).toMatchObject({ Journal: 'onej', Abstract: 'Abstract onej' });
+    env.storage.local.data.sheetPending = {};
+    // No host permission in this harness. Inspect the actual rows rebuilt by Send all.
+    expect(await send({ type: 'sheet-send-all' })).toMatchObject({ queued: 2, sent: 0 });
+    for (const site of ['onej', 'twoj']) {
+      expect(local().sheetPending[manuscriptKey(site, id)]).toMatchObject({
+        Journal: site, 'Manuscript ID': id, Title: 'Synthetic ' + site, Authors: 'Author ' + site, Abstract: 'Abstract ' + site,
+      });
+    }
   });
 
   it('logs only problems outside developer mode', async () => {

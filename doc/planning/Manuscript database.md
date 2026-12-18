@@ -2,8 +2,12 @@
 
 Status: approved by Simson 2026-12-18 and **implemented in extension 0.9.3** for the 1.0 release (lib/db.ts, lib/dbobserve.ts, lib/midhover.ts, entrypoints/audit/).
 
+Since 0.9.5, Seen, pending PIF rows and the Sheet use the same journal
+and base ID pair as IndexedDB. Existing rows retain their recorded journal.
+The table below describes the stores before the database was introduced.
+
 Electric MC (E-MC) learns a lot about each manuscript as the person works in
-ScholarOne Manuscripts (formerly Manuscript Central, "MC"), but today keeps it
+ScholarOne Manuscripts (formerly Manuscript Central, "MC"), but originally kept it
 in separate `chrome.storage.local` blobs, each written whole on every change:
 
 | Store (key) | Keyed by | Holds |

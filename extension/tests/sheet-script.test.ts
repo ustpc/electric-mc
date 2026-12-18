@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { HEADERS, rowFor } from '../lib/sheetdb';
+import { HEADERS, SHEET_KEY, rowFor } from '../lib/sheetdb';
 import type { SeenManuscript } from '../lib/messages';
 import { expect, it } from 'vitest';
 
@@ -51,7 +51,11 @@ it('authenticates before locking, grows the grid, and only clears obsolete revis
   expect(maxRows).toBe(3);
   expect(post([{ 'Manuscript ID': 'A', 'Latest version ID': 'A.R1' }]).ok).toBe(true);
   expect(post([{ 'Manuscript ID': 'A', 'Latest version ID': 'A', Authors: 'Earlier author' }]).ok).toBe(true);
+  // A legacy row with no journal must not be claimed by the first journal to send that ID.
+  expect(post([{ 'Manuscript ID': 'A', Journal: 'testj', Title: 'New' }])).toMatchObject({ added: 1 });
   expect(cells[1]!.slice(0, 4)).toEqual(['A', 'A.R1', '', 'Keep me']);
+  expect(cells[1]![header.indexOf('Journal')]).toBeUndefined();
+  expect(cells[3]![header.indexOf('Journal')]).toBe('testj');
 });
 
 it('writes a counted word count next to an ordinary row, and keeps the AI columns reserved', () => {
@@ -90,18 +94,33 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   const doPost = runInNewContext(readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8') + '\ndoPost', services) as
     (e: { postData: { contents: string } }) => { ok: boolean; added?: number; error?: string };
   const post = (rows: Record<string, string>[]) =>
-    doPost({ postData: { contents: JSON.stringify({ token: 'synthetic-test-token', key: 'Manuscript ID', columns: HEADERS, rows }) } });
+    doPost({ postData: { contents: JSON.stringify({ token: 'synthetic-test-token', key: SHEET_KEY, columns: HEADERS, rows }) } });
   const seen = (baseId: string): SeenManuscript => ({ baseId, latestId: baseId, site: 'testj', title: 'This is a test!', firstSeen: '2026-12-01T00:00:00Z', lastSeen: '2026-12-18T00:00:00Z', seenOn: ['manuscript'] });
   const counted = rowFor(seen('TEST-26-01-1001'), { id: 'TEST-26-01-1001', fields: {}, words: 1234 }, '0.9.4');
   const plain = rowFor(seen('TEST-26-01-1002'), undefined, '0.9.4');
   expect(counted['Word count']).toBe('1234');
   const r = post([counted, plain]);
   expect(r.error ?? '').toBe('');
-  expect(r).toMatchObject({ ok: true, added: 2 });
+  expect(r).toMatchObject({ ok: true, key: SHEET_KEY, added: 2 });
   const header = cells[0]!;
   const col = (h: string) => header.indexOf(h);
   const row = (id: string) => cells.find((r) => r[col('Manuscript ID')] === id)!;
   expect(row('TEST-26-01-1001')[col('Word count')]).toBe('1234');
   expect(row('TEST-26-01-1002')[col('Title')]).toBe('This is a test!');
+  // The existing journal keeps its row, including a custom cell. Both rows
+  // can then advance independently, even in a single mixed batch.
+  const original = row('TEST-26-01-1001');
+  original[header.length] = 'keep';
+  header.push('Custom');
+  const other = { 'Manuscript ID': 'TEST-26-01-1001', Journal: 'twoj', Title: 'Other' };
+  expect(post([other, { ...other, Status: 'New' }, { ...counted, Title: 'Updated' }])).toMatchObject({ added: 1, updated: 2 });
+  expect(original[col('Title')]).toBe('Updated');
+  expect(original[col('Custom')]).toBe('keep');
+  const second = cells.find((r) => r[col('Journal')] === 'twoj')!;
+  expect(second[col('Status')]).toBe('New');
+  expect(second[col('Word count')]).toBeUndefined();
+  expect(post([{ ...other, Title: 'Changed' }])).toMatchObject({ added: 0, updated: 1 });
+  expect(second[col('Title')]).toBe('Changed');
+  expect(original[col('Title')]).toBe('Updated');
   expect(post([{ 'Manuscript ID': 'TEST-26-01-1003', Summary: 'Reserved' }]).ok).toBe(false);
 });

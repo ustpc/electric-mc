@@ -2,7 +2,7 @@
 
 Electric MC (developer mode, test builds, 0.0.138+) can keep a Google Sheet, its
 Publication In-Flight (PIF) manuscript database,
-with one row per manuscript, keyed by the manuscript ID. It writes through
+with one row per manuscript, keyed by **Journal** and **Manuscript ID** together. It writes through
 the Apps Script web app in [Code.gs](Code.gs), bound to the Sheet. No GCP
 project or OAuth client is needed, and E-MC never holds Google credentials.
 
@@ -39,10 +39,13 @@ sheets with `QUERY()` or `FILTER()` over `Manuscripts!A:Z`.
 **Deploy → Manage deployments → Edit → Version: New version**, so the same
 URL serves the new code.
 
-**Updating from before 0.9.3.** Older copies of Code.gs refuse the Word count
-column. E-MC then sends the rows again without word counts, so nothing stalls,
-and the PIF tab says the script needs updating. Paste the new Code.gs and
-deploy a new version to receive word counts.
+**Updating to 0.9.5.** Paste the current [Code.gs](Code.gs) and redeploy
+using the steps above. Press **Test**, then **Send all Seen manuscripts**.
+Older scripts match by ID alone, so the extension keeps pending rows until
+the script acknowledges both keys. There is no need to rename columns or
+reformat IDs. An existing row with a blank Journal stays separate from
+rows with a known journal. An update cannot recover fields that an older
+version already overwrote.
 
 ## What is written
 

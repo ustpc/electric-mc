@@ -1,6 +1,7 @@
 // The manuscript database (lib/db.ts), on fake-indexeddb. Synthetic IDs and
 // made-up titles and names only.
 import 'fake-indexeddb/auto';
+import { manuscriptKey } from '../lib/seen';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import {
@@ -119,9 +120,9 @@ describe('two journals with the same ID', () => {
       expect((await eventsFor(db, 'twoj', ID)).map((e) => e.kind)).toEqual(['viewed']);
       // PIF rows take only the row's own journal.
       const recs = await allManuscripts(db);
-      expect(sheetExtras(recs, () => 'twoj')[ID]).toMatchObject({ authors: 'Sam Two', abstract: 'Abstract of twoj' });
-      expect(sheetExtras(recs, () => 'onej')[ID]).toMatchObject({ authors: 'Pat One', abstract: 'Abstract of onej' });
-      expect(sheetExtras(recs, () => 'otherj')[ID]).toBeUndefined();
+      expect(sheetExtras(recs)[manuscriptKey('twoj', ID)]).toMatchObject({ authors: 'Sam Two', abstract: 'Abstract of twoj' });
+      expect(sheetExtras(recs)[manuscriptKey('onej', ID)]).toMatchObject({ authors: 'Pat One', abstract: 'Abstract of onej' });
+      expect(sheetExtras(recs)[manuscriptKey('otherj', ID)]).toBeUndefined();
     });
   }
 

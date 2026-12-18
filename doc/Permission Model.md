@@ -50,10 +50,10 @@ shows it to that person.
 
 | Data | Where it is kept | EIC & co-chairs | Column heads & AEs | How it is enforced |
 |---|---|---|---|---|
-| Manuscripts seen: IDs, titles, status, handling AE per version (`seen`) | Local | What they opened in MC | What they opened in MC | MC: only pages the person could open |
+| Manuscripts seen: IDs, titles, status, handling AE per version (`seen`) | Local, per journal and base ID | What they opened in MC | What they opened in MC | MC: only pages the person could open |
 | Manuscript database (0.9.3): per-version metadata incl. authors, abstract, keywords, word count; history of views, counts, downloads, notes saved (IndexedDB) | Local | What they opened in MC | What they opened in MC | MC: only pages and PDFs the person could open; kept per journal |
 | Hover cards and the Audit page (0.9.3) | Shown from the local database | Own | Own | Read only from that browser's database; same ID in two journals never mixed |
-| PIF Sheet rows (developer mode, test builds) | A Google Sheet the person owns | Whoever they share it with | Whoever they share it with | The person's own Sheet sharing; E-MC sends only to the script they set up |
+| PIF Sheet rows by journal and base ID (developer mode, test builds) | A Google Sheet the person owns | Whoever they share it with | Whoever they share it with | The person's own Sheet sharing; E-MC sends only to the script they set up |
 | **Team assignments**: each editor's manuscripts, with IDs and titles (Team window, People tab, 0.0.100) | Local, built from `seen` | Yes | **No** (see below) | Today MC. Never served to AEs by any server |
 | AE workloads (count per editor, from MC's Assign Associate Editor drop-down) | Local | Yes | No | MC shows that drop-down only to those who assign |
 | Team database: names, MC emails, roles, sections, expertise, notes, photos | Local; a team file the person saves | Yes | Only if a co-chair gives them a file | The person who holds the file decides; holds no assignments |

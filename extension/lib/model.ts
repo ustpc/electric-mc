@@ -4,6 +4,7 @@
 // (tests/model.test.ts); the background only reads, applies and writes,
 // inside its storage queue.
 
+import { manuscriptKey } from './seen';
 import { cleanFlagMap } from './flags';
 import type { EicItem } from './recommend';
 import type { SeenManuscript } from './messages';
@@ -11,6 +12,11 @@ import type { VersionInfo } from './milestones';
 import type { ParseResult } from '../parsers/types';
 
 export type SeenStore = Record<string, SeenManuscript>;
+/** Reindex legacy entries from their stored site on the next serialized write. */
+function indexSeen(seen: SeenStore): SeenStore {
+  return Object.fromEntries(Object.values(seen).map((m) => [manuscriptKey(m.site, m.baseId), m]));
+}
+
 export type SeenUpdate = Partial<SeenManuscript> & { baseId: string; latestId: string };
 
 /** "Not assigned" is MC's placeholder, not an AE. */
@@ -38,9 +44,10 @@ export function seenUpdates(r: ParseResult): SeenUpdate[] {
 
 /** Seen with the updates merged in: fields seen win over blanks, the highest revision is kept, and every version's AE. */
 export function mergeSeen(seen: SeenStore, updates: SeenUpdate[], site: string | null, pageType: string, now: string): SeenStore {
-  const out = { ...seen };
+  const out = indexSeen(seen);
   for (const u of updates) {
-    const prev = out[u.baseId];
+    const key = manuscriptKey(site, u.baseId);
+    const prev = out[key];
     const merged: SeenManuscript = { ...(prev ?? { baseId: u.baseId, latestId: u.latestId, site, firstSeen: now, lastSeen: now, seenOn: [] }) };
     const { aeByVersion, latestId, ...rest } = u;
     if (u.status || (prev?.status && !prev.statusByVersion?.[prev.latestId])) {
@@ -61,7 +68,7 @@ export function mergeSeen(seen: SeenStore, updates: SeenUpdate[], site: string |
     if (aeByVersion) merged.aeByVersion = { ...prev?.aeByVersion, ...aeByVersion };
     merged.lastSeen = now;
     if (!merged.seenOn.includes(pageType)) merged.seenOn = [...merged.seenOn, pageType];
-    out[u.baseId] = merged;
+    out[key] = merged;
   }
   return out;
 }
@@ -71,21 +78,21 @@ function defined<T extends object>(o: T): T {
 }
 
 /** Seen with one version's AE, status or details merged in; null when there is nothing to add. */
-export function mergeVersion(seen: SeenStore, baseId: string, id: string, now: string, ae?: string, status?: string, info?: VersionInfo): SeenStore | null {
+export function mergeVersion(seen: SeenStore, site: string | null, baseId: string, id: string, now: string, ae?: string, status?: string, info?: VersionInfo): SeenStore | null {
   ae = realAe(ae);
   if (info?.ae && !realAe(info.ae)) info = { ...info, ae: undefined };
   if (!ae && !status && !info) return null;
-  const prev = seen[baseId] ?? { baseId, latestId: id, site: null, firstSeen: now, lastSeen: now, seenOn: [] };
-  return {
-    ...seen,
-    [baseId]: {
-      ...prev,
-      aeByVersion: ae ? { ...prev.aeByVersion, [id]: ae } : prev.aeByVersion,
-      statusByVersion: status ? { ...prev.statusByVersion, [id]: status } : prev.statusByVersion,
-      // Merge, so a later partial update (just the decision date) keeps what we knew.
-      versionInfo: info ? { ...prev.versionInfo, [id]: { ...prev.versionInfo?.[id], ...defined(info) } } : prev.versionInfo,
-    },
+  const out = indexSeen(seen);
+  const key = manuscriptKey(site, baseId);
+  const prev = out[key] ?? { baseId, latestId: id, site, firstSeen: now, lastSeen: now, seenOn: [] };
+  out[key] = {
+    ...prev,
+    aeByVersion: ae ? { ...prev.aeByVersion, [id]: ae } : prev.aeByVersion,
+    statusByVersion: status ? { ...prev.statusByVersion, [id]: status } : prev.statusByVersion,
+    // Merge, so a later partial update (just the decision date) keeps what we knew.
+    versionInfo: info ? { ...prev.versionInfo, [id]: { ...prev.versionInfo?.[id], ...defined(info) } } : prev.versionInfo,
   };
+  return out;
 }
 
 /** Flag labels with a journal's new ones merged in; null when nothing changed. */

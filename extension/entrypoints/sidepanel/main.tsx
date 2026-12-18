@@ -12,7 +12,8 @@ import { buildExport, type Level, type LogEntry } from '../../lib/log';
 import { DEFAULT_SETTINGS, KEY, SETTINGS_AREA, getSettings, isEnabledFor, panelEnabledFor, saveSettings, setHostEnabled, type CaptureReply, type Msg, type SeenManuscript, type Settings } from '../../lib/messages';
 import { FONT_CHOICES, MC_FONT_PX } from '../../lib/restyle';
 import type { ParseResult } from '../../parsers/types';
-import { filterSeen } from '../../lib/seen';
+import { journalOf } from '../../lib/mctab';
+import { filterSeen, manuscriptKey, seenFor } from '../../lib/seen';
 import { canDelete, canEdit, nowS, sessionNote, titleHash, type Note, type NoteOp, type NotesStore } from '../../lib/notes';
 import { authorLabel, mcName, type McIdentity } from '../../lib/identity';
 import { banKey, deleteNote, listNotes, myKeyId, putNote, type Me } from '../../lib/notesClient';
@@ -302,7 +303,7 @@ function AssigningView({ state, tabId }: { state: TabState | null; tabId?: numbe
         <h2>{m.id}</h2>
         <table>
           <tr><th>Editor</th><td>{m.handlingEditor ?? '—'}</td></tr>
-          <EarlierAes baseId={m.baseId} current={m.id} />
+          <EarlierAes site={state.result.site} baseId={m.baseId} current={m.id} />
         </table>
       </section>
       <SuggestedAes manuscript={m} tabId={tabId} pageUrl={state.result.url} />
@@ -389,7 +390,7 @@ function PageView({ state, tabId, flash, dev }: { state: TabState | null; tabId?
             <tr><th>Submitted</th><td>{r.manuscript.submitted ?? '—'}</td></tr>
             <tr><th>Authors</th><td>{r.manuscript.authors ?? '—'}</td></tr>
             <tr><th>Editor</th><td>{r.manuscript.handlingEditor ?? '—'}</td></tr>
-            <EarlierAes baseId={r.manuscript.baseId} current={r.manuscript.id} />
+            <EarlierAes site={r.site} baseId={r.manuscript.baseId} current={r.manuscript.id} />
             <tr><th>Reviewers</th><td>{r.manuscript.reviewers.map((p) => `${p.name}${p.status ? ` (${p.status})` : ''}`).join('; ') || '—'}</td></tr>
           </table>
         </section>
@@ -428,9 +429,9 @@ function PageView({ state, tabId, flash, dev }: { state: TabState | null; tabId?
 }
 
 /** AEs of earlier versions of this manuscript, from pages seen before. */
-function EarlierAes({ baseId, current }: { baseId: string; current: string }) {
+function EarlierAes({ site, baseId, current }: { site: string | null; baseId: string; current: string }) {
   const seen = useStorage<Record<string, SeenManuscript>>('local', KEY.seen, {});
-  const byVersion = seen[baseId]?.aeByVersion ?? {};
+  const byVersion = seenFor(seen, site, baseId)?.aeByVersion ?? {};
   const earlier = Object.entries(byVersion).filter(([id]) => id !== current).sort(([a], [b]) => b.localeCompare(a));
   return (
     <tr>
@@ -443,8 +444,9 @@ function EarlierAes({ baseId, current }: { baseId: string; current: string }) {
 }
 
 function SeenView({ tabId, url, flash }: { tabId?: number; url?: string; flash: (s: string) => void }) {
-  // Opens the manuscript in the current MC tab through MC's own search.
-  const open = async (id: string) => {
+  // Search only in the journal that owns this Seen entry.
+  const open = async ({ latestId: id, site }: SeenManuscript) => {
+    if (site && journalOf(url) !== site) return flash('Switch to an MC tab for ' + site + ' first.');
     if (tabId === undefined || !url || !/^https:\/\/([^/]+\.)?manuscriptcentral\.com\//.test(url)) return flash('Switch to an MC tab first.');
     const r = (await chrome.tabs.sendMessage(tabId, { type: 'open', id }, TOP).catch(() => null)) as { ok?: boolean } | null;
     if (!r?.ok) flash('No search box on this page. Go to a dashboard page and try again.');
@@ -475,13 +477,13 @@ function SeenView({ tabId, url, flash }: { tabId?: number; url?: string; flash: 
       .then((recs) => {
         // By journal and ID: two journals can use the same ID.
         const out: Record<string, Summary> = {};
-        for (const s of recs.map(summarize)) out[`${s.site}\u0000${s.baseId}`] = s;
+        for (const s of recs.map(summarize)) out[manuscriptKey(s.site, s.baseId)] = s;
         if (live) setKnown(out);
       })
       .catch(() => undefined);
     return () => { live = false; };
   }, [seen, dbRev]);
-  const knownFor = (m: SeenManuscript): Summary | undefined => known[`${m.site ?? ''}\u0000${m.baseId}`];
+  const knownFor = (m: SeenManuscript): Summary | undefined => known[manuscriptKey(m.site, m.baseId)];
   const all = Object.values(seen).sort((a, b) => b.lastSeen.localeCompare(a.lastSeen));
   const list = filterSeen(all, query, (m) => knownFor(m)?.authors ?? '');
   return (
@@ -499,7 +501,7 @@ function SeenView({ tabId, url, flash }: { tabId?: number; url?: string; flash: 
         <tr><th>ID</th><th>Title</th><th>Authors</th><th>Words</th><th>Status</th><th>Seen</th></tr>
         {list.map((m) => (
           <tr data-site={m.site ?? ''}>
-            <td><a href="#" onClick={(e) => { e.preventDefault(); void open(m.latestId); }}>{m.latestId}</a></td>
+            <td><a href="#" onClick={(e) => { e.preventDefault(); void open(m); }}>{m.latestId}</a>{m.site && <div class="muted">{m.site}</div>}</td>
             <td>{m.title ?? '—'}</td>
             <td>{knownFor(m)?.authors ?? ''}</td>
             <td class="muted" title={knownFor(m)?.wordsFor ? `Counted on ${knownFor(m)?.wordsFor}` : undefined}>{knownFor(m)?.words?.toLocaleString('en-US') ?? ''}</td>
@@ -606,7 +608,7 @@ function NotesView({ current, title, site }: { current?: string; title?: string;
   const saved = useStorage<Partial<Settings>>(SETTINGS_AREA, KEY.settings, {});
   const server = saved.notesServer?.trim() ?? '';
   const roles: KnownRoles = (site && roleMap[site]) || (Object.assign({}, ...Object.values(roleMap)) as KnownRoles);
-  const knownTitle = title ?? (current ? seen[current]?.title : undefined);
+  const knownTitle = title ?? (current ? seenFor(seen, site, current)?.title : undefined);
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState('');
   const [editing, setEditing] = useState<{ t: number; text: string } | null>(null);

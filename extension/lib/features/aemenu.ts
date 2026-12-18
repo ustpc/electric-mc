@@ -6,6 +6,7 @@
 import { findAeSelect, journalKey, parseOption, readAeLoad } from '../aeload';
 import { activeAeMenu, aeMenuStatus, clearAeMenu, plainAeMenu, type AeMenuStore, type FirstGroup } from '../aemenu';
 import { earlierIds, markAeList, type EarlierAe } from '../earlierae';
+import { seenFor } from '../seen';
 import { KEY, type SeenManuscript } from '../messages';
 import type { Team } from '../team';
 import type { Feature, PageContext } from './feature';
@@ -68,7 +69,7 @@ export function aeAssignMenu(): Feature {
     }
     if (earlier?.on === m.id) return;
     earlier = { on: m.id, list: [] };
-    const known = (await ctx.get<Record<string, SeenManuscript>>(KEY.seen))?.[m.baseId];
+    const known = seenFor(await ctx.get<Record<string, SeenManuscript>>(KEY.seen), ctx.result.site, m.baseId);
     const list = earlierIds(m.baseId, m.revision).map((id) => ({ id, ae: known?.versionInfo?.[id]?.ae ?? known?.aeByVersion?.[id] }));
     if (earlier?.on !== m.id) return;
     earlier = { on: m.id, list };

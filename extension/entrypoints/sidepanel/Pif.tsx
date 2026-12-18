@@ -94,7 +94,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
       <section>
         <h2>Publication In-Flight (PIF): manuscript database in a Google Sheet</h2>
         <p>
-          One row per manuscript, keyed by its manuscript ID, updated from the MC pages you open. Build views on other sheets of the same
+          One row per manuscript, keyed by journal and manuscript ID, updated from the MC pages you open. Build views on other sheets of the same
           spreadsheet (<code>QUERY()</code>, <code>FILTER()</code>). <a href={SETUP_URL} target="_blank" rel="noreferrer">How to set up the Sheet and its script</a>.
         </p>
         {!supportsSheet() && <p class="muted">This build can't reach Google Apps Script: the Sheet works in test builds only for now.</p>}
@@ -144,7 +144,6 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
         <p class="muted">
           {cfg?.lastSent ? `Last sent ${new Date(cfg.lastSent).toLocaleString()}; ${cfg.sentRows ?? 0} rows sent in all.` : 'Nothing sent yet.'} {waiting} waiting.
           {cfg?.lastError && <span style="color:#dc2626"> Last error: {cfg.lastError}</span>}
-          {!cfg?.lastError && cfg?.warning && <span style="color:#b45309"> {cfg.warning}</span>}
         </p>
       </section>
       <section>

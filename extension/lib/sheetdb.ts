@@ -1,5 +1,5 @@
 // The manuscript database in a Google Sheet (developer mode only, 0.0.138).
-// One row per article, keyed by its manuscript ID (the base ID, without
+// One row per article, keyed by journal and manuscript ID (the base ID, without
 // ".R1"); the columns are COLUMNS below. E-MC sends what it reads from MC
 // pages to an Apps Script web app bound to the Sheet (tools/sheets/Code.gs),
 // which adds or updates the row. Sparse updates retain values for the same
@@ -13,6 +13,7 @@
 
 import type { SeenManuscript } from './messages';
 import type { ManuscriptDetails } from '../parsers/types';
+import { manuscriptKey } from './seen';
 import { revisionOf } from './model';
 
 export type ColumnSource = 'mc' | 'emc' | 'pdf' | 'ai';
@@ -26,12 +27,14 @@ export interface SheetColumn {
 }
 
 export const KEY_HEADER = 'Manuscript ID';
+// Require an explicit acknowledgment. ID-only scripts must never merge two journals.
+export const SHEET_KEY = 'Journal + Manuscript ID';
 const VERSION_HEADER = 'Latest version ID';
 /** These values describe a particular revision and expire when a newer revision appears. */
 const REVISION_COLUMNS = ['Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords', 'Status', 'Queue', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers'];
 
 export const COLUMNS: readonly SheetColumn[] = [
-  { header: KEY_HEADER, source: 'mc', note: 'Base ID, without the revision; the primary key' },
+  { header: KEY_HEADER, source: 'mc', note: 'Base ID, without the revision; paired with Journal' },
   { header: 'Latest version ID', source: 'mc', note: 'Highest version seen ("…-1000.R2")' },
   { header: 'Revision count', source: 'mc', note: 'Revisions after the original (R2 → 2)' },
   { header: 'Journal', source: 'mc', note: 'MC site, e.g. "cacm"' },
@@ -127,10 +130,12 @@ export function rowFor(m: SeenManuscript, page?: PageExtras, version = ''): Shee
 
 /** Rows waiting to be sent, with a newer row for the same manuscript merged over the older one. */
 export function queueRows(pending: Record<string, SheetRow>, rows: SheetRow[]): Record<string, SheetRow> {
-  const out = { ...pending };
-  for (const r of rows) {
-    const id = r[KEY_HEADER];
-    if (!id) continue;
+  // Reindex pending rows from older versions without losing unsent fields.
+  const out: Record<string, SheetRow> = {};
+  for (const r of [...Object.values(pending), ...rows]) {
+    const baseId = r[KEY_HEADER];
+    if (!baseId) continue;
+    const id = manuscriptKey(r.Journal, baseId);
     const prior = { ...out[id] };
     const was = prior[VERSION_HEADER], next = r[VERSION_HEADER];
     if (was && next && was !== next) {
@@ -154,8 +159,6 @@ export interface SheetConfig {
   sheetUrl?: string;
   lastSent?: string;
   lastError?: string;
-  /** Sent, but not everything: an Apps Script older than 0.9.3 refuses word counts. */
-  warning?: string;
   sentRows?: number;
 }
 
@@ -184,6 +187,7 @@ export interface ScriptReply {
   added?: number;
   updated?: number;
   columns?: string[];
+  key?: string;
 }
 
 export interface SheetConfigReply extends ScriptReply {
@@ -203,7 +207,7 @@ export async function callScript(cfg: Pick<SheetConfig, 'webAppUrl' | 'token'>, 
     method: 'POST',
     signal: AbortSignal.timeout(25_000), // Covers the response body as well as connecting.
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ token: cfg.token, key: KEY_HEADER, columns: HEADERS, rows }),
+    body: JSON.stringify({ token: cfg.token, key: SHEET_KEY, columns: HEADERS, rows }),
     credentials: 'include',
     redirect: 'follow',
   });
@@ -211,7 +215,11 @@ export async function callScript(cfg: Pick<SheetConfig, 'webAppUrl' | 'token'>, 
   if (!r.ok) return { ok: false, error: `HTTP ${r.status}` };
   try {
     const j = JSON.parse(text) as ScriptReply;
-    return typeof j === 'object' && j && typeof j.ok === 'boolean' ? j : { ok: false, error: 'Unexpected reply from the script' };
+    if (!j || typeof j.ok !== 'boolean') return { ok: false, error: 'Unexpected reply from the script' };
+    if (j.ok ? j.key !== SHEET_KEY : j.error === 'Unsupported manuscript key or row fields') {
+      return { ok: false, error: 'Update and redeploy tools/sheets/Code.gs to match rows by journal and manuscript ID. Pending rows are kept.' };
+    }
+    return j;
   } catch {
     // A Google sign-in or "access denied" page instead of the script's JSON.
     return { ok: false, error: /accounts\.google\.com|ServiceLogin/.test(text) ? 'Google asked to sign in: check the deployment\'s "Who has access"' : 'The reply was not the script\'s JSON' };

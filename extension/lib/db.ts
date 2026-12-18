@@ -8,6 +8,7 @@
 // panel, Team window and audit page read. Nothing here leaves the browser.
 // The merge rules are pure functions so they can be tested without a database.
 
+import { manuscriptKey } from './seen';
 import type { SeenManuscript } from './messages';
 import type { EicItem } from './recommend';
 import type { PageExtras } from './sheetdb';
@@ -308,7 +309,7 @@ export async function record(db: IDBDatabase, observations: Observation[], now =
       const known = ((await req(ms.index('baseId').getAll(o.baseId))) as ManuscriptRecord[]).filter((r) => r.site);
       if (known.length === 1) site = known[0]!.site;
     }
-    const key = `${site}\u0000${o.baseId}`;
+    const key = manuscriptKey(site, o.baseId);
     const prev = cache.has(key) ? cache.get(key) : ((await req(ms.get([site, o.baseId]))) as ManuscriptRecord | undefined);
     const next = mergeObservation(prev, { ...o, site }, now);
     cache.set(key, next);
@@ -436,19 +437,13 @@ export function auditText(rec: ManuscriptRecord, events: EventRecord[]): string 
   return lines.join('\n');
 }
 
-/**
- * What the database adds to a PIF row: the latest version's metadata and the
- * latest word count, by base ID. A PIF row is keyed by base ID and names its
- * journal, so only the record of that journal (`siteOf`) is used; another
- * journal's manuscript with the same ID is never added to it.
- */
-export function sheetExtras(recs: ManuscriptRecord[], siteOf: (baseId: string) => string | null | undefined): Record<string, PageExtras> {
+/** Latest metadata and word count per journal and base ID, for PIF. */
+export function sheetExtras(recs: ManuscriptRecord[]): Record<string, PageExtras> {
   const out: Record<string, PageExtras> = {};
   for (const r of recs) {
-    if (r.site !== (siteOf(r.baseId) ?? '')) continue;
     const v = r.versions[r.latestId];
     const counted = Object.values(r.versions).sort((a, b) => revisionOf(b.id) - revisionOf(a.id)).find((x) => x.wordCount);
-    out[r.baseId] = { id: r.latestId, type: v?.type, submitted: v?.submitted, authors: v?.authors, fields: {}, abstract: v?.abstract, keywords: v?.keywords, words: counted?.wordCount?.words };
+    out[manuscriptKey(r.site, r.baseId)] = { id: r.latestId, type: v?.type, submitted: v?.submitted, authors: v?.authors, fields: {}, abstract: v?.abstract, keywords: v?.keywords, words: counted?.wordCount?.words };
   }
   return out;
 }

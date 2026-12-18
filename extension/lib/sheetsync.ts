@@ -7,7 +7,8 @@
 import type { SeenManuscript } from './messages';
 import type { ManuscriptDetails } from '../parsers/types';
 import { makeQueue } from './queue';
-import { KEY_HEADER, queueRows, rowFor, validWebAppUrl, type PageExtras, type ScriptReply, type SheetConfig, type SheetConfigReply, type SheetRow } from './sheetdb';
+import { manuscriptKey } from './seen';
+import { queueRows, rowFor, validWebAppUrl, type PageExtras, type ScriptReply, type SheetConfig, type SheetConfigReply, type SheetRow } from './sheetdb';
 
 export interface SheetStore {
   cfg?: SheetConfig;
@@ -26,14 +27,17 @@ export interface SyncDeps {
   now(): string;
 }
 
-/** The rows for the manuscripts `ids`, from Seen, with a details page's extras on its own manuscript. */
-export function rowsFor(ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined, version: string, stored: Record<string, PageExtras> = {}): SheetRow[] {
+type SheetPage = ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'> & { site: string | null };
+
+/** The rows for the requested store keys, from Seen, with a details page's extras on its own manuscript. */
+export function rowsFor(keys: string[], seen: Record<string, SeenManuscript>, page: SheetPage | undefined, version: string, stored: Record<string, PageExtras> = {}): SheetRow[] {
   const out: SheetRow[] = [];
-  for (const id of new Set(ids)) {
-    const m = seen[id];
+  for (const key of new Set(keys)) {
+    const m = seen[key];
     if (!m) continue;
     // The page's own extras win; otherwise what the manuscript database knows (lib/db.ts).
-    const extras = page && page.baseId === id ? { ...stored[id], ...page, words: stored[id]?.words } : stored[id];
+    const saved = stored[manuscriptKey(m.site, m.baseId)];
+    const extras = page && page.site === m.site && page.baseId === m.baseId ? { ...saved, ...page, words: saved?.words } : saved;
     out.push(rowFor(m, extras, version));
   }
   return out;
@@ -78,16 +82,13 @@ async function patchCfg(deps: Pick<SyncDeps, 'load' | 'saveCfg'>, used: SheetCon
  * queue only once the script took it, and only if it didn't change while
  * on the way. Stops at the first error, which is kept in the config.
  */
-const WORD_COUNT = 'Word count';
-const OLD_SCRIPT = /Unsupported manuscript key or row fields/;
-const OLD_SCRIPT_WARNING = 'Word counts were left out: update the Sheet’s Apps Script from tools/sheets/Code.gs to receive them.';
-
 export async function flush(deps: SyncDeps, chunk = 100, current?: () => boolean): Promise<{ sent: number; left: number; error?: string }> {
   let sent = 0;
   for (;;) {
     const s = await deps.load();
     const cfg = s.cfg;
-    const rows = Object.values(s.pending).slice(0, chunk);
+    const batch = Object.entries(s.pending).slice(0, chunk);
+    const rows = batch.map(([, row]) => row);
     const left = Object.keys(s.pending).length;
     if (!cfg?.webAppUrl || !rows.length) return { sent, left };
     const fail = async (error: string) => {
@@ -95,22 +96,10 @@ export async function flush(deps: SyncDeps, chunk = 100, current?: () => boolean
       return { sent, left, error };
     };
     let reply: ScriptReply;
-    let stripped = false;
     try {
       reply = await send(deps, cfg, rows, current);
     } catch (e) {
       return fail(`Could not reach the script: ${String(e)}`);
-    }
-    // A script deployed before 0.9.3 reserves "Word count" and refuses the
-    // whole batch: send it again without word counts rather than stall the
-    // queue, and say the script needs updating.
-    if (!reply.ok && OLD_SCRIPT.test(reply.error ?? '') && rows.some((r) => r[WORD_COUNT] !== undefined)) {
-      try {
-        reply = await send(deps, cfg, rows.map(({ [WORD_COUNT]: _, ...rest }) => rest), current);
-      } catch (e) {
-        return fail(`Could not reach the script: ${String(e)}`);
-      }
-      stripped = true;
     }
     if (!reply.ok) return fail(reply.error ?? 'The script refused the rows');
     const after = await deps.load();
@@ -118,10 +107,10 @@ export async function flush(deps: SyncDeps, chunk = 100, current?: () => boolean
       return { sent, left: Object.keys(after.pending).length, error: 'Sheet connection changed' };
     }
     const pending = { ...after.pending };
-    for (const r of rows) if (same(pending[r[KEY_HEADER]!], r)) delete pending[r[KEY_HEADER]!];
+    for (const [key, row] of batch) if (same(pending[key], row)) delete pending[key];
     await deps.savePending(pending);
     sent += rows.length;
-    await patchCfg(deps, cfg, (cur) => ({ lastSent: deps.now(), lastError: undefined, warning: stripped ? OLD_SCRIPT_WARNING : undefined, sentRows: (cur.sentRows ?? 0) + rows.length, sheetUrl: reply.sheetUrl ?? cur.sheetUrl }));
+    await patchCfg(deps, cfg, (cur) => ({ lastSent: deps.now(), lastError: undefined, sentRows: (cur.sentRows ?? 0) + rows.length, sheetUrl: reply.sheetUrl ?? cur.sheetUrl }));
     // The rows that changed on the way stay queued; don't resend them in this flush.
     if (Object.keys(pending).length >= left) return { sent, left: Object.keys(pending).length };
   }
@@ -195,10 +184,10 @@ export function sheetSync(host: SheetHost) {
       });
     },
     /** After a parse: queue the rows of the manuscripts it touched (developer mode, Sheet set up). */
-    queue: (ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined, destination?: string | null, stored?: () => Promise<Record<string, PageExtras>>) =>
+    queue: (keys: string[], seen: Record<string, SeenManuscript>, page: SheetPage | undefined, destination?: string | null, stored?: () => Promise<Record<string, PageExtras>>) =>
       q(async () => {
         if (!(await host.developer())) return;
-        if (await enqueue(host, rowsFor(ids, seen, page, host.version, await stored?.()), destination)) schedule();
+        if (await enqueue(host, rowsFor(keys, seen, page, host.version, await stored?.()), destination)) schedule();
       }),
     /** PIF tab: does the script answer, with this URL and token? */
     test: (destination?: string) => {

@@ -28,9 +28,10 @@ save, once a week for each kind of MC page, a copy of the page's HTML (scripts
 and typed text left out) next to the log file, in `var/real-pages/`, replacing
 the previous week's copy; it is read only by local tests on that computer and
 never committed or sent anywhere (extension 0.0.79).
-Manuscripts you haven't viewed in 2 years are removed from that storage
-automatically, with your notes on them, and **Clear all data** in Settings
-removes all of it at once (extension 0.0.30), including, since 0.0.79, the
+Seen removes each journal's entry after 2 years without a view. Notes
+use the base manuscript ID and expire with the last Seen entry for that ID.
+**Clear all data** in Settings removes all of it at once (extension 0.0.30),
+including, since 0.0.79, the
 activity times and this browser's note-signing keys.
 
 Sharing manuscript data requires **shared notes** (extension 0.0.40), and only if you
@@ -115,7 +116,7 @@ dropped). A setting turns it off.
 record per manuscript, in the browser's IndexedDB, with everything it has
 read on MC's pages for each version: ID, title, type, authors, abstract,
 keywords, status, the manuscript list it was last listed in, submission and
-decision dates, the Associate Editor, the co-chair, reviewers, and the PDF
+decision dates, AE and co-chair assignments, reviewer names, and the PDF
 word count. Next to that it keeps a history of what was done with the
 manuscript in this browser: viewed, seen in a manuscript list (at most once
 a day), words counted, recommendation or decision seen, each PDF saved by
@@ -258,7 +259,7 @@ developer mode only, off until you set it up). In the side panel's PIF tab you
 can give E-MC the address of a Google Apps Script web app bound to a Google
 Sheet you own (tools/sheets/ in the repository) and a token you chose. E-MC
 then sends that script, for every manuscript the MC pages you open show, one
-row keyed by the manuscript ID: its ID, version, journal, title, type,
+row keyed by the journal and base manuscript ID. It includes the ID, version, journal, title, type,
 authors, abstract, keywords, status, queue, submission and decision dates,
 handling AE and AEs of earlier versions, co-chair, number of reviewers, the
 PDF word count, and when E-MC saw it. Since 0.9.3 the authors, abstract,
@@ -501,6 +502,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-18 | Seen, pending PIF rows and the Sheet use the journal and base manuscript ID together (0.9.5). An unknown journal stays separate. Notes still use the base ID and expire when the last Seen entry for that ID expires. |
 | 2026-12-18 | Clarified (0.9.4): the PIF Sheet can carry stored authors, abstract, keywords, type and word count from the manuscript database, of the row's own journal only; same IDs in two journals are kept apart; no "PDF opened" history entry; a note's history entry is written only once the note is saved. |
 | 2026-12-18 | Added the local manuscript database (0.9.3): per-version metadata (now including authors, abstract, keywords and word count for every user, not only developer mode) and a history of actions, kept in IndexedDB in that browser only, shown in hover cards, the Seen tab and the Audit page, deleted after 2 years without a view or by Clear all data. |
 | 2026-12-18 | Terminology only, no change in what is collected (0.9.0): the manuscript database Sheet is now the Publication In-Flight (PIF) Sheet, MC's account number is called the MC Person ID (MCID), and plagiarism results are MC's iThenticate Originality Report. |

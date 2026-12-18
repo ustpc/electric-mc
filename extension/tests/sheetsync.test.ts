@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { KEY_HEADER, type ScriptReply, type SheetConfig, type SheetRow } from '../lib/sheetdb';
+import { callScript, KEY_HEADER, type ScriptReply, type SheetConfig, type SheetRow } from '../lib/sheetdb';
 import { SHEET_DELAY_MS, enqueue, flush, rowsFor, sheetSync, type SheetHost, type SheetStore, type SyncDeps } from '../lib/sheetsync';
 import type { SeenManuscript } from '../lib/messages';
 
@@ -24,7 +24,7 @@ const row = (id: string, extra: SheetRow = {}): SheetRow => ({ [KEY_HEADER]: id,
 describe('sheet sync', () => {
   it('builds rows only for known manuscripts, with page extras on their own manuscript', () => {
     const m = (id: string): SeenManuscript => ({ baseId: id, latestId: id, site: null, firstSeen: 't', lastSeen: 't', seenOn: [] });
-    const rows = rowsFor(['A', 'B', 'A', 'C'], { A: m('A'), B: m('B') }, { id: 'B', baseId: 'B', revision: 0, type: 'Opinion', reviewers: [], fields: {} }, '1');
+    const rows = rowsFor(['A', 'B', 'A', 'C'], { A: m('A'), B: m('B') }, { site: null, id: 'B', baseId: 'B', revision: 0, type: 'Opinion', reviewers: [], fields: {} }, '1');
     expect(rows.map((r) => [r[KEY_HEADER], r['Manuscript type']])).toEqual([
       ['A', undefined],
       ['B', 'Opinion'],
@@ -48,21 +48,28 @@ describe('sheet sync', () => {
     expect(d.store.cfg).toMatchObject({ lastSent: 'NOW', sentRows: 3, sheetUrl: 'https://docs.google.com/x', lastError: undefined });
   });
 
-  it('sends word counts again without them to a script from before 0.9.3, rather than stall', async () => {
-    const call = vi.fn(async (_: SheetConfig, rows: SheetRow[]) =>
-      rows.some((r) => r['Word count'] !== undefined) ? { ok: false, error: 'Unsupported manuscript key or row fields' } : { ok: true });
-    const d = deps({ cfg, pending: { A: row('A', { 'Word count': '1234' }), B: row('B') } }, call);
-    expect(await flush(d)).toEqual({ sent: 2, left: 0 });
-    expect(call).toHaveBeenCalledTimes(2);
-    expect(call.mock.calls[1]![1]).toEqual([row('A'), row('B')]);
-    expect(d.store.pending).toEqual({});
-    expect(d.store.cfg?.warning).toMatch(/update the Sheet/);
-    // An updated script takes the counts, and the warning goes.
-    const ok = vi.fn(async () => ({ ok: true }));
-    const d2 = deps({ cfg: d.store.cfg, pending: { A: row('A', { 'Word count': '1234' }) } }, ok);
-    await flush(d2);
-    expect(ok).toHaveBeenCalledTimes(1);
-    expect(d2.store.cfg?.warning).toBeUndefined();
+  it('keeps the full batch until the deployed script understands journal keys', async () => {
+    const pending = { A: row('A', { Journal: 'onej', 'Word count': '1234' }) };
+    for (const response of [{ ok: false, error: 'Unsupported manuscript key or row fields' }, { ok: true, added: 0 }]) {
+      const d = deps({ cfg, pending }, (c, rows) => callScript(c, rows, async () => ({
+        ok: true, status: 200, text: async () => JSON.stringify(response),
+      })));
+      expect(await flush(d)).toMatchObject({ sent: 0, left: 1, error: expect.stringContaining('redeploy') });
+      expect(d.store.pending).toEqual(pending);
+    }
+  });
+
+  it('preserves legacy pending fields and acknowledges each journal separately', async () => {
+    const received: SheetRow[] = [];
+    const d = deps({ cfg, pending: { A: row('A', { Journal: 'onej', Authors: 'Author, Pat' }) } }, async (_, rows) => {
+      received.push(...rows);
+      return { ok: true };
+    });
+    const first = row('A', { Journal: 'onej', Title: 'First' });
+    const second = row('A', { Journal: 'twoj', Title: 'Second' });
+    expect(await enqueue(d, [second, first])).toBe(2);
+    expect(await flush(d, 1)).toEqual({ left: 0, sent: 2 });
+    expect(received).toEqual([{ ...first, Authors: 'Author, Pat' }, second]);
   });
 
   it('keeps a row that changed while it was being sent', async () => {

@@ -49,6 +49,14 @@ describe('pruneSeen', () => {
     expect(Object.keys(r.notes).sort()).toEqual(['XYZJ-20-01-9999', 'XYZJ-24-01-9001', 'XYZJ-24-01-90021', 'XYZJ-26-01-9003']);
   });
 
+  it('keeps base-ID notes until the last journal with that ID expires', () => {
+    const entries = { first: { ...at('B', daysAgo(731)), site: 'onej' }, second: { ...at('B', daysAgo(10)), site: 'twoj' } };
+    const r = pruneSeen(entries, { B: 'shared key' }, NOW);
+    expect(r.seen).toEqual({ second: entries.second });
+    expect(r.notes).toEqual({ B: 'shared key' });
+    expect(pruneSeen(r.seen, r.notes, NOW, 5).notes).toEqual({});
+  });
+
   it('keeps an entry with an unreadable date', () => {
     expect(pruneSeen({ x: at('XYZJ-24-01-9004', '') }, {}, NOW).dropped).toBe(0);
   });

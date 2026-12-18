@@ -259,7 +259,7 @@ export const KEY = {
   clearPending: 'clearPending',
   /** Opaque local connection ID that content scripts may read without fetching the token. */
   sheetDestination: 'sheetDestination',
-  /** Rows waiting to be sent to that Sheet, by manuscript ID (lib/sheetsync.ts). */
+  /** Rows waiting to be sent to that Sheet, by journal and base ID (lib/sheetsync.ts). */
   sheetPending: 'sheetPending',
   tab: (id: number) => `tab:${id}`,
 } as const;
