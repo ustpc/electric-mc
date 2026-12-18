@@ -1,0 +1,193 @@
+# Manuscript database: one local record per manuscript, plus its history
+
+Status: design, approved by Simson 2026-12-18; **build after the 1.0 release**.
+
+Electric MC (E-MC) learns a lot about each manuscript as the person works in
+ScholarOne Manuscripts (formerly Manuscript Central, "MC"), but today keeps it
+in separate `chrome.storage.local` blobs, each written whole on every change:
+
+| Store (key) | Keyed by | Holds |
+|---|---|---|
+| `seen` | base ID | latest version's title, status, queue, reviewer count; AE and status per version; earlier versions' dates, AE and co-chair; first/last seen; page kinds |
+| `notes` | base ID | E-MC notes |
+| `eic` | manuscript ID | recommendations and decisions the person made |
+| `sheetPending` | manuscript ID | PIF rows not yet sent (the only place authors, abstract and keywords survive, and only until sent) |
+| `log` | — | debug log; not a usable history |
+
+Gaps: authors, type, abstract, keywords and word count are parsed but not
+kept; a new revision overwrites the previous one's fields; and there is no
+record of what the person did with a manuscript.
+
+## Goal
+
+Everything E-MC knows about each manuscript, kept locally in one place:
+its metadata for every version, and the history of the person's
+interactions with it. Seen, To EIC, Earlier Versions and the Publication
+In-Flight (PIF) Sheet become views of it.
+
+## Storage: IndexedDB
+
+IndexedDB is Chrome's built-in database for web pages and extensions. In
+Chrome it is stored inside the person's Chrome profile on disk. Chrome
+has long implemented it on LevelDB and is moving it to SQLite internally
+(a Blink PSA in December 2025, starting with in-memory contexts), which
+changes nothing for the extension's code. It is private to the extension's origin
+(`chrome-extension://<id>`), and shared by the service worker and the side
+panel. It needs **no new permission**. Its quota is a share of free disk
+space, far beyond `chrome.storage.local`'s 10 MB. Uninstalling the extension
+deletes it. It is not synced between computers.
+
+It is not SQL: it stores JavaScript objects in **object stores** (the
+equivalent of tables) with a primary key and secondary **indexes**, and
+supports transactions across stores. Two object stores give Simson's two
+tables. A thin wrapper (the `idb` package, ~1 KB, shipped in the bundle)
+keeps the code readable.
+
+SQLite compiled to WebAssembly (stored in OPFS) was considered: real SQL,
+but it adds a ~1 MB WASM file to the package and a second storage system,
+for queries IndexedDB indexes already cover. Not chosen. (Either way the
+code ships in the package; nothing is loaded remotely.)
+
+## Schema
+
+Database `emc`, version 1.
+
+### `manuscripts` (one record per manuscript)
+
+Key: `[site, baseId]` (for example `["cacm", "CACM-26-12-1000"]`).
+
+```ts
+interface ManuscriptRecord {
+  site: string;              // MC site (journal) the ID belongs to
+  baseId: string;            // ID without .Rn
+  latestId: string;          // highest version seen
+  firstSeen: string;         // ISO time
+  lastSeen: string;          // ISO time; drives the 2-year deletion
+  versions: Record<string, VersionRecord>;   // by full ID, ".R1" etc.
+  earlierIds?: string[];     // resubmission links from Version History (issue #92 item 21)
+}
+
+interface VersionRecord {
+  id: string;
+  title?: string;
+  type?: string;             // manuscript type
+  authors?: string;          // as MC lists them
+  abstract?: string;
+  keywords?: string;
+  status?: string;           // latest status seen for this version
+  queue?: string;            // last manuscript list heading it appeared under
+  submitted?: string;        // dates as MC shows them, plus parsed ISO
+  decided?: string;
+  decision?: string;
+  ae?: string;
+  coChair?: string;
+  reviewers?: number;
+  wordCount?: WordCountRecord;
+  fieldsSeenAt: Record<string, string>;   // when each field was last read
+}
+
+interface WordCountRecord {
+  words: number;             // body, cover page and line numbers excluded
+  withReferences?: number;   // the "N including references" figure
+  countedAt: string;
+  counter: string;           // E-MC version that counted it
+}
+```
+
+Rules: a field read from a page replaces the stored value for **that
+version only**; a blank never replaces a value; older versions are never
+overwritten by a newer one.
+
+### `events` (one record per action)
+
+Key: auto-increment. Indexes: `byManuscript` on `[site, baseId, at]`,
+`byKind` on `[kind, at]`.
+
+```ts
+interface EventRecord {
+  site: string;
+  baseId: string;
+  id: string;                // full version ID
+  at: string;                // ISO time
+  kind:
+    | 'viewed'               // a Manuscript Details page or tab
+    | 'listed'               // seen in a manuscript list (at most once a day)
+    | 'pdf-opened'
+    | 'word-count'
+    | 'recommended' | 'decided' | 'one-button'
+    | 'assigned'             // AE assigned by the person
+    | 'downloaded'           // Download all
+    | 'note'                 // E-MC note posted (text stays in notes)
+    | 'pif-sent';
+  detail?: Record<string, string | number | boolean>;   // e.g. { page: 'Make Recommendation', choice: 'Minor Revision' }
+}
+```
+
+Events hold what the person did and what MC showed, never note text,
+review text or comments. `listed` and `viewed` are rate-limited so the
+store grows with work done, not page loads.
+
+## Word count
+
+E-MC computes the count whenever a manuscript PDF is opened
+(`lib/pdfcount.ts`) but cannot tell which manuscript it is. Fix:
+
+1. Read the manuscript ID from MC's cover page (page 1), which the counter
+   already reads in order to skip it. Match it with the site's ID pattern.
+2. Fallback: the tab that opened the PDF (`openerTabId`) and its tab state,
+   usually a Manuscript Details page.
+3. Store the count on that version's `wordCount`, add a `word-count` event,
+   and fill PIF's Word count column.
+4. Download all counts each PDF as it saves it, so a whole list is counted
+   without opening each PDF.
+
+## What becomes a view
+
+- **Seen tab:** a query over `manuscripts` by `lastSeen`; search also matches
+  authors. Shows authors for the latest version.
+- **Earlier Versions rows and AE-of-earlier-version:** read from `versions`.
+- **To EIC:** `recommended`/`decided` events not yet followed by a decision
+  letter (kept in its own store until the migration is proven, then folded in).
+- **PIF Sheet:** an export of `manuscripts`; "Send all" fills every column,
+  including authors, abstract, keywords and word count.
+- **A manuscript's history** in the side panel: its events, newest first.
+
+## Writing
+
+Content scripts already send each parse to the background. The background
+is the only writer: one IndexedDB transaction per parse updates the
+manuscript record and appends events, so concurrent tabs can't overwrite
+each other (today's whole-blob writes can).
+
+## Migration
+
+On first start of the new version, in one transaction: copy `seen` into
+`manuscripts` (one version record per known version, with its AE, status and
+dates), turn `eic` items into `recommended`/`decided` events, and mark the
+migration done. `seen` stays for one release as a fallback, then is removed.
+Notes stay in `notes` (their own sync and signing rules).
+
+## Privacy and data rules
+
+- Local only, in this Chrome profile. Nothing new leaves the browser; the
+  PIF Sheet stays developer-mode only and opt-in.
+- New stored data: authors, abstract, keywords, type and word count, and an
+  interaction history. Each needs a Privacy Policy entry before release.
+  The Permission Model is unchanged: the person only stores what MC showed them.
+- Manuscripts not seen for 2 years are deleted with their events
+  (`MAX_AGE_DAYS`, as today). **Clear all data** deletes the database.
+- The redacted log export never includes database content.
+- Fixtures and tests use synthetic data only (AGENTS.md).
+
+## Plan (after 1.0)
+
+1. `lib/db.ts`: open/upgrade, typed get/put, event append, prune; Vitest with
+   `fake-indexeddb` (dev dependency).
+2. Background writer from parses; migration from `seen`/`eic`.
+3. Word count keyed by cover-page ID; Download all counts.
+4. Seen tab, Earlier Versions and PIF read from the database; history view.
+5. Privacy Policy and FEATURES entries; remove `seen` one release later.
+
+Open questions: keep `listed` events at all, or only `viewed`? How long to
+keep events (2 years like the record, or shorter)? Should notes move into the
+database once end-to-end encryption is designed?
