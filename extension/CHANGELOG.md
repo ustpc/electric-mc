@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.2 (2026-12-18)
+
+- Review fixes: the PIF tab describes the Queue column as the last manuscript list heading recorded for that revision, which is what it holds. The website says "manuscript" throughout one-button review and spells out ScholarOne Manuscripts on the Minor UI improvements page.
+
 ## 0.9.1 (2026-12-18)
 
 - Dependency updates folded in from Dependabot: preact 11.3.0, and for development jsdom 31.2.0, Oxlint 1.97.0, Playwright 1.66.0 and Chrome types 0.3.10; the notes server gets serde 1.0.230 and serde_json 1.0.157. No change in behavior.

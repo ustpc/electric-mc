@@ -1,6 +1,6 @@
 +++
 title = "Minor UI improvements"
-description = "The small fixes to MC's pages that add up: every one Electric MC makes, grouped by what you're doing."
+description = "The small fixes to the pages of ScholarOne Manuscripts (formerly Manuscript Central, \"MC\") that add up: every one Electric MC makes, grouped by what you're doing."
 template = "page.html"
 +++
 

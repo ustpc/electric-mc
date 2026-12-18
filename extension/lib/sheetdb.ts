@@ -41,7 +41,7 @@ export const COLUMNS: readonly SheetColumn[] = [
   { header: 'Abstract', source: 'mc', note: 'From the Manuscript Details page' },
   { header: 'Keywords', source: 'mc', note: "The authors' keywords" },
   { header: 'Status', source: 'mc', note: "MC's status of the latest version" },
-  { header: 'Queue', source: 'mc', note: 'The dashboard queue it was last listed under' },
+  { header: 'Queue', source: 'mc', note: 'Last manuscript list heading recorded for this revision, when available' },
   { header: 'Date first submitted', source: 'mc', note: 'Original version' },
   { header: 'Date latest version submitted', source: 'mc', note: 'Latest version' },
   { header: 'Latest decision', source: 'mc', note: 'Decision on the latest decided version' },
