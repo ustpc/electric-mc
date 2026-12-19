@@ -2,6 +2,14 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.10 (2026-12-19)
+
+- PIF Sheet: the script's web app now runs as **the user accessing it** (Simson's decision). Each editor writes as themselves, only people with edit access to the Sheet (its Google Group) can write, and Google's version history shows who changed what. Text colors stay.
+- PIF tab: an **Authorize** button opens the web app once so Google can ask you to approve it; the script answers with a confirmation page. The token is now optional; if the Sheet's script has one, every editor still pastes it. Sign-in and approval errors say to press Authorize.
+- Code.gs refuses to write with neither a token nor an identified user, so an "Execute as: Me" deployment without a token can't be written by anyone.
+- [POLICY.md](https://github.com/ustpc/electric-mc/blob/main/POLICY.md) now records the PIF Sheet decisions, with the options considered.
+- PIF users need to paste the current `tools/sheets/Code.gs` and deploy a new version with Execute as: User accessing the web app, Who has access: Anyone with a Google account.
+
 ## 0.9.9 (2026-12-19)
 
 - New [POLICY.md](https://github.com/ustpc/electric-mc/blob/main/POLICY.md): the ACM publication policies that bear on Electric MC (peer review confidentiality and AI use, conflicts of interest, editors' duties, plagiarism, investigations, authorship) and, for each, what E-MC does or doesn't do.

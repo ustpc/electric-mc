@@ -280,7 +280,8 @@ never by link or to a whole organization (see POLICY.md). Nothing is sent until 
 (Chrome asks for access to script.google.com and
 script.googleusercontent.com, an optional permission in test builds only) and
 save a web app address. The request carries your Google cookies for those two
-hosts, as any visit to the script would. The extension checks developer mode
+hosts, as any visit to the script would. Since 0.9.10 the script runs as you,
+so Google records your account as the author of the cells it writes. The extension checks developer mode
 before each request. Turning it off holds queued rows on the device. A
 request already sent can finish. Changing the Sheet connection asks before
 discarding unsent rows for the previous connection. If the rows change while
@@ -508,6 +509,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-19 | The PIF Sheet's web app runs as the editor who calls it (0.9.10): rows are written under that editor's own Google account, which needs edit access to the Sheet, and Google's version history records who wrote them. The token is optional. Options and reasons are in POLICY.md. |
 | 2026-12-19 | Added POLICY.md (0.9.9), which checks E-MC against ACM's publication policies. The PIF Sheet's script keeps the time and counts of its last write (no row contents) in its own script properties for its setup sidebar. PIF access is through an EIC-approved Google Group on a shared drive, never by link or organization-wide. |
 | 2026-12-19 | The PIF tab can set a text color for the cells this browser writes (0.9.8); the color is sent with each batch. It identifies the browser to anyone who can read the Sheet, which is its purpose. |
 | 2026-12-19 | Each manuscript database record keeps when its content last changed (0.9.7), sent to the PIF Sheet as Record modified. The PIF tab can switch sending off; rows then stay queued in the browser. The sync is one-way: nothing is read back from the Sheet. |

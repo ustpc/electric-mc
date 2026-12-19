@@ -162,7 +162,8 @@ export function sheetSync(host: SheetHost) {
     },
     configure: (url: string, secret: string, confirmation?: string, previous?: Pick<SheetConfig, 'webAppUrl' | 'token' | 'destination'>): Promise<SheetConfigReply> => {
       const webAppUrl = url.trim(), token = secret.trim();
-      if (!validWebAppUrl(webAppUrl) || token.length < 16) return Promise.resolve({ ok: false, error: 'Invalid Sheet connection' });
+      // The token is optional: a web app that runs as the user accessing it knows who the editor is.
+      if (!validWebAppUrl(webAppUrl) || (token && token.length < 16)) return Promise.resolve({ ok: false, error: 'Invalid Sheet connection' });
       if (previous?.webAppUrl !== webAppUrl || previous.token !== token) generation++;
       return q(async () => {
         if (!(await host.developer())) return { ok: false, error: 'Developer mode is off' };

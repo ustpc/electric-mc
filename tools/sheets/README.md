@@ -14,24 +14,29 @@ peer-review material. Set it up only with the EIC's agreement.
 1. Create a Google Sheet in a shared-drive folder of your organization's
    Google Workspace whose access is granted only through a Google Group the
    EIC approves. Never share it by link or with the whole organization.
+   Editors who send rows need **edit** access (the script runs as them).
 2. **Extensions → Apps Script**. Replace the editor's contents with
    [Code.gs](Code.gs) and save.
 3. Reload the Sheet and choose **Electric MC → Set up and status**
-   (authorize the script when asked). Press **Make a new token**. (Or by
-   hand: **Project Settings → Script Properties → Add script property**,
-   `TOKEN`, a long random value such as `openssl rand -hex 24`.)
+   (authorize the script when asked).
 4. **Deploy → New deployment → Web app**.
-   - Execute as: **Me**.
-   - Who has access: **Anyone**. This is who may *call* the script, not who
-     may read the Sheet: the script needs the token to write and never
-     returns Sheet contents. Editors' Chrome profiles use different Google
-     accounts, so narrower settings turn some away with a sign-in page.
+   - Execute as: **User accessing the web app**. Each editor writes as
+     themselves; only people who can edit the Sheet can write; Google's
+     version history shows who changed what.
+   - Who has access: **Anyone with a Google account**.
 5. Reopen **Electric MC → Set up and status** for the web app URL (ends in
-   `/exec`) and the token (**Show token**).
-6. In E-MC's side panel (developer mode), open the **PIF** tab (called **Dashboards** before 0.9.0), paste the URL
-   and the token, press **Save**, then **Allow Google Apps Script**, then
+   `/exec`).
+6. Each editor, in E-MC's side panel (developer mode), opens the **PIF**
+   tab, pastes the URL, presses **Save**, **Allow Google Apps Script**,
+   **Authorize** (approves Google's screen once in the tab that opens) and
    **Test**. Then **Send all manuscripts** fills the Sheet from E-MC's
    manuscript database.
+
+Optional token: **Make a new token** in the sidebar (or a `TOKEN` script
+property) adds a second lock; every editor must then paste it in the PIF tab.
+With no token, the script writes only for an editor Google identifies, so an
+"Execute as: Me" deployment without a token writes nothing. The options and
+reasons are in [POLICY.md](../../POLICY.md#pif-sheet-decisions).
 
 The sidebar (0.9.9) shows whether a token is set, the web app URL, how many
 manuscript rows the Sheet has and when E-MC last wrote (time and counts

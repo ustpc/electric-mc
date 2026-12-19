@@ -50,7 +50,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
 
   const save = async () => {
     if (!validWebAppUrl(url)) return flash('That is not an Apps Script web app URL (https://script.google.com/…/exec).');
-    if (token.trim().length < 16) return flash('Use the long TOKEN you set in the script\'s properties (16 characters or more).');
+    if (token.trim() && token.trim().length < 16) return flash('A token is 16 characters or more. Leave it empty if the Sheet\'s script has none.');
     const configure = (confirmation?: string) => chrome.runtime.sendMessage({
       type: 'sheet-configure', webAppUrl: url, token, confirmation,
       previous: cfg ? { webAppUrl: cfg.webAppUrl, token: cfg.token, destination: cfg.destination } : undefined,
@@ -125,7 +125,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
         </p>
         <p>
           <label>
-            Token
+            Token (only if the Sheet's script has one)
             <br />
             <input type="password" style="width:100%" autocomplete="off" value={token} onInput={(e) => setToken((e.target as HTMLInputElement).value)} />
           </label>
@@ -159,6 +159,14 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
               Allow Google Apps Script
             </button>
           )}
+          <button
+            class="act"
+            disabled={!configured}
+            onClick={() => void chrome.tabs.create({ url: cfg!.webAppUrl })}
+            title="Opens the Sheet's web app once, so Google can ask you to approve it. Electric MC then writes as you."
+          >
+            Authorize
+          </button>
           <button class="act" disabled={!configured || !allowed || busy} onClick={() => void run('sheet-test')}>
             Test
           </button>

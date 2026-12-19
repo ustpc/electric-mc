@@ -1,8 +1,8 @@
 // Electric MC Publication In-Flight (PIF) manuscript database: the Apps Script web app that E-MC writes to.
 // Paste this into Extensions → Apps Script of the Google Sheet and save.
 // Reload the Sheet: an "Electric MC" menu appears. Its "Set up and status"
-// sidebar makes the token and walks through deploying the web app
-// (see README.md here). The TOKEN script property can also be set by hand.
+// sidebar walks through deploying the web app to execute as the user
+// accessing it (see README.md here). A TOKEN script property is optional.
 //
 // E-MC POSTs {token, key, columns, rows}. Each row is header → value; the
 // row whose Journal and Manuscript ID match is updated, or a new row is
@@ -36,8 +36,14 @@ function doPost(e) {
   var lock;
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    // Deployed to execute as the user accessing the web app (the default since
+    // E-MC 0.9.10), Google identifies each editor, and their edit access to
+    // the Sheet decides whether they can write. A TOKEN script property, if
+    // set, is required as well. With no token and no identified user (an
+    // "Execute as: Me" deployment), nothing is written.
     var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
-    if (!token || body.token !== token) return reply({ ok: false, error: 'Wrong or missing token' });
+    if (token && body.token !== token) return reply({ ok: false, error: 'Wrong or missing token' });
+    if (!token && !activeUser()) return reply({ ok: false, error: 'Deploy as "Execute as: User accessing the web app", or set a TOKEN' });
     var rows = body.rows || [];
     // The sender's text color, so editors sharing the Sheet can tell who wrote
     // what. A sender without one resets the cells it writes to the default.
@@ -115,6 +121,29 @@ function doPost(e) {
   } finally {
     if (lock && lock.hasLock()) lock.releaseLock();
   }
+}
+
+/** The editor running this request, when Google tells us (execute as the user accessing the web app). */
+function activeUser() {
+  try { return Session.getActiveUser().getEmail() || ''; } catch (err) { return ''; }
+}
+
+/**
+ * Opening the web app's address in a tab (the PIF tab's Authorize button):
+ * Google first asks the editor to approve the script, then this page
+ * confirms. It shows only the Sheet's name and the editor's own address.
+ */
+function doGet() {
+  var user = activeUser();
+  var name = SpreadsheetApp.getActiveSpreadsheet().getName();
+  var text = user
+    ? 'Electric MC can now write to "' + name + '" as ' + user + '. You can close this tab.'
+    : 'This web app is not deployed to run as the user accessing it, so Electric MC needs the token.';
+  return HtmlService.createHtmlOutput('<p style="font:15px Arial,sans-serif;margin:24px">' + escapeHtml(text) + '</p>').setTitle('Electric MC');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
 }
 
 function revisionNumber(id) {
@@ -208,16 +237,16 @@ var SETUP_HTML = [
   '<h2>Electric MC: Publication In-Flight</h2>',
   '<p class="muted">This Sheet holds confidential peer-review material. Share it only through the Google Group your EIC approved.</p>',
   '<ol>',
-  '<li><b>Token</b>: <span id="tok"></span><br><button id="mk">Make a new token</button><button id="show">Show token</button><span id="tokv" class="box" hidden></span></li>',
-  '<li><b>Deploy the web app</b> (once): in Extensions → Apps Script choose Deploy → New deployment → Web app. Execute as: Me. Who has access: Anyone. The token keeps others from writing, and the web app never returns Sheet contents.<br>Web app URL: <span id="url"></span></li>',
-  '<li><b>In each editor\'s Electric MC</b> (side panel → PIF tab): paste the web app URL and the token, press Save, Allow Google Apps Script, then Test.</li>',
+  '<li><b>Deploy the web app</b> (once): in Extensions → Apps Script choose Deploy → New deployment → Web app. Execute as: <b>User accessing the web app</b>. Who has access: <b>Anyone with a Google account</b>. Each editor then writes as themselves, and only people with edit access to this Sheet (through its Google Group) can write. The web app never returns Sheet contents.<br>Web app URL: <span id="url"></span></li>',
+  '<li><b>In each editor\'s Electric MC</b> (side panel → PIF tab): paste the web app URL, press Save, Allow Google Apps Script, then <b>Authorize</b> (approve Google\'s screen once), then Test.</li>',
+  '<li><b>Token</b> (optional extra lock): <span id="tok"></span><br><button id="mk">Make a new token</button><button id="show">Show token</button><span id="tokv" class="box" hidden></span><br><span class="muted">With a token set, every editor must also paste it in the PIF tab.</span></li>',
   '</ol>',
   '<p>Rows in Manuscripts: <span id="rows"></span><br>Last write: <span id="last"></span></p>',
   '<button id="refresh">Refresh</button>',
   '<script>',
   'function $(id){return document.getElementById(id);}',
   'function show(s){',
-  '  $("tok").textContent=s.hasToken?"set":"not set yet";$("tok").className=s.hasToken?"ok":"no";',
+  '  $("tok").textContent=s.hasToken?"set: editors need it":"none";$("tok").className=s.hasToken?"ok":"muted";',
   '  $("url").textContent=s.webAppUrl||"not deployed yet";$("url").className=s.webAppUrl?"box":"no";',
   '  $("rows").textContent=String(s.rows);',
   '  var w=s.lastWrite?JSON.parse(s.lastWrite):null;',
@@ -227,7 +256,7 @@ var SETUP_HTML = [
   '$("refresh").addEventListener("click",load);',
   '$("show").addEventListener("click",function(){google.script.run.withSuccessHandler(function(t){$("tokv").hidden=false;$("tokv").textContent=t||"(none)";}).revealToken();});',
   '$("mk").addEventListener("click",function(){',
-  '  if(!confirm("Make a new token? Every editor will need the new one before their browser can write again."))return;',
+  '  if(!confirm("Set a new token? Every editor will need it before their browser can write again."))return;',
   '  google.script.run.withSuccessHandler(function(t){$("tokv").hidden=false;$("tokv").textContent=t;load();}).newToken();',
   '});',
   'load();',

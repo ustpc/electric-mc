@@ -205,6 +205,14 @@ describe('sheet sync', () => {
       expect(store.cfg?.paused).toBeUndefined();
     });
 
+    it('accepts a connection without a token (the script knows the editor), but not a short token', async () => {
+      const store: SheetStore = { pending: {} };
+      const sync = sheetSync(host(store).h);
+      expect(await sync.configure(cfg.webAppUrl, 'short')).toMatchObject({ ok: false, error: 'Invalid Sheet connection' });
+      expect(await sync.configure(cfg.webAppUrl, '  ')).toEqual({ ok: true });
+      expect(store.cfg).toMatchObject({ webAppUrl: cfg.webAppUrl, token: '' });
+    });
+
     it('keeps a valid text color for this browser, or clears it', async () => {
       const store: SheetStore = { cfg: { ...cfg, destination: 'd1' }, pending: {} };
       const sync = sheetSync(host(store).h);

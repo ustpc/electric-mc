@@ -230,6 +230,11 @@ export async function callScript(cfg: Pick<SheetConfig, 'webAppUrl' | 'token' | 
     return j;
   } catch {
     // A Google sign-in or "access denied" page instead of the script's JSON.
-    return { ok: false, error: /accounts\.google\.com|ServiceLogin/.test(text) ? 'Google asked to sign in: check the deployment\'s "Who has access"' : 'The reply was not the script\'s JSON' };
+    return {
+      ok: false,
+      error: /accounts\.google\.com|ServiceLogin/.test(text)
+        ? 'Google asked you to sign in or approve the script: press Authorize in the PIF tab'
+        : 'The reply was not the script\'s JSON. If you haven\'t yet, press Authorize in the PIF tab',
+    };
   }
 }

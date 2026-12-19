@@ -192,3 +192,47 @@ it('adds an Electric MC menu whose sidebar makes tokens and shows counts, never 
   expect(api.revealToken!()).toBe(token);
   expect((api.setupStatus!() as { hasToken: boolean }).hasToken).toBe(true);
 });
+
+it('without a token, writes only for an editor Google identifies (execute as the user accessing the web app)', () => {
+  const cells: string[][] = [];
+  let user = 'editor@example.org';
+  const sheet = {
+    getLastRow: () => cells.length,
+    getLastColumn: () => Math.max(1, ...cells.map((r) => r.length)),
+    getMaxRows: () => 1000,
+    insertRowsAfter: () => undefined,
+    getMaxColumns: () => 1000,
+    insertColumnsAfter: () => undefined,
+    getRange: (row: number, col: number, height = 1, width = 1) => ({
+      getValues: () => Array.from({ length: height }, (_, i) => Array.from({ length: width }, (_, j) => cells[row - 1 + i]?.[col - 1 + j] ?? '')),
+      setValues: (v: string[][]) => {
+        v.forEach((r, i) => r.forEach((x, j) => { (cells[row - 1 + i] ??= [])[col - 1 + j] = x; }));
+        return { setFontWeight: () => undefined };
+      },
+      getValue: () => cells[row - 1]?.[col - 1],
+      setNumberFormat: () => ({ setValue: (v: string) => { (cells[row - 1] ??= [])[col - 1] = v; } }),
+      clearContent: () => undefined,
+      setFontColor: () => undefined,
+    }),
+  };
+  let page = '';
+  const services = {
+    PropertiesService: { getScriptProperties: () => ({ getProperty: () => null, setProperty: () => undefined }) },
+    Session: { getActiveUser: () => ({ getEmail: () => user }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() {} }) },
+    SpreadsheetApp: { flush() {}, getActiveSpreadsheet: () => ({ getSheetByName: () => sheet, getUrl: () => 'test', getName: () => 'Test <PIF>' }) },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (text: string) => ({ setMimeType: () => JSON.parse(text) }) },
+    HtmlService: { createHtmlOutput: (h: string) => ({ setTitle: () => (page = h) }) },
+  };
+  const api = runInNewContext(readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8') + '\n({ doPost, doGet })', services) as {
+    doPost: (e: { postData: { contents: string } }) => { ok: boolean; added?: number; error?: string };
+    doGet: () => unknown;
+  };
+  const post = () => api.doPost({ postData: { contents: JSON.stringify({ token: '', key: SHEET_KEY, columns: HEADERS, rows: [{ 'Manuscript ID': 'TEST-26-01-1005', Journal: 'testj' }] }) } });
+  expect(post()).toMatchObject({ ok: true, added: 1 });
+  api.doGet();
+  expect(page).toContain('editor@example.org');
+  expect(page).toContain('Test &lt;PIF&gt;');
+  user = '';
+  expect(post()).toMatchObject({ ok: false, error: expect.stringContaining('User accessing the web app') });
+});

@@ -41,7 +41,7 @@ What E-MC does and does not do:
 - **The PIF Sheet is a disclosure, so it needs a need-to-know list.** The Publication In-Flight Sheet (test builds, developer mode, off until you set it up) copies titles, authors, abstracts, editors, statuses and decisions into a Google Sheet. Google Workspace is a third-party system, so the Sheet belongs in ACM's organization-managed Google Workspace, never a personal Google account. And:
   - Keep the Sheet in a shared-drive folder whose access is granted only through a Google Group that the Editor-in-Chief approves. Never share it by link, with "anyone at ACM" or with the public. ACM has magazine staff, editors and Associate Editors with different needs to know, and an organization-wide audience is not a need-to-know list.
   - Set it up only with the EIC's knowledge and agreement.
-  - The Apps Script web app writes rows and returns only counts and the Sheet's address. It never returns Sheet contents. The token decides who can write.
+  - The Apps Script web app runs as the editor who calls it, so only people with edit access to the Sheet (through that Google Group) can write, and Google's version history shows who changed what. It returns only counts and the Sheet's address, never Sheet contents. See [PIF Sheet decisions](#pif-sheet-decisions) for the options considered.
 - **Reviewer identities.** E-MC reads reviewer names on pages where MC shows them to you. The PIF Sheet carries only the number of reviewers, never their names. E-MC notes are free text written by editors. Don't name reviewers in a note that other editors can read unless they have a need to know.
 - **Shared notes** go to a notes server only if you set one up in Settings. The title is never sent; the server keeps keyed hashes ([Privacy Policy section 5.1](doc/Privacy%20Policy.md)). Who may read which notes is in [doc/Permission Model.md](doc/Permission%20Model.md).
 - **Logs and captures** in developer mode can contain page text. They stay on the computer and are treated as confidential. They are never committed, and never pasted into an AI tool.
@@ -95,6 +95,21 @@ E-MC plays no part in these, so they need no measures in E-MC:
 - Digital Artifacts; Digital Library usage; Conference, ICPS and Chapters publication policies
 - Software Copyright Notice
 
+## PIF Sheet decisions
+
+These are the choices made for the Publication In-Flight (PIF) Sheet, the options considered and why. Each was decided by Simson Garfinkel, Opinion Co-Chair.
+
+| Question | Options considered | Decision | Why |
+| --- | --- | --- | --- |
+| How rows reach the Sheet | An Apps Script web app bound to the Sheet; an E-MC server (AWS Lambda) writing with the Sheets API; the extension calling the Sheets API directly | **Apps Script web app** (2026-12-11) | No server of ours holds submission data, no Google Cloud project or OAuth client is needed, and E-MC never holds Google credentials. |
+| Whose identity the script runs under | **Execute as: Me** plus a shared token: one owner writes for everyone, editors need no edit access, but Google records every change as the owner's, and a leaked token lets anyone write. **Execute as: User accessing the web app**: each editor writes as themselves and must be able to edit the Sheet; each approves the script once; signing in to several Google accounts in one Chrome profile can confuse Google. | **User accessing the web app** (2026-12-19). The token stays available as an optional extra lock. | Access to write follows the same Google Group as access to read, removing someone from the group stops their writes at once, and Google's version history attributes every change to a person. |
+| Who can open the Sheet | Anyone with the link; everyone in the ACM organization; named people; a Google Group on a shared-drive folder | **A Google Group the EIC approves, on a shared-drive folder** (2026-12-19) | ACM has magazine staff, editors and Associate Editors with different needs to know (Peer Review Policy, Conflict of Interest Policy). "Anyone at ACM" is not a need-to-know list. Groups make adding and removing people a single, auditable step. |
+| Which way data flows | Browser → Sheet only; also Sheet → browser | **One-way, browser → Sheet** (2026-12-19). Sheet → browser may be designed after 1.0, off by default and for the EIC and co-chairs only. | Pulling every editor's rows into each browser would show AEs manuscripts and assignments they can't see in MC (Permission Model). |
+| Telling editors' changes apart | Nothing; Google's version history; a text color per browser | **Both:** version history (from running as the user) **and** a text color each editor picks (2026-12-19) | Colors show who wrote a cell at a glance; history is the authoritative record. |
+| Two editors, one manuscript | Last write wins; newest record wins | **One row per journal and manuscript ID; a row older than the Sheet's (Record modified) only fills empty cells** (2026-12-19) | Never duplicate a row, and never let a browser with older information overwrite newer. |
+| How a Sheet gets its script | Each editor pastes Code.gs; a template Sheet we control that people copy | **A template we control, with pasting documented as the alternative** (2026-12-19). For now the CACM Sheet is set up directly. | Fewer manual steps and one known-good script. |
+| AI-derived columns (Summary, Topics, Suggested section) | Fill them with an LLM; leave them empty | **Empty until the use of AI on submissions is approved** | Peer Review Policy: no uploads to LLMs without a confidentiality promise. |
+
 ## Related rules outside ACM
 
 - **Chrome Web Store policies:** never broken; see [AGENTS.md](AGENTS.md).
@@ -105,4 +120,5 @@ E-MC plays no part in these, so they need no measures in E-MC:
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Added PIF Sheet decisions (options and choices); the web app now runs as the user accessing it (0.9.10). |
 | 2026-12-19 | First version (Simson asked for it with 0.9.8): ACM policies listed and checked against E-MC; PIF Sheet access through an EIC-approved Google Group, never "anyone at ACM". |
