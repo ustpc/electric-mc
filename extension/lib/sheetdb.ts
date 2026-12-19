@@ -1,9 +1,11 @@
 // The manuscript database in a Google Sheet (developer mode only, 0.0.138).
 // One row per article, keyed by journal and manuscript ID (the base ID, without
-// ".R1"); the columns are COLUMNS below. E-MC sends what it reads from MC
-// pages to an Apps Script web app bound to the Sheet (tools/sheets/Code.gs),
-// which adds or updates the row. Sparse updates retain values for the same
-// revision. A revision change expires the older revision's details.
+// ".R1"); the columns are COLUMNS below. Since 0.9.6 every row is built from
+// the manuscript database in the browser (lib/db.ts) alone: its record and its
+// latest action. E-MC sends rows to an Apps Script web app bound to the Sheet
+// (tools/sheets/Code.gs), which adds or updates the row. Sparse updates
+// retain values for the same revision. A revision change expires the older
+// revision's details.
 //
 // Columns marked 'ai' need an LLM to fill. They stay empty until the use of
 // AI is approved (ACM peer-review policy, doc/Privacy Policy.md).
@@ -11,8 +13,7 @@
 // Pure functions only: the background stores and sends, the side panel
 // configures (Publication In-Flight tab).
 
-import type { SeenManuscript } from './messages';
-import type { ManuscriptDetails } from '../parsers/types';
+import type { ManuscriptRecord, VersionRecord } from './db';
 import { manuscriptKey } from './seen';
 import { revisionOf } from './model';
 
@@ -55,11 +56,16 @@ export const COLUMNS: readonly SheetColumn[] = [
   { header: 'Co-chair', source: 'mc', note: 'Co-chair of the latest version seen' },
   { header: 'Reviewers', source: 'mc', note: 'Number of reviewers on the latest version' },
   { header: 'Word count', source: 'pdf', note: 'Body words of the latest counted version, from its PDF (cover page and line numbers excluded); a count typed into the Sheet stays until E-MC counts that manuscript' },
+  { header: 'Words incl. references', source: 'pdf', note: 'The same PDF, references and bios included' },
+  { header: 'Pages', source: 'pdf', note: 'Pages in that PDF, cover page included' },
+  { header: 'Last action', source: 'emc', note: 'Latest recommendation, decision, note or PDF download recorded by E-MC' },
+  { header: 'Last action date', source: 'emc', note: 'ISO time of that action' },
   { header: 'Summary', source: 'ai', note: 'Needs an LLM; empty until AI use is approved' },
   { header: 'Topics', source: 'ai', note: 'Needs an LLM; empty until AI use is approved' },
   { header: 'Suggested section', source: 'ai', note: 'Needs an LLM; empty until AI use is approved' },
   { header: 'First seen by E-MC', source: 'emc', note: 'ISO time' },
   { header: 'Last seen by E-MC', source: 'emc', note: 'ISO time' },
+  { header: 'Record modified', source: 'emc', note: 'When this manuscript\'s record last changed in the sending browser (ISO). The script never lets an older row overwrite a newer one: it only fills empty cells' },
   { header: 'Updated by', source: 'emc', note: 'E-MC version that last wrote the row' },
 ];
 
@@ -68,61 +74,56 @@ export const HEADERS = COLUMNS.map((c) => c.header);
 /** A row as header → value. Only non-empty values are sent. */
 export type SheetRow = Record<string, string>;
 
-/**
- * What a manuscript details page adds beyond the Seen entry. The abstract
- * and keywords come from the content script within their export limits (parsers/extract.ts
- * abstractAndKeywords); `fields` holds only 300-character excerpts.
- */
-export type PageExtras = Pick<ManuscriptDetails, 'id' | 'type' | 'submitted' | 'authors' | 'fields'> & { abstract?: string; keywords?: string; words?: number };
-
-const pickField = (fields: Record<string, string> | undefined, res: RegExp[]) => {
-  for (const [k, v] of Object.entries(fields ?? {})) if (res.some((r) => r.test(k)) && v.trim()) return v.trim();
-  return undefined;
-};
+/** What a row is built from: one manuscript database record and its latest action. */
+export interface SheetSource {
+  rec: ManuscriptRecord;
+  lastAction?: { at: string; label: string };
+}
 
 const ACCEPTED = /\baccept/i;
 
-/** The row for one manuscript, from its Seen entry and, on a details page, what that page shows. */
-export function rowFor(m: SeenManuscript, page?: PageExtras, version = ''): SheetRow {
-  // Older Seen records may have only the current status.
-  const statusOf: Record<string, string> = { ...m.statusByVersion };
-  if (m.status && !statusOf[m.latestId]) statusOf[m.latestId] = m.status;
-  const versions = Object.keys({ ...m.versionInfo, ...m.aeByVersion, ...statusOf, [m.latestId]: 1 }).sort((a, b) => revisionOf(a) - revisionOf(b));
-  const info = m.versionInfo ?? {};
-  const latestInfo = info[m.latestId];
-  const decided = [...versions].reverse().find((v) => info[v]?.responded);
-  const accepted = versions.find((v) => ACCEPTED.test(statusOf[v] ?? '') && info[v]?.responded);
-  const original = versions.find((v) => revisionOf(v) === 0);
-  // An earlier version's page must not overwrite the latest version's content.
-  const latest = page && page.id === m.latestId ? page : undefined;
+/** The row for one manuscript, from the manuscript database alone. */
+export function rowFor({ rec, lastAction }: SheetSource, version = ''): SheetRow {
+  const versions = Object.values(rec.versions).sort((a, b) => revisionOf(a.id) - revisionOf(b.id));
+  const latest: Partial<VersionRecord> = rec.versions[rec.latestId] ?? {};
+  const newestFirst = [...versions].reverse();
+  const decided = newestFirst.find((v) => v.decided);
+  const accepted = versions.find((v) => v.decided && ACCEPTED.test(v.status ?? ''));
+  const original = versions.find((v) => revisionOf(v.id) === 0);
+  const counted = newestFirst.find((v) => v.wordCount)?.wordCount;
   const row: SheetRow = {
-    [KEY_HEADER]: m.baseId,
-    'Latest version ID': m.latestId,
-    'Revision count': String(revisionOf(m.latestId)),
-    Journal: m.site ?? '',
-    Title: m.title ?? '',
-    'Manuscript type': latest?.type ?? '',
-    Authors: latest?.authors ?? '',
-    Abstract: (latest?.abstract ?? pickField(latest?.fields, [/^abstract$/]))?.slice(0, 6000) ?? '',
-    Keywords: (latest?.keywords ?? pickField(latest?.fields, [/^keywords?$/, /^key ?words$/, /^author keywords$/]))?.slice(0, 1000) ?? '',
-    Status: m.status ?? '',
-    Queue: m.queue ?? '',
-    'Date first submitted': (original && info[original]?.submitted) || (page && revisionOf(page.id) === 0 ? page.submitted ?? '' : ''),
-    'Date latest version submitted': latestInfo?.submitted || (latest?.submitted ?? ''),
-    'Latest decision': decided ? statusOf[decided] ?? '' : '',
-    'Date of latest decision': decided ? info[decided]!.responded! : '',
-    'Date accepted': accepted ? info[accepted]!.responded! : '',
-    'Handling AE': m.aeByVersion?.[m.latestId] ?? latestInfo?.ae ?? '',
+    [KEY_HEADER]: rec.baseId,
+    'Latest version ID': rec.latestId,
+    'Revision count': String(revisionOf(rec.latestId)),
+    Journal: rec.site,
+    // Titles rarely change: an earlier version's fills the gap until the new one is read.
+    Title: latest.title ?? newestFirst.find((v) => v.title)?.title ?? '',
+    'Manuscript type': latest.type ?? '',
+    Authors: latest.authors ?? '',
+    Abstract: latest.abstract?.slice(0, 6000) ?? '',
+    Keywords: latest.keywords?.slice(0, 1000) ?? '',
+    Status: latest.status ?? '',
+    Queue: latest.queue ?? '',
+    'Date first submitted': original?.submitted ?? '',
+    'Date latest version submitted': latest.submitted ?? '',
+    'Latest decision': decided?.status ?? '',
+    'Date of latest decision': decided?.decided ?? '',
+    'Date accepted': accepted?.decided ?? '',
+    'Handling AE': latest.ae ?? '',
     'AEs by version': versions
-      .map((v) => [v, m.aeByVersion?.[v] ?? info[v]?.ae] as const)
-      .filter(([, ae]) => ae)
-      .map(([v, ae]) => `R${revisionOf(v)}: ${ae}`)
+      .filter((v) => v.ae)
+      .map((v) => `R${revisionOf(v.id)}: ${v.ae}`)
       .join('; '),
-    'Co-chair': latestInfo?.coChair ?? '',
-    Reviewers: m.reviewers !== undefined ? String(m.reviewers) : '',
-    'First seen by E-MC': m.firstSeen,
-    'Last seen by E-MC': m.lastSeen,
-    'Word count': page?.words !== undefined ? String(page.words) : '',
+    'Co-chair': latest.coChair ?? '',
+    Reviewers: latest.reviewers !== undefined ? String(latest.reviewers) : '',
+    'Word count': counted ? String(counted.words) : '',
+    'Words incl. references': counted?.withReferences !== undefined ? String(counted.withReferences) : '',
+    Pages: counted?.pages !== undefined ? String(counted.pages) : '',
+    'Last action': lastAction?.label ?? '',
+    'Last action date': lastAction?.at ?? '',
+    'First seen by E-MC': rec.firstSeen,
+    'Last seen by E-MC': rec.lastSeen,
+    'Record modified': rec.mtime ?? rec.lastSeen,
     'Updated by': version ? `E-MC ${version}` : '',
   };
   return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== ''));
@@ -160,7 +161,14 @@ export interface SheetConfig {
   lastSent?: string;
   lastError?: string;
   sentRows?: number;
+  /** Browser → Sheet switched off in the PIF tab: rows still queue, none are sent. */
+  paused?: boolean;
+  /** Text color ("#rrggbb") of the cells this browser writes, so editors can tell who updated what. */
+  color?: string;
 }
+
+/** Only a plain six-digit hex color is sent to the script. */
+export const validColor = (c: string | undefined): c is string => !!c && /^#[0-9a-f]{6}$/i.test(c);
 
 export const SHEET_ORIGINS = ['https://script.google.com/*', 'https://script.googleusercontent.com/*'];
 
@@ -202,12 +210,12 @@ type Fetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | '
  * text/plain so the request is a simple one; Apps Script answers with a
  * redirect to googleusercontent.com, which fetch follows.
  */
-export async function callScript(cfg: Pick<SheetConfig, 'webAppUrl' | 'token'>, rows: SheetRow[], fetchFn: Fetch = fetch): Promise<ScriptReply> {
+export async function callScript(cfg: Pick<SheetConfig, 'webAppUrl' | 'token' | 'color'>, rows: SheetRow[], fetchFn: Fetch = fetch): Promise<ScriptReply> {
   const r = await fetchFn(cfg.webAppUrl.trim(), {
     method: 'POST',
     signal: AbortSignal.timeout(25_000), // Covers the response body as well as connecting.
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ token: cfg.token, key: SHEET_KEY, columns: HEADERS, rows }),
+    body: JSON.stringify({ token: cfg.token, key: SHEET_KEY, columns: HEADERS, rows, ...(validColor(cfg.color) ? { color: cfg.color.toLowerCase() } : {}) }),
     credentials: 'include',
     redirect: 'follow',
   });

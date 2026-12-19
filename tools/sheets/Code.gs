@@ -15,14 +15,19 @@ var SHEET_KEY = 'Journal + Manuscript ID';
 var MANAGED_HEADERS = [
   KEY_HEADER, 'Latest version ID', 'Revision count', 'Journal', 'Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords',
   'Status', 'Queue', 'Date first submitted', 'Date latest version submitted', 'Latest decision', 'Date of latest decision',
-  'Date accepted', 'Handling AE', 'AEs by version', 'Co-chair', 'Reviewers', 'Word count', 'Summary', 'Topics',
-  'Suggested section', 'First seen by E-MC', 'Last seen by E-MC', 'Updated by',
+  'Date accepted', 'Handling AE', 'AEs by version', 'Co-chair', 'Reviewers', 'Word count', 'Words incl. references',
+  'Pages', 'Last action', 'Last action date', 'Summary', 'Topics', 'Suggested section', 'First seen by E-MC',
+  'Last seen by E-MC', 'Record modified', 'Updated by',
 ];
 // AI columns stay empty until AI use on submissions is approved. "Word count"
 // was reserved here too before 0.9.3; E-MC now sends it from its PDF counts.
 var RESERVED_HEADERS = ['Summary', 'Topics', 'Suggested section'];
 var SHEET_NAME = 'Manuscripts';
 var VERSION_HEADER = 'Latest version ID';
+// ISO time the sending browser's record last changed. An older row than the
+// one in the Sheet (another editor's browser knew more, later) only fills
+// empty cells, so it never overwrites newer data.
+var MTIME_HEADER = 'Record modified';
 var REVISION_COLUMNS = ['Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords', 'Status', 'Queue', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers'];
 
 function doPost(e) {
@@ -32,6 +37,9 @@ function doPost(e) {
     var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
     if (!token || body.token !== token) return reply({ ok: false, error: 'Wrong or missing token' });
     var rows = body.rows || [];
+    // The sender's text color, so editors sharing the Sheet can tell who wrote
+    // what. A sender without one resets the cells it writes to the default.
+    var color = typeof body.color === 'string' && /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : null;
     if ((body.key !== undefined && body.key !== KEY_HEADER && body.key !== SHEET_KEY) ||
         !Array.isArray(rows) || rows.some(function (row) {
           return !row || typeof row !== 'object' || Array.isArray(row) || typeof row[KEY_HEADER] !== 'string' || !row[KEY_HEADER] ||
@@ -58,6 +66,7 @@ function doPost(e) {
     rows.forEach(function (row) {
       var key = rowKey(row.Journal, row[KEY_HEADER]);
       var r = index.get(key);
+      var fillOnly = false;
       if (!r) {
         r = sheet.getLastRow() + 1;
         if (r > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), r - sheet.getMaxRows());
@@ -65,23 +74,34 @@ function doPost(e) {
         added++;
       } else {
         var versionCol = headers.indexOf(VERSION_HEADER);
+        var newRevision = false;
         if (versionCol >= 0 && row[VERSION_HEADER]) {
           var prior = String(sheet.getRange(r, versionCol + 1).getValue() || '');
           if (prior && prior !== row[VERSION_HEADER]) {
             if (revisionNumber(row[VERSION_HEADER]) < revisionNumber(prior)) return;
+            newRevision = true;
             REVISION_COLUMNS.forEach(function (h) {
               var col = headers.indexOf(h);
               if (col >= 0) sheet.getRange(r, col + 1).clearContent();
             });
           }
         }
+        // Same revision, older record: fill gaps only. (A newer revision always wins.)
+        var mtimeCol = headers.indexOf(MTIME_HEADER);
+        if (!newRevision && mtimeCol >= 0 && row[MTIME_HEADER]) {
+          var priorTime = String(sheet.getRange(r, mtimeCol + 1).getValue() || '');
+          fillOnly = !!priorTime && row[MTIME_HEADER] < priorTime;
+        }
         updated++;
       }
       Object.keys(row).forEach(function (h) {
         var v = row[h];
         if (v === undefined || v === null || v === '') return;
+        var cell = sheet.getRange(r, headers.indexOf(h) + 1);
+        if (fillOnly && String(cell.getValue() || '') !== '') return;
         // Plain text, so MC dates and IDs are not reinterpreted by Sheets.
-        sheet.getRange(r, headers.indexOf(h) + 1).setNumberFormat('@').setValue(literal(v));
+        cell.setNumberFormat('@').setValue(literal(v));
+        cell.setFontColor(color);
       });
     });
     SpreadsheetApp.flush();

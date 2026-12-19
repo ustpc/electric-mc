@@ -1,14 +1,12 @@
 // Sending rows to the manuscript database Sheet (lib/sheetdb.ts). The
-// background queues a row for every manuscript a parse touches; a flush a
+// background queues a row, built from the manuscript database (lib/db.ts),
+// for every manuscript a change to that database touches; a flush a
 // few seconds later sends the queue to the Apps Script web app. The queue
 // is in chrome.storage.local, so rows survive the service worker stopping
 // and go with the next flush. chrome.* is injected, for tests.
 
-import type { SeenManuscript } from './messages';
-import type { ManuscriptDetails } from '../parsers/types';
 import { makeQueue } from './queue';
-import { manuscriptKey } from './seen';
-import { queueRows, rowFor, validWebAppUrl, type PageExtras, type ScriptReply, type SheetConfig, type SheetConfigReply, type SheetRow } from './sheetdb';
+import { queueRows, rowFor, validColor, validWebAppUrl, type ScriptReply, type SheetConfig, type SheetConfigReply, type SheetRow, type SheetSource } from './sheetdb';
 
 export interface SheetStore {
   cfg?: SheetConfig;
@@ -27,20 +25,9 @@ export interface SyncDeps {
   now(): string;
 }
 
-type SheetPage = ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'> & { site: string | null };
-
-/** The rows for the requested store keys, from Seen, with a details page's extras on its own manuscript. */
-export function rowsFor(keys: string[], seen: Record<string, SeenManuscript>, page: SheetPage | undefined, version: string, stored: Record<string, PageExtras> = {}): SheetRow[] {
-  const out: SheetRow[] = [];
-  for (const key of new Set(keys)) {
-    const m = seen[key];
-    if (!m) continue;
-    // The page's own extras win; otherwise what the manuscript database knows (lib/db.ts).
-    const saved = stored[manuscriptKey(m.site, m.baseId)];
-    const extras = page && page.site === m.site && page.baseId === m.baseId ? { ...saved, ...page, words: saved?.words } : saved;
-    out.push(rowFor(m, extras, version));
-  }
-  return out;
+/** The rows for these manuscript database records. */
+export function rowsFor(sources: SheetSource[], version: string): SheetRow[] {
+  return sources.map((src) => rowFor(src, version));
 }
 
 /** Add rows to the queue. Nothing is queued until a Sheet is set up. Returns how many are waiting. */
@@ -52,6 +39,8 @@ export async function enqueue(deps: Pick<SyncDeps, 'load' | 'savePending'>, rows
   await deps.savePending(next);
   return Object.keys(next).length;
 }
+
+export const PAUSED = 'Sending to the Sheet is switched off (PIF tab).';
 
 export const ERASURE_HOLD = 'Sheet transfers are paused until local data erasure finishes.';
 
@@ -91,6 +80,7 @@ export async function flush(deps: SyncDeps, chunk = 100, current?: () => boolean
     const rows = batch.map(([, row]) => row);
     const left = Object.keys(s.pending).length;
     if (!cfg?.webAppUrl || !rows.length) return { sent, left };
+    if (cfg.paused) return { sent, left, ...(sent ? {} : { error: PAUSED }) };
     const fail = async (error: string) => {
       await patchCfg(deps, cfg, () => ({ lastError: error }));
       return { sent, left, error };
@@ -130,8 +120,17 @@ export interface SheetHost extends SyncDeps {
 export const SHEET_DELAY_MS = 5000;
 
 /**
- * The background's side of the Sheet: queue rows after a parse and send them
- * a few seconds later, test the connection, send every Seen manuscript.
+ * For changes not tied to an MC page (a word count, a note, a download):
+ * whichever Sheet is set up when the rows are queued. Page parses pass the
+ * destination their page saw instead, so a page read before the Sheet was
+ * replaced never queues rows for the new one.
+ */
+export const CURRENT_DESTINATION: unique symbol = Symbol('current Sheet');
+
+/**
+ * The background's side of the Sheet: queue rows after the manuscript
+ * database changes and send them a few seconds later, test the connection,
+ * send every manuscript in the database.
  * Everything runs in its own queue, so a slow request to Google never holds
  * up storing a parse, and two flushes never overlap.
  */
@@ -142,7 +141,8 @@ export function sheetSync(host: SheetHost) {
   const flushNow = (start = generation) => {
     return q(async () => {
       const r = await flush(host, 100, () => start === generation);
-      if (r.sent || r.error) await host.log(r.error ? 'warn' : 'debug', { sent: r.sent, left: r.left, error: r.error });
+      // Switched off is a choice, not a problem: nothing to log.
+      if (r.sent || (r.error && r.error !== PAUSED)) await host.log(r.error ? 'warn' : 'debug', { sent: r.sent, left: r.left, error: r.error });
       return r;
     });
   };
@@ -183,11 +183,38 @@ export function sheetSync(host: SheetHost) {
         return { ok: true };
       });
     },
-    /** After a parse: queue the rows of the manuscripts it touched (developer mode, Sheet set up). */
-    queue: (keys: string[], seen: Record<string, SeenManuscript>, page: SheetPage | undefined, destination?: string | null, stored?: () => Promise<Record<string, PageExtras>>) =>
+    /**
+     * After the manuscript database changed: queue the rows of the manuscripts
+     * it touched (developer mode, Sheet set up for `destination`). `sources`
+     * reads the database only once a Sheet is known to want the rows.
+     */
+    queue: (destination: string | null | undefined | typeof CURRENT_DESTINATION, sources: () => Promise<SheetSource[]>) =>
       q(async () => {
         if (!(await host.developer())) return;
-        if (await enqueue(host, rowsFor(keys, seen, page, host.version, await stored?.()), destination)) schedule();
+        const { cfg } = await host.load();
+        const target = destination === CURRENT_DESTINATION ? cfg?.destination : destination;
+        if (!cfg?.webAppUrl || cfg.destination !== target) return;
+        if ((await enqueue(host, rowsFor(await sources(), host.version), target)) && !cfg.paused) schedule();
+      }),
+    /** PIF tab: the Browser → Sheet switch. Switching on sends what queued meanwhile. */
+    setPaused: (paused: boolean, destination?: string) =>
+      q(async () => {
+        const { cfg } = await host.load();
+        if (!cfg?.webAppUrl || cfg.destination !== destination) return { ok: false, error: 'Sheet connection changed' };
+        await host.saveCfg({ ...cfg, paused: paused || undefined });
+        return { ok: true };
+      }).then(async (r) => {
+        if (r.ok && !paused) await flushNow();
+        return r;
+      }),
+    /** PIF tab: the text color of cells this browser writes; empty for the Sheet's default. */
+    setColor: (color: string, destination?: string) =>
+      q(async () => {
+        if (color && !validColor(color)) return { ok: false, error: 'Not a color' };
+        const { cfg } = await host.load();
+        if (!cfg?.webAppUrl || cfg.destination !== destination) return { ok: false, error: 'Sheet connection changed' };
+        await host.saveCfg({ ...cfg, color: color ? color.toLowerCase() : undefined });
+        return { ok: true };
       }),
     /** PIF tab: does the script answer, with this URL and token? */
     test: (destination?: string) => {
@@ -206,11 +233,11 @@ export function sheetSync(host: SheetHost) {
         return reply;
       });
     },
-    /** PIF tab: queue every Seen manuscript, then send. */
-    sendAll: async (seen: Record<string, SeenManuscript>, destination?: string, stored: Record<string, PageExtras> = {}) => {
+    /** PIF tab: queue every manuscript in the database, then send. */
+    sendAll: async (sources: SheetSource[], destination?: string) => {
       const start = generation;
       if (!(await host.developer())) return { ok: false, error: 'Developer mode is off' };
-      const queued = await q(() => enqueue(host, rowsFor(Object.keys(seen), seen, undefined, host.version, stored), destination));
+      const queued = await q(() => enqueue(host, rowsFor(sources, host.version), destination));
       if (queued === null || start !== generation) return { ok: false, error: 'Sheet connection changed' };
       const r = await flushNow(start);
       return { ok: !r.error, queued, ...r };

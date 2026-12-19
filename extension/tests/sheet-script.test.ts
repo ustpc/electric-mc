@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { HEADERS, SHEET_KEY, rowFor } from '../lib/sheetdb';
-import type { SeenManuscript } from '../lib/messages';
+import type { ManuscriptRecord } from '../lib/db';
 import { expect, it } from 'vitest';
 
 it('authenticates before locking, grows the grid, and only clears obsolete revision fields', () => {
@@ -27,6 +27,7 @@ it('authenticates before locking, grows the grid, and only clears obsolete revis
         getValue: () => cells[row - 1]?.[col - 1],
         setNumberFormat: () => ({ setValue: write }),
         clearContent: () => write(''),
+        setFontColor: () => undefined,
       };
     },
   };
@@ -61,6 +62,7 @@ it('authenticates before locking, grows the grid, and only clears obsolete revis
 it('writes a counted word count next to an ordinary row, and keeps the AI columns reserved', () => {
   const cells: string[][] = [];
   let maxRows = 1000;
+  const colors = new Map<string, string | null>();
   const sheet = {
     getLastRow: () => cells.length,
     getLastColumn: () => Math.max(1, ...cells.map((r) => r.length)),
@@ -78,6 +80,7 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
         setValue: write,
         setNumberFormat: () => ({ setValue: write }),
         clearContent: () => write(''),
+        setFontColor: (c: string | null) => void colors.set(`${row},${col}`, c),
       };
     },
     insertColumnsAfter: () => {},
@@ -93,11 +96,14 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   };
   const doPost = runInNewContext(readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8') + '\ndoPost', services) as
     (e: { postData: { contents: string } }) => { ok: boolean; added?: number; error?: string };
-  const post = (rows: Record<string, string>[]) =>
-    doPost({ postData: { contents: JSON.stringify({ token: 'synthetic-test-token', key: SHEET_KEY, columns: HEADERS, rows }) } });
-  const seen = (baseId: string): SeenManuscript => ({ baseId, latestId: baseId, site: 'testj', title: 'This is a test!', firstSeen: '2026-12-01T00:00:00Z', lastSeen: '2026-12-18T00:00:00Z', seenOn: ['manuscript'] });
-  const counted = rowFor(seen('TEST-26-01-1001'), { id: 'TEST-26-01-1001', fields: {}, words: 1234 }, '0.9.4');
-  const plain = rowFor(seen('TEST-26-01-1002'), undefined, '0.9.4');
+  const post = (rows: Record<string, string>[], color?: string) =>
+    doPost({ postData: { contents: JSON.stringify({ token: 'synthetic-test-token', key: SHEET_KEY, columns: HEADERS, rows, color }) } });
+  const rec = (baseId: string, words?: number): ManuscriptRecord => ({
+    site: 'testj', baseId, latestId: baseId, firstSeen: '2026-12-01T00:00:00Z', lastSeen: '2026-12-18T00:00:00Z',
+    versions: { [baseId]: { id: baseId, title: 'This is a test!', fieldsSeenAt: {}, ...(words ? { wordCount: { words, withReferences: words + 300, pages: 5, countedAt: 't', counter: '0.9.6' } } : {}) } },
+  });
+  const counted = rowFor({ rec: rec('TEST-26-01-1001', 1234), lastAction: { at: '2026-12-18T00:00:00Z', label: 'PDF downloaded (TEST-26-01-1001)' } }, '0.9.6');
+  const plain = rowFor({ rec: rec('TEST-26-01-1002') }, '0.9.6');
   expect(counted['Word count']).toBe('1234');
   const r = post([counted, plain]);
   expect(r.error ?? '').toBe('');
@@ -106,6 +112,9 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   const col = (h: string) => header.indexOf(h);
   const row = (id: string) => cells.find((r) => r[col('Manuscript ID')] === id)!;
   expect(row('TEST-26-01-1001')[col('Word count')]).toBe('1234');
+  expect(row('TEST-26-01-1001')[col('Words incl. references')]).toBe('1534');
+  expect(row('TEST-26-01-1001')[col('Pages')]).toBe('5');
+  expect(row('TEST-26-01-1001')[col('Last action')]).toBe('PDF downloaded (TEST-26-01-1001)');
   expect(row('TEST-26-01-1002')[col('Title')]).toBe('This is a test!');
   // The existing journal keeps its row, including a custom cell. Both rows
   // can then advance independently, even in a single mixed batch.
@@ -123,4 +132,31 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   expect(second[col('Title')]).toBe('Changed');
   expect(original[col('Title')]).toBe('Updated');
   expect(post([{ 'Manuscript ID': 'TEST-26-01-1003', Summary: 'Reserved' }]).ok).toBe(false);
+
+  // Two editors' browsers send the same manuscript: one row, updated, never
+  // duplicated. An older record only fills empty cells; a newer one wins.
+  const rows = () => cells.filter((r) => r[col('Manuscript ID')] === 'TEST-26-01-1004' && r[col('Journal')] === 'testj');
+  const base = { 'Manuscript ID': 'TEST-26-01-1004', Journal: 'testj', 'Latest version ID': 'TEST-26-01-1004' };
+  expect(post([{ ...base, Status: 'Under Review', 'Record modified': '2026-12-10T00:00:00Z', 'Updated by': 'E-MC A' }])).toMatchObject({ added: 1 });
+  expect(post([{ ...base, Status: 'Awaiting Reviews', Title: 'Known to B only', 'Record modified': '2026-12-05T00:00:00Z', 'Updated by': 'E-MC B' }])).toMatchObject({ added: 0, updated: 1 });
+  expect(rows()).toHaveLength(1);
+  expect(rows()[0]![col('Status')]).toBe('Under Review');
+  expect(rows()[0]![col('Title')]).toBe('Known to B only');
+  expect(rows()[0]![col('Record modified')]).toBe('2026-12-10T00:00:00Z');
+  expect(post([{ ...base, Status: 'Accept', 'Record modified': '2026-12-12T00:00:00Z', 'Updated by': 'E-MC B' }])).toMatchObject({ added: 0, updated: 1 });
+  expect(rows()).toHaveLength(1);
+  expect(rows()[0]![col('Status')]).toBe('Accept');
+  expect(rows()[0]![col('Updated by')]).toBe('E-MC B');
+  // A newer revision from an editor with an older record still replaces the old revision's details.
+  expect(post([{ ...base, 'Latest version ID': 'TEST-26-01-1004.R1', Status: 'New', 'Record modified': '2026-12-11T00:00:00Z' }])).toMatchObject({ updated: 1 });
+  expect(rows()[0]![col('Status')]).toBe('New');
+  expect(rows()).toHaveLength(1);
+
+  // Each editor's text color marks the cells that editor wrote; no color resets to the default.
+  const at = (h: string) => `${cells.indexOf(rows()[0]!) + 1},${col(h) + 1}`;
+  post([{ ...base, 'Latest version ID': 'TEST-26-01-1004.R1', Status: 'Minor Revision', 'Record modified': '2026-12-13T00:00:00Z' }], '#1a73e8');
+  expect(colors.get(at('Status'))).toBe('#1a73e8');
+  post([{ ...base, 'Latest version ID': 'TEST-26-01-1004.R1', Queue: 'Awaiting AE', 'Record modified': '2026-12-14T00:00:00Z' }], 'red; background: x');
+  expect(colors.get(at('Queue'))).toBeNull();
+  expect(colors.get(at('Status'))).toBe('#1a73e8');
 });

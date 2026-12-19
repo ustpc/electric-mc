@@ -11,7 +11,7 @@
 import { manuscriptKey } from './seen';
 import type { SeenManuscript } from './messages';
 import type { EicItem } from './recommend';
-import type { PageExtras } from './sheetdb';
+import type { SheetSource } from './sheetdb';
 
 export const DB_NAME = 'emc';
 const DB_VERSION = 1;
@@ -58,6 +58,12 @@ export interface ManuscriptRecord {
   latestId: string;
   firstSeen: string;
   lastSeen: string;
+  /**
+   * When the record's content last changed (ISO): a field value, a new
+   * version, or a kept event. Not touched by a page view that changes
+   * nothing. Records before 0.9.7 have none; read them as lastSeen.
+   */
+  mtime?: string;
   versions: Record<string, VersionRecord>;
 }
 
@@ -112,18 +118,27 @@ export function mergeObservation(prev: ManuscriptRecord | undefined, o: Observat
   const rec: ManuscriptRecord = prev
     ? { ...prev, versions: { ...prev.versions } }
     : { site, baseId: o.baseId, latestId: o.id, firstSeen: now, lastSeen: now, versions: {} };
+  let changed = !prev || !rec.versions[o.id];
   const v: VersionRecord = { ...(rec.versions[o.id] ?? { id: o.id, fieldsSeenAt: {} }) };
   v.fieldsSeenAt = { ...v.fieldsSeenAt };
   for (const [k, val] of Object.entries(o.fields)) {
     if (blank(val)) continue;
+    const was = (v as unknown as Record<string, unknown>)[k];
+    if (was !== val && JSON.stringify(was) !== JSON.stringify(val)) changed = true;
     (v as unknown as Record<string, unknown>)[k] = val;
     v.fieldsSeenAt[k] = now;
   }
+  if (changed) touch(rec, now);
   rec.versions[o.id] = v;
   if (revisionOf(o.id) > revisionOf(rec.latestId)) rec.latestId = o.id;
   if (now > rec.lastSeen) rec.lastSeen = now;
   if (now < rec.firstSeen) rec.firstSeen = now;
   return rec;
+}
+
+/** Mark the record's content as changed at `now`; an mtime never goes back. */
+export function touch(rec: ManuscriptRecord, now: string): void {
+  if (!rec.mtime || now > rec.mtime) rec.mtime = now;
 }
 
 /** Whether a new event should be kept, given the time of the last one of its kind for that version. */
@@ -206,6 +221,7 @@ export function importFrom(seen: Record<string, SeenManuscript>, eic: Record<str
     if (!rec) continue;
     rec.firstSeen = m.firstSeen;
     rec.lastSeen = m.lastSeen;
+    rec.mtime = m.lastSeen;
     records.push(rec);
     events.push({ site: rec.site, baseId: m.baseId, id: m.latestId, at: m.firstSeen, kind: 'imported', detail: { from: 'Seen', pages: m.seenOn.join(', ') } });
   }
@@ -317,6 +333,9 @@ export async function record(db: IDBDatabase, observations: Observation[], now =
     if (o.event && eventDue(o.event.kind, await lastEventAt(es, site, o.baseId, o.id, o.event.kind), now)) {
       es.add({ site, baseId: o.baseId, id: o.id, at: now, kind: o.event.kind, ...(o.event.detail ? { detail: o.event.detail } : {}) } satisfies EventRecord);
       kept++;
+      // A history entry is a change too: the PIF row's Last action may follow it.
+      touch(next, now);
+      ms.put(next);
     }
   }
   await finished;
@@ -422,7 +441,7 @@ export async function clearDb(db: IDBDatabase): Promise<void> {
 
 /** The audit page's plain-text copy of a record and its events. */
 export function auditText(rec: ManuscriptRecord, events: EventRecord[]): string {
-  const lines = [`Electric MC audit: ${rec.baseId}${rec.site ? ` (${rec.site})` : ''}`, `First seen ${rec.firstSeen}; last seen ${rec.lastSeen}`, ''];
+  const lines = [`Electric MC audit: ${rec.baseId}${rec.site ? ` (${rec.site})` : ''}`, `First seen ${rec.firstSeen}; last seen ${rec.lastSeen}; last changed ${rec.mtime ?? rec.lastSeen}`, ''];
   for (const v of Object.values(rec.versions).sort((a, b) => revisionOf(a.id) - revisionOf(b.id))) {
     lines.push(`== ${v.id}`);
     for (const [k, val] of Object.entries(v)) {
@@ -437,13 +456,42 @@ export function auditText(rec: ManuscriptRecord, events: EventRecord[]): string 
   return lines.join('\n');
 }
 
-/** Latest metadata and word count per journal and base ID, for PIF. */
-export function sheetExtras(recs: ManuscriptRecord[]): Record<string, PageExtras> {
-  const out: Record<string, PageExtras> = {};
-  for (const r of recs) {
-    const v = r.versions[r.latestId];
-    const counted = Object.values(r.versions).sort((a, b) => revisionOf(b.id) - revisionOf(a.id)).find((x) => x.wordCount);
-    out[manuscriptKey(r.site, r.baseId)] = { id: r.latestId, type: v?.type, submitted: v?.submitted, authors: v?.authors, fields: {}, abstract: v?.abstract, keywords: v?.keywords, words: counted?.wordCount?.words };
+/** The kinds of event the PIF Sheet's "Last action" column reports; page views and list sightings are not actions. */
+export const ACTION_KINDS: readonly EventKind[] = ['recommended', 'decided', 'note', 'downloaded'];
+
+/** "Last action" text for an event: what happened, and to which version. */
+export function actionLabel(e: EventRecord): string {
+  const choice = typeof e.detail?.choice === 'string' && e.detail.choice ? `: ${e.detail.choice}` : '';
+  const what = e.kind === 'recommended' ? `Recommendation sent${choice}`
+    : e.kind === 'decided' ? `Decision sent${choice}`
+    : e.kind === 'note' ? 'Note saved'
+    : e.kind === 'downloaded' ? 'PDF downloaded'
+    : e.kind;
+  return `${what} (${e.id})`;
+}
+
+/** The newest action event of a manuscript, looking back over its most recent events. */
+async function lastAction(db: IDBDatabase, site: string, baseId: string): Promise<EventRecord | undefined> {
+  return new Promise((ok, fail) => {
+    const r = db.transaction(EVENTS).objectStore(EVENTS).index('byManuscript').openCursor(range(site, baseId), 'prev');
+    let n = 0;
+    r.onerror = () => fail(r.error ?? new Error('IndexedDB request failed'));
+    r.onsuccess = () => {
+      const c = r.result;
+      if (!c || n++ > 500) return ok(undefined);
+      const e = c.value as EventRecord;
+      if (ACTION_KINDS.includes(e.kind)) return ok(e);
+      c.continue();
+    };
+  });
+}
+
+/** What the PIF Sheet rows are built from (lib/sheetdb.ts rowFor): each record and its latest action. */
+export async function sheetSources(db: IDBDatabase, recs: ManuscriptRecord[]): Promise<SheetSource[]> {
+  const out: SheetSource[] = [];
+  for (const rec of recs) {
+    const e = await lastAction(db, rec.site, rec.baseId);
+    out.push(e ? { rec, lastAction: { at: e.at, label: actionLabel(e) } } : { rec });
   }
   return out;
 }

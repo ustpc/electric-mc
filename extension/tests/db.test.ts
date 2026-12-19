@@ -6,7 +6,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import {
   addEvents, allManuscripts, auditText, clearDb, eventDue, eventsFor, getManuscript, importFrom, importRecords, mergeObservation, once, openDb, prune,
-  record, resolveManuscript, sheetExtras, summariesFor, summarize, summaryText,
+  actionLabel, record, resolveManuscript, sheetSources, summariesFor, summarize, summaryText,
 } from '../lib/db';
 import type { SeenManuscript } from '../lib/messages';
 import type { EicItem } from '../lib/recommend';
@@ -119,10 +119,13 @@ describe('two journals with the same ID', () => {
       expect((await eventsFor(db, 'onej', ID)).map((e) => e.kind)).toEqual(['viewed']);
       expect((await eventsFor(db, 'twoj', ID)).map((e) => e.kind)).toEqual(['viewed']);
       // PIF rows take only the row's own journal.
-      const recs = await allManuscripts(db);
-      expect(sheetExtras(recs)[manuscriptKey('twoj', ID)]).toMatchObject({ authors: 'Sam Two', abstract: 'Abstract of twoj' });
-      expect(sheetExtras(recs)[manuscriptKey('onej', ID)]).toMatchObject({ authors: 'Pat One', abstract: 'Abstract of onej' });
-      expect(sheetExtras(recs)[manuscriptKey('otherj', ID)]).toBeUndefined();
+      const sources = await sheetSources(db, await allManuscripts(db));
+      const of = (site: string) => sources.find((s) => manuscriptKey(s.rec.site, s.rec.baseId) === manuscriptKey(site, ID));
+      expect(of('twoj')?.rec.versions[ID]).toMatchObject({ authors: 'Sam Two', abstract: 'Abstract of twoj' });
+      expect(of('onej')?.rec.versions[ID]).toMatchObject({ authors: 'Pat One', abstract: 'Abstract of onej' });
+      expect(of('otherj')).toBeUndefined();
+      // The siteless note is neither journal's last action.
+      expect(of('onej')?.lastAction).toBeUndefined();
     });
   }
 
@@ -132,5 +135,60 @@ describe('two journals with the same ID', () => {
     await record(db, [{ site: null, baseId: ID, id: ID, fields: {}, event: { kind: 'note' } }], T1);
     expect((await eventsFor(db, 'onej', ID)).map((e) => e.kind)).toEqual(['viewed', 'note']);
     expect((await resolveManuscript(db, ID, null)).rec?.site).toBe('onej');
+  });
+});
+
+describe('PIF sheet sources', () => {
+  it('reports the newest recommendation, decision, note or download as the last action', async () => {
+    const db = await fresh();
+    const ID = 'TEST-26-01-9300';
+    const at = (kind: 'viewed' | 'listed' | 'note' | 'recommended' | 'downloaded' | 'word-count', when: string, detail?: Record<string, string>) =>
+      record(db, [{ site: 'testj', baseId: ID, id: `${ID}.R1`, fields: {}, event: { kind, detail } }], when);
+    await at('viewed', T0);
+    expect((await sheetSources(db, await allManuscripts(db)))[0]!.lastAction).toBeUndefined();
+    await at('recommended', T1, { choice: 'Minor Revision' });
+    await at('listed', T2);
+    await at('word-count', T2);
+    const [src] = await sheetSources(db, await allManuscripts(db));
+    expect(src!.lastAction).toEqual({ at: T1, label: `Recommendation sent: Minor Revision (${ID}.R1)` });
+    await at('downloaded', '2026-12-03T09:00:00.000Z');
+    expect((await sheetSources(db, await allManuscripts(db)))[0]!.lastAction?.label).toBe(`PDF downloaded (${ID}.R1)`);
+  });
+
+  it('labels each action kind', () => {
+    const e = { site: 's', baseId: 'TEST-26-01-9301', id: 'TEST-26-01-9301', at: T0 };
+    expect(actionLabel({ ...e, kind: 'decided', detail: { choice: 'Accept' } })).toBe('Decision sent: Accept (TEST-26-01-9301)');
+    expect(actionLabel({ ...e, kind: 'note' })).toBe('Note saved (TEST-26-01-9301)');
+    expect(actionLabel({ ...e, kind: 'recommended' })).toBe('Recommendation sent (TEST-26-01-9301)');
+  });
+});
+
+describe('record mtime', () => {
+  const ID = 'TEST-26-01-9310';
+  const obs = (fields: Record<string, unknown>, kind?: 'viewed' | 'note') =>
+    ({ site: 'testj', baseId: ID, id: ID, fields, ...(kind ? { event: { kind } } : {}) });
+
+  it('moves only when the content changes or an event is kept', async () => {
+    const db = await fresh();
+    const mtime = async () => (await getManuscript(db, 'testj', ID))!.mtime;
+    await record(db, [obs({ title: 'A Synthetic Title' }, 'viewed')], T0);
+    expect(await mtime()).toBe(T0);
+    // Same values, and a view inside the rate limit: nothing changed.
+    await record(db, [obs({ title: 'A Synthetic Title' }, 'viewed')], T1);
+    expect(await mtime()).toBe(T0);
+    expect((await getManuscript(db, 'testj', ID))!.lastSeen).toBe(T1);
+    await record(db, [obs({ status: 'Under Review' })], T2);
+    expect(await mtime()).toBe(T2);
+    const T3 = '2026-12-03T08:00:00.000Z';
+    await record(db, [obs({}, 'note')], T3);
+    expect(await mtime()).toBe(T3);
+    const T4 = '2026-12-04T08:00:00.000Z';
+    await record(db, [obs({ wordCount: { words: 900, countedAt: T4, counter: 't' } })], T4);
+    expect(await mtime()).toBe(T4);
+  });
+
+  it('imports Seen entries with their last sighting as mtime', () => {
+    const seen: Record<string, SeenManuscript> = { [ID]: { baseId: ID, latestId: ID, site: 'testj', firstSeen: T0, lastSeen: T1, seenOn: [] } };
+    expect(importFrom(seen, {}).records[0]!.mtime).toBe(T1);
   });
 });
