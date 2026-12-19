@@ -79,6 +79,13 @@ following that file's rules (MC's structure only, never real data).
 Every privacy-relevant design decision is recorded in
 `doc/Privacy Policy.md`.
 
+## ACM publication policies
+
+[POLICY.md](POLICY.md) lists the ACM publication policies that apply to
+Electric MC and what E-MC does under each. Check any feature that touches
+submission data against it, say so in the pull request, and update it in the
+same pull request when an answer changes.
+
 ## Checks before every commit
 
 Run `make install-hooks` once per checkout: the pre-commit and commit-msg

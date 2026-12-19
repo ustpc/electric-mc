@@ -274,8 +274,9 @@ queues the row as well as a page visit. Only the database record of the
 row's own journal is used. Other history entries and earlier versions'
 details other than their AE and dates stay in the browser. This is submission data: it lands in that Google Sheet,
 under your Google account and your organization's Google Workspace terms, and
-anyone you share the Sheet with can read it. Choose the Sheet's sharing
-accordingly. Nothing is sent until you press **Allow Google Apps Script**
+anyone you share the Sheet with can read it. Keep it in a shared-drive
+folder whose access is granted only through a Google Group the EIC approves,
+never by link or to a whole organization (see POLICY.md). Nothing is sent until you press **Allow Google Apps Script**
 (Chrome asks for access to script.google.com and
 script.googleusercontent.com, an optional permission in test builds only) and
 save a web app address. The request carries your Google cookies for those two
@@ -507,6 +508,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-19 | Added POLICY.md (0.9.9), which checks E-MC against ACM's publication policies. The PIF Sheet's script keeps the time and counts of its last write (no row contents) in its own script properties for its setup sidebar. PIF access is through an EIC-approved Google Group on a shared drive, never by link or organization-wide. |
 | 2026-12-19 | The PIF tab can set a text color for the cells this browser writes (0.9.8); the color is sent with each batch. It identifies the browser to anyone who can read the Sheet, which is its purpose. |
 | 2026-12-19 | Each manuscript database record keeps when its content last changed (0.9.7), sent to the PIF Sheet as Record modified. The PIF tab can switch sending off; rows then stay queued in the browser. The sync is one-way: nothing is read back from the Sheet. |
 | 2026-12-19 | PIF rows are built from the local manuscript database alone (0.9.6) and add the words with references, page count, and the latest recorded action (recommendation or decision with its choice, note saved, PDF downloaded) with its time. Page views and other history stay in the browser. A new word count, note or download now also queues the row. |

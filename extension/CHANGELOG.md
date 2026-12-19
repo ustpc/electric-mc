@@ -2,6 +2,12 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.9 (2026-12-19)
+
+- New [POLICY.md](https://github.com/ustpc/electric-mc/blob/main/POLICY.md): the ACM publication policies that bear on Electric MC (peer review confidentiality and AI use, conflicts of interest, editors' duties, plagiarism, investigations, authorship) and, for each, what E-MC does or doesn't do.
+- PIF Sheet script: an **Electric MC** menu in the Sheet with a **Set up and status** sidebar. It makes or shows the token, shows the web app URL once deployed, and shows how many manuscripts the Sheet holds and when E-MC last wrote (time and counts only). Pasting Code.gs by hand and setting TOKEN by hand still work.
+- PIF documentation: access goes through a Google Group the EIC approves, on a shared-drive folder; never by link or to a whole organization. The web app's "Who has access: Anyone" is explained as who may call the script, not who may read the Sheet.
+
 ## 0.9.8 (2026-12-19)
 
 - PIF tab: **My text color in the Sheet**. The cells this browser writes get that text color, so editors sharing a Sheet can tell who updated what. **Use default** goes back to the Sheet's default; a browser without a color resets the cells it writes to the default. The color applies to cells written from then on.

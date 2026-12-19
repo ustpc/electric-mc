@@ -32,7 +32,7 @@ it('authenticates before locking, grows the grid, and only clears obsolete revis
     },
   };
   const services = {
-    PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'synthetic-test-token' }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'synthetic-test-token', setProperty: () => undefined }) },
     LockService: { getScriptLock: () => { locks++; return { waitLock() {}, hasLock: () => true, releaseLock() {} }; } },
     SpreadsheetApp: { flush() {}, getActiveSpreadsheet: () => ({ getSheetByName: () => sheet, getUrl: () => 'test' }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (text: string) => ({ setMimeType: () => JSON.parse(text) }) },
@@ -89,7 +89,7 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
     setFrozenColumns: () => {},
   };
   const services = {
-    PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'synthetic-test-token' }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'synthetic-test-token', setProperty: () => undefined }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() {} }) },
     SpreadsheetApp: { flush() {}, getActiveSpreadsheet: () => ({ getSheetByName: () => sheet, getUrl: () => 'test' }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (text: string) => ({ setMimeType: () => JSON.parse(text) }) },
@@ -159,4 +159,36 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   post([{ ...base, 'Latest version ID': 'TEST-26-01-1004.R1', Queue: 'Awaiting AE', 'Record modified': '2026-12-14T00:00:00Z' }], 'red; background: x');
   expect(colors.get(at('Queue'))).toBeNull();
   expect(colors.get(at('Status'))).toBe('#1a73e8');
+});
+
+it('adds an Electric MC menu whose sidebar makes tokens and shows counts, never row contents', () => {
+  const props = new Map<string, string>();
+  const menu: string[] = [];
+  let sidebar = "";
+  const services = {
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => props.get(k) ?? null, setProperty: (k: string, v: string) => void props.set(k, v) }) },
+    Utilities: { getUuid: () => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' },
+    ScriptApp: { getService: () => ({ getUrl: () => null }) },
+    HtmlService: { createHtmlOutput: (h: string) => ({ setTitle: () => (sidebar = h) }) },
+    SpreadsheetApp: {
+      getUi: () => {
+        const m = { createMenu: (t: string) => (menu.push(t), m), addItem: (t: string) => (menu.push(t), m), addToUi: () => undefined, showSidebar: () => undefined };
+        return m;
+      },
+      getActiveSpreadsheet: () => ({ getSheetByName: () => ({ getLastRow: () => 4 }) }),
+    },
+  };
+  const api = runInNewContext(readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8') + '\n({ onOpen, showSetup, setupStatus, newToken, revealToken })', services) as
+    Record<string, () => unknown>;
+  api.onOpen!();
+  expect(menu).toEqual(['Electric MC', 'Set up and status']);
+  api.showSetup!();
+  expect(sidebar).toContain('Electric MC');
+  // Values reach the page only through textContent.
+  expect(sidebar).not.toMatch(/innerHTML/);
+  expect(api.setupStatus!()).toEqual({ hasToken: false, webAppUrl: null, rows: 3, lastWrite: null });
+  const token = api.newToken!() as string;
+  expect(token).toMatch(/^[a-e]{64}$/);
+  expect(api.revealToken!()).toBe(token);
+  expect((api.setupStatus!() as { hasToken: boolean }).hasToken).toBe(true);
 });

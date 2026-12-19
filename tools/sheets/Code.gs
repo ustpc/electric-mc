@@ -1,6 +1,8 @@
 // Electric MC Publication In-Flight (PIF) manuscript database: the Apps Script web app that E-MC writes to.
-// Paste this into Extensions → Apps Script of the Google Sheet, set the
-// TOKEN script property, and deploy as a web app (see README.md here).
+// Paste this into Extensions → Apps Script of the Google Sheet and save.
+// Reload the Sheet: an "Electric MC" menu appears. Its "Set up and status"
+// sidebar makes the token and walks through deploying the web app
+// (see README.md here). The TOKEN script property can also be set by hand.
 //
 // E-MC POSTs {token, key, columns, rows}. Each row is header → value; the
 // row whose Journal and Manuscript ID match is updated, or a new row is
@@ -105,6 +107,8 @@ function doPost(e) {
       });
     });
     SpreadsheetApp.flush();
+    // Counts and time only, for the Electric MC sidebar: never row contents.
+    PropertiesService.getScriptProperties().setProperty('LAST_WRITE', JSON.stringify({ at: new Date().toISOString(), added: added, updated: updated }));
     return reply({ ok: true, key: SHEET_KEY, added: added, updated: updated, columns: MANAGED_HEADERS, sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl() });
   } catch (err) {
     return reply({ ok: false, error: String(err) });
@@ -155,3 +159,77 @@ function literal(v) {
 function reply(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
+
+// ---- The Electric MC menu and sidebar (in the Sheet; nothing here is sent anywhere) ----
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('Electric MC')
+    .addItem('Set up and status', 'showSetup')
+    .addToUi();
+}
+
+function showSetup() {
+  var html = HtmlService.createHtmlOutput(SETUP_HTML).setTitle('Electric MC');
+  SpreadsheetApp.getUi().showSidebar(html);
+}
+
+/** What the sidebar shows. The token itself only on request (revealToken). */
+function setupStatus() {
+  var props = PropertiesService.getScriptProperties();
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  var url = null;
+  try { url = ScriptApp.getService().getUrl(); } catch (err) { url = null; }
+  return {
+    hasToken: !!props.getProperty('TOKEN'),
+    webAppUrl: url,
+    rows: sheet ? Math.max(sheet.getLastRow() - 1, 0) : 0,
+    lastWrite: props.getProperty('LAST_WRITE'),
+  };
+}
+
+function revealToken() {
+  return PropertiesService.getScriptProperties().getProperty('TOKEN') || '';
+}
+
+/** A new random token. Every browser using the old one stops being able to write until it gets the new one. */
+function newToken() {
+  var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  PropertiesService.getScriptProperties().setProperty('TOKEN', token);
+  return token;
+}
+
+var SETUP_HTML = [
+  '<!DOCTYPE html><html><head><base target="_top"><style>',
+  'body{font:13px/1.45 Arial,sans-serif;margin:12px;color:#202124}h2{font-size:15px;margin:0 0 8px}',
+  'ol{padding-left:18px}li{margin-bottom:8px}code,.box{font:12px monospace;background:#f1f3f4;padding:2px 4px;word-break:break-all}',
+  '.box{display:block;padding:6px;margin:4px 0}.ok{color:#188038}.no{color:#d93025}button{margin:4px 4px 0 0}.muted{color:#5f6368}',
+  '</style></head><body>',
+  '<h2>Electric MC: Publication In-Flight</h2>',
+  '<p class="muted">This Sheet holds confidential peer-review material. Share it only through the Google Group your EIC approved.</p>',
+  '<ol>',
+  '<li><b>Token</b>: <span id="tok"></span><br><button id="mk">Make a new token</button><button id="show">Show token</button><span id="tokv" class="box" hidden></span></li>',
+  '<li><b>Deploy the web app</b> (once): in Extensions → Apps Script choose Deploy → New deployment → Web app. Execute as: Me. Who has access: Anyone. The token keeps others from writing, and the web app never returns Sheet contents.<br>Web app URL: <span id="url"></span></li>',
+  '<li><b>In each editor\'s Electric MC</b> (side panel → PIF tab): paste the web app URL and the token, press Save, Allow Google Apps Script, then Test.</li>',
+  '</ol>',
+  '<p>Rows in Manuscripts: <span id="rows"></span><br>Last write: <span id="last"></span></p>',
+  '<button id="refresh">Refresh</button>',
+  '<script>',
+  'function $(id){return document.getElementById(id);}',
+  'function show(s){',
+  '  $("tok").textContent=s.hasToken?"set":"not set yet";$("tok").className=s.hasToken?"ok":"no";',
+  '  $("url").textContent=s.webAppUrl||"not deployed yet";$("url").className=s.webAppUrl?"box":"no";',
+  '  $("rows").textContent=String(s.rows);',
+  '  var w=s.lastWrite?JSON.parse(s.lastWrite):null;',
+  '  $("last").textContent=w?(w.at+" ("+w.added+" added, "+w.updated+" updated)"):"none yet";',
+  '}',
+  'function load(){google.script.run.withSuccessHandler(show).setupStatus();}',
+  '$("refresh").addEventListener("click",load);',
+  '$("show").addEventListener("click",function(){google.script.run.withSuccessHandler(function(t){$("tokv").hidden=false;$("tokv").textContent=t||"(none)";}).revealToken();});',
+  '$("mk").addEventListener("click",function(){',
+  '  if(!confirm("Make a new token? Every editor will need the new one before their browser can write again."))return;',
+  '  google.script.run.withSuccessHandler(function(t){$("tokv").hidden=false;$("tokv").textContent=t;load();}).newToken();',
+  '});',
+  'load();',
+  '</script></body></html>',
+].join('\n');

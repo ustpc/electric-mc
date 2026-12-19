@@ -8,24 +8,34 @@ project or OAuth client is needed, and E-MC never holds Google credentials.
 
 ## Set up (once)
 
-1. Create a Google Sheet in your ACM Google account.
+Read [POLICY.md](../../POLICY.md) first: the Sheet holds confidential
+peer-review material. Set it up only with the EIC's agreement.
+
+1. Create a Google Sheet in a shared-drive folder of your organization's
+   Google Workspace whose access is granted only through a Google Group the
+   EIC approves. Never share it by link or with the whole organization.
 2. **Extensions → Apps Script**. Replace the editor's contents with
    [Code.gs](Code.gs) and save.
-3. **Project Settings → Script Properties → Add script property**: name
-   `TOKEN`, value a long random string (for example the output of
-   `openssl rand -hex 24`). Keep it; E-MC needs it.
+3. Reload the Sheet and choose **Electric MC → Set up and status**
+   (authorize the script when asked). Press **Make a new token**. (Or by
+   hand: **Project Settings → Script Properties → Add script property**,
+   `TOKEN`, a long random value such as `openssl rand -hex 24`.)
 4. **Deploy → New deployment → Web app**.
    - Execute as: **Me**.
-   - Who has access: **Anyone** (the token is what keeps others out). If
-     ACM only offers "Anyone within ACM", choose that, and make sure the
-     ACM account is the *first* Google account signed in to Chrome, or
-     Google answers with a sign-in page.
-   - Authorize the script when asked.
-5. Copy the web app URL (ends in `/exec`).
+   - Who has access: **Anyone**. This is who may *call* the script, not who
+     may read the Sheet: the script needs the token to write and never
+     returns Sheet contents. Editors' Chrome profiles use different Google
+     accounts, so narrower settings turn some away with a sign-in page.
+5. Reopen **Electric MC → Set up and status** for the web app URL (ends in
+   `/exec`) and the token (**Show token**).
 6. In E-MC's side panel (developer mode), open the **PIF** tab (called **Dashboards** before 0.9.0), paste the URL
    and the token, press **Save**, then **Allow Google Apps Script**, then
    **Test**. Then **Send all manuscripts** fills the Sheet from E-MC's
    manuscript database.
+
+The sidebar (0.9.9) shows whether a token is set, the web app URL, how many
+manuscript rows the Sheet has and when E-MC last wrote (time and counts
+only). The script uses LockService so two editors' batches never interleave.
 
 E-MC creates a `Manuscripts` sheet with the headers on the first write.
 It adds rows for new manuscripts. When a newer revision arrives,
