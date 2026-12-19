@@ -19,6 +19,9 @@ vi.mock('wxt/utils/define-background', () => ({ defineBackground: (main: () => v
 let env: ReturnType<typeof fakeChrome>;
 
 async function boot(permissions: string[] = [], optionalHosts: string[] = []) {
+  // Let the previous boot's background work (database writes, Sheet queueing)
+  // finish against its own fake chrome, not this one.
+  if (env) await new Promise((r) => setTimeout(r, 25));
   vi.resetModules();
   // A fresh database for each boot.
   vi.stubGlobal('indexedDB', new IDBFactory());
@@ -174,8 +177,13 @@ describe('background linkage', () => {
     await until(() => !!local().sheetPending?.[manuscriptKey(result.site, result.manuscript!.baseId)]);
     expect(local().sheetPending[manuscriptKey(result.site, result.manuscript!.baseId)]).toMatchObject({ 'Manuscript ID': result.manuscript!.baseId });
     await send({ type: 'version-info', baseId: 'XYZJ-26-09-9011', id: 'XYZJ-26-09-9011', info: { id: 'XYZJ-26-09-9011', responded: '01-Jan-2026' }, source: 'page' });
-    await until(() => !!local().sheetPending?.['XYZJ-26-09-9011']);
+    await until(() => !!local().sheetPending?.['XYZJ-26-09-9011']?.['Date of latest decision']);
     expect(local().sheetPending['XYZJ-26-09-9011']).toMatchObject({ 'Date of latest decision': '01-Jan-2026' });
+    // A PDF word count changes no page, yet the row follows the database.
+    const key = manuscriptKey(result.site, result.manuscript!.baseId);
+    await send({ type: 'word-count', id: result.manuscript!.id, words: 1500, withReferences: 1800, pages: 6 }, 7, 'https://mc.manuscriptcentral.com/cacm/synthetic.pdf');
+    await until(() => local().sheetPending?.[key]?.['Word count'] === '1500');
+    expect(local().sheetPending[key]).toMatchObject({ 'Words incl. references': '1800', Pages: '6' });
     // The fake chrome grants no optional permission, so nothing is sent.
     expect(await send({ type: 'sheet-test' })).toMatchObject({ ok: false, error: expect.stringMatching(/not allowed/) });
     expect(await send({ type: 'sheet-send-all' })).toMatchObject({ ok: false, queued: 2, sent: 0 });

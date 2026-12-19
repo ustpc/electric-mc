@@ -2,6 +2,12 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.6 (2026-12-19)
+
+- PIF Sheet rows are now built from the manuscript database alone, not from Seen plus the current page. A new PDF word count, a saved note or a download now updates the manuscript's row too, without another MC page visit. **Send all manuscripts** (renamed from Send all Seen manuscripts) sends every manuscript in the database.
+- Four new PIF columns: **Words incl. references** and **Pages** from the counted PDF, and **Last action** and **Last action date**: the latest recommendation or decision sent (with its choice), note saved or PDF downloaded. Page views don't count.
+- PIF users need to paste the current `tools/sheets/Code.gs` and redeploy a new version; until then the PIF tab says so and rows wait in the browser.
+
 ## 0.9.5 (2026-12-18)
 
 - Seen and the PIF Sheet now keep separate rows when two journals use the same manuscript ID. Seen shows the journal and checks it before opening the manuscript. Earlier editor assignments follow the journal too.

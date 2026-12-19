@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { HEADERS, SHEET_KEY, rowFor } from '../lib/sheetdb';
-import type { SeenManuscript } from '../lib/messages';
+import type { ManuscriptRecord } from '../lib/db';
 import { expect, it } from 'vitest';
 
 it('authenticates before locking, grows the grid, and only clears obsolete revision fields', () => {
@@ -95,9 +95,12 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
     (e: { postData: { contents: string } }) => { ok: boolean; added?: number; error?: string };
   const post = (rows: Record<string, string>[]) =>
     doPost({ postData: { contents: JSON.stringify({ token: 'synthetic-test-token', key: SHEET_KEY, columns: HEADERS, rows }) } });
-  const seen = (baseId: string): SeenManuscript => ({ baseId, latestId: baseId, site: 'testj', title: 'This is a test!', firstSeen: '2026-12-01T00:00:00Z', lastSeen: '2026-12-18T00:00:00Z', seenOn: ['manuscript'] });
-  const counted = rowFor(seen('TEST-26-01-1001'), { id: 'TEST-26-01-1001', fields: {}, words: 1234 }, '0.9.4');
-  const plain = rowFor(seen('TEST-26-01-1002'), undefined, '0.9.4');
+  const rec = (baseId: string, words?: number): ManuscriptRecord => ({
+    site: 'testj', baseId, latestId: baseId, firstSeen: '2026-12-01T00:00:00Z', lastSeen: '2026-12-18T00:00:00Z',
+    versions: { [baseId]: { id: baseId, title: 'This is a test!', fieldsSeenAt: {}, ...(words ? { wordCount: { words, withReferences: words + 300, pages: 5, countedAt: 't', counter: '0.9.6' } } : {}) } },
+  });
+  const counted = rowFor({ rec: rec('TEST-26-01-1001', 1234), lastAction: { at: '2026-12-18T00:00:00Z', label: 'PDF downloaded (TEST-26-01-1001)' } }, '0.9.6');
+  const plain = rowFor({ rec: rec('TEST-26-01-1002') }, '0.9.6');
   expect(counted['Word count']).toBe('1234');
   const r = post([counted, plain]);
   expect(r.error ?? '').toBe('');
@@ -106,6 +109,9 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   const col = (h: string) => header.indexOf(h);
   const row = (id: string) => cells.find((r) => r[col('Manuscript ID')] === id)!;
   expect(row('TEST-26-01-1001')[col('Word count')]).toBe('1234');
+  expect(row('TEST-26-01-1001')[col('Words incl. references')]).toBe('1534');
+  expect(row('TEST-26-01-1001')[col('Pages')]).toBe('5');
+  expect(row('TEST-26-01-1001')[col('Last action')]).toBe('PDF downloaded (TEST-26-01-1001)');
   expect(row('TEST-26-01-1002')[col('Title')]).toBe('This is a test!');
   // The existing journal keeps its row, including a custom cell. Both rows
   // can then advance independently, even in a single mixed batch.

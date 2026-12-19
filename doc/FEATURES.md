@@ -203,8 +203,12 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   user-defined columns are preserved. Turning developer mode off holds
   pending rows on the device and stops further sends. Build views on other sheets with
   `QUERY()`. Columns that need AI (summary, topics, suggested section) stay
-  empty until AI use is approved. Word count comes from the PDFs E-MC has
-  counted. From 0.9.5, update and redeploy the Sheet's Apps Script to send
+  empty until AI use is approved. Word count, words with references and
+  pages come from the PDFs E-MC has counted; Last action and its date show
+  the latest recommendation, decision, note or PDF download E-MC recorded.
+  Since 0.9.6 each row is built from the manuscript database alone and is
+  resent whenever the database learns something new about the manuscript.
+  Several editors can send to one shared Sheet, with the EIC's agreement. From 0.9.5, update and redeploy the Sheet's Apps Script to send
   rows. Older scripts can overwrite another journal's row, so E-MC keeps
   pending rows until the script supports both keys.
 

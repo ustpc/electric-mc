@@ -1,7 +1,7 @@
 // The side panel's Publication In-Flight (PIF) tab (developer mode, 0.0.138; renamed from Dashboards in 0.9.0): the manuscript
 // database Google Sheet. Where to send rows (the Apps Script web app URL and
 // its token), Chrome's permission to reach it, a connection test, sending
-// every Seen manuscript, and the column list with the AI-only columns marked.
+// every manuscript in the database, and the column list with the AI-only columns marked.
 // Rows are sent by the background (lib/sheetsync.ts).
 
 import { useEffect, useState } from 'preact/hooks';
@@ -125,8 +125,8 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
           <button class="act" disabled={!configured || !allowed || busy} onClick={() => void run('sheet-test')}>
             Test
           </button>
-          <button class="act" disabled={!configured || !allowed || busy} onClick={() => void run('sheet-send-all')} title="Queue a row for every manuscript in the Seen list and send them">
-            Send all Seen manuscripts
+          <button class="act" disabled={!configured || !allowed || busy} onClick={() => void run('sheet-send-all')} title="Queue a row for every manuscript in the manuscript database and send them">
+            Send all manuscripts
           </button>
         </p>
         <p class="muted">

@@ -15,8 +15,9 @@ var SHEET_KEY = 'Journal + Manuscript ID';
 var MANAGED_HEADERS = [
   KEY_HEADER, 'Latest version ID', 'Revision count', 'Journal', 'Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords',
   'Status', 'Queue', 'Date first submitted', 'Date latest version submitted', 'Latest decision', 'Date of latest decision',
-  'Date accepted', 'Handling AE', 'AEs by version', 'Co-chair', 'Reviewers', 'Word count', 'Summary', 'Topics',
-  'Suggested section', 'First seen by E-MC', 'Last seen by E-MC', 'Updated by',
+  'Date accepted', 'Handling AE', 'AEs by version', 'Co-chair', 'Reviewers', 'Word count', 'Words incl. references',
+  'Pages', 'Last action', 'Last action date', 'Summary', 'Topics', 'Suggested section', 'First seen by E-MC',
+  'Last seen by E-MC', 'Updated by',
 ];
 // AI columns stay empty until AI use on submissions is approved. "Word count"
 // was reserved here too before 0.9.3; E-MC now sends it from its PDF counts.

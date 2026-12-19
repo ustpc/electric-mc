@@ -24,15 +24,22 @@ project or OAuth client is needed, and E-MC never holds Google credentials.
 5. Copy the web app URL (ends in `/exec`).
 6. In E-MC's side panel (developer mode), open the **PIF** tab (called **Dashboards** before 0.9.0), paste the URL
    and the token, press **Save**, then **Allow Google Apps Script**, then
-   **Test**. Then **Send all Seen manuscripts** fills the Sheet from what
-   E-MC has seen so far.
+   **Test**. Then **Send all manuscripts** fills the Sheet from E-MC's
+   manuscript database.
 
 E-MC creates a `Manuscripts` sheet with the headers on the first write.
 It adds rows for new manuscripts. When a newer revision arrives,
 its details replace the older revision’s details. Missing revision fields stay
 empty until E-MC sees them for that revision.
 The script chooses the manuscript key and column names. It writes only E-MC’s collected fields and preserves custom columns and the reserved AI columns. Since 0.9.3 E-MC also fills **Word count** from the PDFs it has counted (the body only, latest counted version); a count typed into the Sheet stays until E-MC has counted that manuscript, then E-MC’s count replaces it. Build views on other
-sheets with `QUERY()` or `FILTER()` over `Manuscripts!A:Z`.
+sheets with `QUERY()` or `FILTER()` over `Manuscripts!A:AE`.
+
+Since 0.9.6 every row is built from the manuscript database in the browser
+(lib/db.ts) alone, and four columns were added: **Words incl. references**,
+**Pages**, **Last action** and **Last action date** (the latest
+recommendation, decision, note or PDF download E-MC recorded). Paste the
+current Code.gs and redeploy a new version; until then the PIF tab asks for
+it and rows wait in the browser.
 
 ## After changing Code.gs
 
@@ -40,7 +47,7 @@ sheets with `QUERY()` or `FILTER()` over `Manuscripts!A:Z`.
 URL serves the new code.
 
 **Updating to 0.9.5.** Paste the current [Code.gs](Code.gs) and redeploy
-using the steps above. Press **Test**, then **Send all Seen manuscripts**.
+using the steps above. Press **Test**, then **Send all manuscripts**.
 Older scripts match by ID alone, so the extension keeps pending rows until
 the script acknowledges both keys. There is no need to rename columns or
 reformat IDs. An existing row with a blank Journal stays separate from
@@ -49,8 +56,9 @@ version already overwrote.
 
 ## What is written
 
-Only what E-MC reads from the MC pages you open and the word counts of PDFs
-it has counted, from the manuscript database in your browser (see the PIF tab
+Only what the manuscript database in your browser holds: what E-MC read from
+the MC pages you opened, the word counts of PDFs it counted and the latest
+action it recorded (see the PIF tab
 for the column list). The AI columns (Summary, Topics, Suggested section) stay
 empty until the use of AI on submissions is approved. See "Publication
 In-Flight (PIF) Sheet" in doc/Privacy Policy.md.

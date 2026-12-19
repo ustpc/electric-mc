@@ -11,7 +11,7 @@
 import { manuscriptKey } from './seen';
 import type { SeenManuscript } from './messages';
 import type { EicItem } from './recommend';
-import type { PageExtras } from './sheetdb';
+import type { SheetSource } from './sheetdb';
 
 export const DB_NAME = 'emc';
 const DB_VERSION = 1;
@@ -437,13 +437,42 @@ export function auditText(rec: ManuscriptRecord, events: EventRecord[]): string 
   return lines.join('\n');
 }
 
-/** Latest metadata and word count per journal and base ID, for PIF. */
-export function sheetExtras(recs: ManuscriptRecord[]): Record<string, PageExtras> {
-  const out: Record<string, PageExtras> = {};
-  for (const r of recs) {
-    const v = r.versions[r.latestId];
-    const counted = Object.values(r.versions).sort((a, b) => revisionOf(b.id) - revisionOf(a.id)).find((x) => x.wordCount);
-    out[manuscriptKey(r.site, r.baseId)] = { id: r.latestId, type: v?.type, submitted: v?.submitted, authors: v?.authors, fields: {}, abstract: v?.abstract, keywords: v?.keywords, words: counted?.wordCount?.words };
+/** The kinds of event the PIF Sheet's "Last action" column reports; page views and list sightings are not actions. */
+export const ACTION_KINDS: readonly EventKind[] = ['recommended', 'decided', 'note', 'downloaded'];
+
+/** "Last action" text for an event: what happened, and to which version. */
+export function actionLabel(e: EventRecord): string {
+  const choice = typeof e.detail?.choice === 'string' && e.detail.choice ? `: ${e.detail.choice}` : '';
+  const what = e.kind === 'recommended' ? `Recommendation sent${choice}`
+    : e.kind === 'decided' ? `Decision sent${choice}`
+    : e.kind === 'note' ? 'Note saved'
+    : e.kind === 'downloaded' ? 'PDF downloaded'
+    : e.kind;
+  return `${what} (${e.id})`;
+}
+
+/** The newest action event of a manuscript, looking back over its most recent events. */
+async function lastAction(db: IDBDatabase, site: string, baseId: string): Promise<EventRecord | undefined> {
+  return new Promise((ok, fail) => {
+    const r = db.transaction(EVENTS).objectStore(EVENTS).index('byManuscript').openCursor(range(site, baseId), 'prev');
+    let n = 0;
+    r.onerror = () => fail(r.error ?? new Error('IndexedDB request failed'));
+    r.onsuccess = () => {
+      const c = r.result;
+      if (!c || n++ > 500) return ok(undefined);
+      const e = c.value as EventRecord;
+      if (ACTION_KINDS.includes(e.kind)) return ok(e);
+      c.continue();
+    };
+  });
+}
+
+/** What the PIF Sheet rows are built from (lib/sheetdb.ts rowFor): each record and its latest action. */
+export async function sheetSources(db: IDBDatabase, recs: ManuscriptRecord[]): Promise<SheetSource[]> {
+  const out: SheetSource[] = [];
+  for (const rec of recs) {
+    const e = await lastAction(db, rec.site, rec.baseId);
+    out.push(e ? { rec, lastAction: { at: e.at, label: actionLabel(e) } } : { rec });
   }
   return out;
 }

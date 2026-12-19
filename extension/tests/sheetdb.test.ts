@@ -1,25 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
 import { manuscriptKey } from '../lib/seen';
 import { COLUMNS, HEADERS, KEY_HEADER, SHEET_KEY, callScript, queueRows, rowFor, validWebAppUrl } from '../lib/sheetdb';
-import type { SeenManuscript } from '../lib/messages';
+import type { ManuscriptRecord } from '../lib/db';
 
-const seen: SeenManuscript = {
-  baseId: 'CACM-24-04-1000',
-  latestId: 'CACM-24-04-1000.R2',
+const ID = 'CACM-24-04-1000';
+const rec: ManuscriptRecord = {
   site: 'cacm',
-  title: 'This is a test!',
-  status: 'Accept',
-  reviewers: 3,
-  aeByVersion: { 'CACM-24-04-1000': 'Ann Editor', 'CACM-24-04-1000.R2': 'Bob Editor' },
-  statusByVersion: { 'CACM-24-04-1000.R1': 'Minor Revision', 'CACM-24-04-1000.R2': 'Accept' },
-  versionInfo: {
-    'CACM-24-04-1000': { id: 'CACM-24-04-1000', submitted: '01-Apr-2024' },
-    'CACM-24-04-1000.R1': { id: 'CACM-24-04-1000.R1', submitted: '01-Jun-2024', responded: '15-Jun-2024' },
-    'CACM-24-04-1000.R2': { id: 'CACM-24-04-1000.R2', submitted: '01-Jul-2024', responded: '10-Jul-2024', coChair: 'Cy Chair' },
-  },
+  baseId: ID,
+  latestId: `${ID}.R2`,
   firstSeen: '2024-04-02T00:00:00.000Z',
   lastSeen: '2024-07-11T00:00:00.000Z',
-  seenOn: ['manuscript'],
+  versions: {
+    [ID]: { id: ID, title: 'This is a test!', submitted: '01-Apr-2024', ae: 'Ann Editor', fieldsSeenAt: {} },
+    [`${ID}.R1`]: { id: `${ID}.R1`, status: 'Minor Revision', submitted: '01-Jun-2024', decided: '15-Jun-2024', wordCount: { words: 1500, withReferences: 1800, pages: 6, countedAt: 't', counter: '0.9.3' }, fieldsSeenAt: {} },
+    [`${ID}.R2`]: {
+      id: `${ID}.R2`, type: 'Opinion', authors: 'A. Author', abstract: 'An abstract.', keywords: 'one; two', status: 'Accept',
+      submitted: '01-Jul-2024', decided: '10-Jul-2024', ae: 'Bob Editor', coChair: 'Cy Chair', reviewers: 3, fieldsSeenAt: {},
+    },
+  },
 };
 
 describe('manuscript database rows', () => {
@@ -29,16 +27,19 @@ describe('manuscript database rows', () => {
     expect(COLUMNS.filter((c) => c.source === 'ai').map((c) => c.header)).toEqual(['Summary', 'Topics', 'Suggested section']);
   });
 
-  it('builds a row from Seen and a details page, leaving out what is unknown', () => {
-    const row = rowFor(seen, { id: 'CACM-24-04-1000.R2', type: 'Opinion', submitted: '01-Jul-2024', authors: 'A. Author', fields: { abstract: 'An abstract.', keywords: 'one; two', other: 'x' } }, '0.0.138');
-    expect(row).toMatchObject({
-      [KEY_HEADER]: 'CACM-24-04-1000',
-      'Latest version ID': 'CACM-24-04-1000.R2',
+  it('builds a row from the database record and its last action, leaving out what is unknown', () => {
+    const row = rowFor({ rec, lastAction: { at: '2024-07-09T12:00:00.000Z', label: `Recommendation sent: Accept (${ID}.R2)` } }, '0.9.6');
+    expect(row).toEqual({
+      [KEY_HEADER]: ID,
+      'Latest version ID': `${ID}.R2`,
       'Revision count': '2',
       Journal: 'cacm',
+      Title: 'This is a test!',
       'Manuscript type': 'Opinion',
+      Authors: 'A. Author',
       Abstract: 'An abstract.',
       Keywords: 'one; two',
+      Status: 'Accept',
       'Date first submitted': '01-Apr-2024',
       'Date latest version submitted': '01-Jul-2024',
       'Latest decision': 'Accept',
@@ -48,32 +49,31 @@ describe('manuscript database rows', () => {
       'AEs by version': 'R0: Ann Editor; R2: Bob Editor',
       'Co-chair': 'Cy Chair',
       Reviewers: '3',
-      'Updated by': 'E-MC 0.0.138',
+      'Word count': '1500',
+      'Words incl. references': '1800',
+      Pages: '6',
+      'Last action': `Recommendation sent: Accept (${ID}.R2)`,
+      'Last action date': '2024-07-09T12:00:00.000Z',
+      'First seen by E-MC': '2024-04-02T00:00:00.000Z',
+      'Last seen by E-MC': '2024-07-11T00:00:00.000Z',
+      'Updated by': 'E-MC 0.9.6',
     });
-    for (const h of ['Summary', 'Topics', 'Suggested section', 'Word count', 'Queue']) expect(row).not.toHaveProperty(h);
     for (const h of Object.keys(row)) expect(HEADERS).toContain(h);
   });
 
-  it('uses a details page of the original for the first submission date only', () => {
-    const fresh: SeenManuscript = { baseId: 'X-1', latestId: 'X-1', site: null, firstSeen: 't', lastSeen: 't', seenOn: [] };
-    const row = rowFor(fresh, { id: 'X-1', submitted: '02-Feb-2025', fields: {} });
-    expect(row['Date first submitted']).toBe('02-Feb-2025');
-    expect(row['Date latest version submitted']).toBe('02-Feb-2025');
-    expect(row['Revision count']).toBe('0');
-    expect(rowFor({ ...fresh, latestId: 'X-1.R1' }, { id: 'X-1', submitted: '02-Feb-2025', fields: {} })['Date latest version submitted']).toBeUndefined();
+  it('keeps an earlier version\'s details out of the latest version\'s columns', () => {
+    const next: ManuscriptRecord = { ...rec, latestId: `${ID}.R3`, versions: { ...rec.versions, [`${ID}.R3`]: { id: `${ID}.R3`, fieldsSeenAt: {} } } };
+    const row = rowFor({ rec: next });
+    for (const h of ['Manuscript type', 'Authors', 'Abstract', 'Keywords', 'Status', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers', 'Last action']) expect(row).not.toHaveProperty(h);
+    // History columns still come from the earlier versions.
+    expect(row).toMatchObject({ Title: 'This is a test!', 'Latest decision': 'Accept', 'Date first submitted': '01-Apr-2024', 'Word count': '1500', 'Revision count': '3' });
   });
 
-  it('takes the whole abstract over the field excerpt, and ignores an earlier version\'s page', () => {
-    const page = { type: 'Opinion', authors: 'A. Author', abstract: 'Whole abstract.', keywords: 'k', fields: { abstract: 'Excerpt' } };
-    expect(rowFor(seen, { ...page, id: 'CACM-24-04-1000.R2' })).toMatchObject({ Abstract: 'Whole abstract.', Keywords: 'k' });
-    const old = rowFor(seen, { ...page, id: 'CACM-24-04-1000.R1', submitted: '01-Jun-2024' });
-    for (const h of ['Abstract', 'Keywords', 'Authors', 'Manuscript type']) expect(old).not.toHaveProperty(h);
-    expect(old['Date latest version submitted']).toBe('01-Jul-2024');
-  });
-
-  it('reads the latest version\'s decision from its status when Seen has no per-version status', () => {
-    const fresh: SeenManuscript = { ...seen, statusByVersion: undefined };
-    expect(rowFor(fresh)).toMatchObject({ 'Latest decision': 'Accept', 'Date accepted': '10-Jul-2024' });
+  it('leaves the decision columns empty until a decision date is known', () => {
+    const fresh: ManuscriptRecord = { site: '', baseId: 'X-1', latestId: 'X-1', firstSeen: 't', lastSeen: 't', versions: { 'X-1': { id: 'X-1', status: 'Accept', submitted: '02-Feb-2025', fieldsSeenAt: {} } } };
+    const row = rowFor({ rec: fresh });
+    expect(row).toMatchObject({ 'Date first submitted': '02-Feb-2025', 'Date latest version submitted': '02-Feb-2025', 'Revision count': '0' });
+    for (const h of ['Journal', 'Latest decision', 'Date accepted', 'Updated by']) expect(row).not.toHaveProperty(h);
   });
 
   it('merges a newer row for the same manuscript over the queued one', () => {
