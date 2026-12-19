@@ -48,6 +48,11 @@ only fills empty cells. A newer revision still wins. The PIF tab's
 **Send from this browser to the Sheet** switch pauses sending; rows wait in
 the browser. Nothing is read back from the Sheet.
 
+Since 0.9.8 each browser can pick **My text color in the Sheet** in the PIF
+tab. The script colors the text of every cell that browser writes, so
+editors can tell who updated what; a browser without a color resets the
+cells it writes to the default color.
+
 ## After changing Code.gs
 
 **Deploy → Manage deployments → Edit → Version: New version**, so the same

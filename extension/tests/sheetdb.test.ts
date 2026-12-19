@@ -107,6 +107,9 @@ describe('manuscript database rows', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toMatchObject({ token: 't', key: SHEET_KEY, columns: HEADERS, rows: [{ [KEY_HEADER]: 'A' }] });
+    expect(JSON.parse(init.body as string)).not.toHaveProperty('color');
+    await callScript({ webAppUrl: 'https://script.google.com/macros/s/A/exec', token: 't', color: '#1A73E8' }, [], fetchFn);
+    expect(JSON.parse((fetchFn.mock.calls[1] as unknown as [string, RequestInit])[1].body as string).color).toBe('#1a73e8');
   });
 
   it('explains a sign-in page, a bad status and a reply that is not the script', async () => {

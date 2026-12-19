@@ -27,6 +27,7 @@ it('authenticates before locking, grows the grid, and only clears obsolete revis
         getValue: () => cells[row - 1]?.[col - 1],
         setNumberFormat: () => ({ setValue: write }),
         clearContent: () => write(''),
+        setFontColor: () => undefined,
       };
     },
   };
@@ -61,6 +62,7 @@ it('authenticates before locking, grows the grid, and only clears obsolete revis
 it('writes a counted word count next to an ordinary row, and keeps the AI columns reserved', () => {
   const cells: string[][] = [];
   let maxRows = 1000;
+  const colors = new Map<string, string | null>();
   const sheet = {
     getLastRow: () => cells.length,
     getLastColumn: () => Math.max(1, ...cells.map((r) => r.length)),
@@ -78,6 +80,7 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
         setValue: write,
         setNumberFormat: () => ({ setValue: write }),
         clearContent: () => write(''),
+        setFontColor: (c: string | null) => void colors.set(`${row},${col}`, c),
       };
     },
     insertColumnsAfter: () => {},
@@ -93,8 +96,8 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   };
   const doPost = runInNewContext(readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8') + '\ndoPost', services) as
     (e: { postData: { contents: string } }) => { ok: boolean; added?: number; error?: string };
-  const post = (rows: Record<string, string>[]) =>
-    doPost({ postData: { contents: JSON.stringify({ token: 'synthetic-test-token', key: SHEET_KEY, columns: HEADERS, rows }) } });
+  const post = (rows: Record<string, string>[], color?: string) =>
+    doPost({ postData: { contents: JSON.stringify({ token: 'synthetic-test-token', key: SHEET_KEY, columns: HEADERS, rows, color }) } });
   const rec = (baseId: string, words?: number): ManuscriptRecord => ({
     site: 'testj', baseId, latestId: baseId, firstSeen: '2026-12-01T00:00:00Z', lastSeen: '2026-12-18T00:00:00Z',
     versions: { [baseId]: { id: baseId, title: 'This is a test!', fieldsSeenAt: {}, ...(words ? { wordCount: { words, withReferences: words + 300, pages: 5, countedAt: 't', counter: '0.9.6' } } : {}) } },
@@ -148,4 +151,12 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   expect(post([{ ...base, 'Latest version ID': 'TEST-26-01-1004.R1', Status: 'New', 'Record modified': '2026-12-11T00:00:00Z' }])).toMatchObject({ updated: 1 });
   expect(rows()[0]![col('Status')]).toBe('New');
   expect(rows()).toHaveLength(1);
+
+  // Each editor's text color marks the cells that editor wrote; no color resets to the default.
+  const at = (h: string) => `${cells.indexOf(rows()[0]!) + 1},${col(h) + 1}`;
+  post([{ ...base, 'Latest version ID': 'TEST-26-01-1004.R1', Status: 'Minor Revision', 'Record modified': '2026-12-13T00:00:00Z' }], '#1a73e8');
+  expect(colors.get(at('Status'))).toBe('#1a73e8');
+  post([{ ...base, 'Latest version ID': 'TEST-26-01-1004.R1', Queue: 'Awaiting AE', 'Record modified': '2026-12-14T00:00:00Z' }], 'red; background: x');
+  expect(colors.get(at('Queue'))).toBeNull();
+  expect(colors.get(at('Status'))).toBe('#1a73e8');
 });

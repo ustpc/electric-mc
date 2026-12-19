@@ -37,6 +37,9 @@ function doPost(e) {
     var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
     if (!token || body.token !== token) return reply({ ok: false, error: 'Wrong or missing token' });
     var rows = body.rows || [];
+    // The sender's text color, so editors sharing the Sheet can tell who wrote
+    // what. A sender without one resets the cells it writes to the default.
+    var color = typeof body.color === 'string' && /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : null;
     if ((body.key !== undefined && body.key !== KEY_HEADER && body.key !== SHEET_KEY) ||
         !Array.isArray(rows) || rows.some(function (row) {
           return !row || typeof row !== 'object' || Array.isArray(row) || typeof row[KEY_HEADER] !== 'string' || !row[KEY_HEADER] ||
@@ -98,6 +101,7 @@ function doPost(e) {
         if (fillOnly && String(cell.getValue() || '') !== '') return;
         // Plain text, so MC dates and IDs are not reinterpreted by Sheets.
         cell.setNumberFormat('@').setValue(literal(v));
+        cell.setFontColor(color);
       });
     });
     SpreadsheetApp.flush();

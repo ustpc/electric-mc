@@ -6,7 +6,7 @@
 // and go with the next flush. chrome.* is injected, for tests.
 
 import { makeQueue } from './queue';
-import { queueRows, rowFor, validWebAppUrl, type ScriptReply, type SheetConfig, type SheetConfigReply, type SheetRow, type SheetSource } from './sheetdb';
+import { queueRows, rowFor, validColor, validWebAppUrl, type ScriptReply, type SheetConfig, type SheetConfigReply, type SheetRow, type SheetSource } from './sheetdb';
 
 export interface SheetStore {
   cfg?: SheetConfig;
@@ -206,6 +206,15 @@ export function sheetSync(host: SheetHost) {
       }).then(async (r) => {
         if (r.ok && !paused) await flushNow();
         return r;
+      }),
+    /** PIF tab: the text color of cells this browser writes; empty for the Sheet's default. */
+    setColor: (color: string, destination?: string) =>
+      q(async () => {
+        if (color && !validColor(color)) return { ok: false, error: 'Not a color' };
+        const { cfg } = await host.load();
+        if (!cfg?.webAppUrl || cfg.destination !== destination) return { ok: false, error: 'Sheet connection changed' };
+        await host.saveCfg({ ...cfg, color: color ? color.toLowerCase() : undefined });
+        return { ok: true };
       }),
     /** PIF tab: does the script answer, with this URL and token? */
     test: (destination?: string) => {

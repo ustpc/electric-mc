@@ -147,7 +147,7 @@ export default defineBackground(() => {
       reply({ ok: false, error: 'Clearing local data. Try again when it finishes.' });
       return false;
     }
-    if (msg.type === 'clear-all-data' || msg.type === 'sheet-configure' || msg.type === 'sheet-clear' || msg.type === 'sheet-test' || msg.type === 'sheet-send-all' || msg.type === 'sheet-pause') {
+    if (msg.type === 'clear-all-data' || msg.type === 'sheet-configure' || msg.type === 'sheet-clear' || msg.type === 'sheet-test' || msg.type === 'sheet-send-all' || msg.type === 'sheet-pause' || msg.type === 'sheet-color') {
       if (sender.url?.split(/[?#]/, 1)[0] !== chrome.runtime.getURL('sidepanel.html')) {
         reply({ ok: false, error: 'Open the extension side panel to use this control' });
         return false;
@@ -160,6 +160,7 @@ export default defineBackground(() => {
         case 'sheet-test': action = sheet.test(msg.destination); break;
         case 'sheet-send-all': action = sheetSendAll(msg.destination); break;
         case 'sheet-pause': action = sheet.setPaused(msg.paused, msg.destination); break;
+        case 'sheet-color': action = sheet.setColor(msg.color, msg.destination); break;
       }
       action.then(reply, (e: unknown) => reply({ ok: false, error: String(e) }));
       return true;

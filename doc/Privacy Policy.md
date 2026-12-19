@@ -507,6 +507,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-19 | The PIF tab can set a text color for the cells this browser writes (0.9.8); the color is sent with each batch. It identifies the browser to anyone who can read the Sheet, which is its purpose. |
 | 2026-12-19 | Each manuscript database record keeps when its content last changed (0.9.7), sent to the PIF Sheet as Record modified. The PIF tab can switch sending off; rows then stay queued in the browser. The sync is one-way: nothing is read back from the Sheet. |
 | 2026-12-19 | PIF rows are built from the local manuscript database alone (0.9.6) and add the words with references, page count, and the latest recorded action (recommendation or decision with its choice, note saved, PDF downloaded) with its time. Page views and other history stay in the browser. A new word count, note or download now also queues the row. |
 | 2026-12-18 | Seen, pending PIF rows and the Sheet use the journal and base manuscript ID together (0.9.5). An unknown journal stays separate. Notes still use the base ID and expire when the last Seen entry for that ID expires. |

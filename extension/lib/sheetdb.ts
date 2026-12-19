@@ -163,7 +163,12 @@ export interface SheetConfig {
   sentRows?: number;
   /** Browser → Sheet switched off in the PIF tab: rows still queue, none are sent. */
   paused?: boolean;
+  /** Text color ("#rrggbb") of the cells this browser writes, so editors can tell who updated what. */
+  color?: string;
 }
+
+/** Only a plain six-digit hex color is sent to the script. */
+export const validColor = (c: string | undefined): c is string => !!c && /^#[0-9a-f]{6}$/i.test(c);
 
 export const SHEET_ORIGINS = ['https://script.google.com/*', 'https://script.googleusercontent.com/*'];
 
@@ -205,12 +210,12 @@ type Fetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | '
  * text/plain so the request is a simple one; Apps Script answers with a
  * redirect to googleusercontent.com, which fetch follows.
  */
-export async function callScript(cfg: Pick<SheetConfig, 'webAppUrl' | 'token'>, rows: SheetRow[], fetchFn: Fetch = fetch): Promise<ScriptReply> {
+export async function callScript(cfg: Pick<SheetConfig, 'webAppUrl' | 'token' | 'color'>, rows: SheetRow[], fetchFn: Fetch = fetch): Promise<ScriptReply> {
   const r = await fetchFn(cfg.webAppUrl.trim(), {
     method: 'POST',
     signal: AbortSignal.timeout(25_000), // Covers the response body as well as connecting.
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ token: cfg.token, key: SHEET_KEY, columns: HEADERS, rows }),
+    body: JSON.stringify({ token: cfg.token, key: SHEET_KEY, columns: HEADERS, rows, ...(validColor(cfg.color) ? { color: cfg.color.toLowerCase() } : {}) }),
     credentials: 'include',
     redirect: 'follow',
   });

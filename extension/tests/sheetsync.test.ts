@@ -205,6 +205,18 @@ describe('sheet sync', () => {
       expect(store.cfg?.paused).toBeUndefined();
     });
 
+    it('keeps a valid text color for this browser, or clears it', async () => {
+      const store: SheetStore = { cfg: { ...cfg, destination: 'd1' }, pending: {} };
+      const sync = sheetSync(host(store).h);
+      expect(await sync.setColor('#1A73E8', 'd1')).toEqual({ ok: true });
+      expect(store.cfg?.color).toBe('#1a73e8');
+      expect((await sync.setColor('red', 'd1')).ok).toBe(false);
+      expect((await sync.setColor('#00ff00', 'other')).ok).toBe(false);
+      expect(store.cfg?.color).toBe('#1a73e8');
+      expect(await sync.setColor('', 'd1')).toEqual({ ok: true });
+      expect(store.cfg?.color).toBeUndefined();
+    });
+
     it('tests the connection and keeps the Sheet link or the error', async () => {
       const store: SheetStore = { cfg, pending: {} };
       const ok = host(store, vi.fn(async () => ({ ok: true, sheetUrl: 'https://docs.google.com/s' })));

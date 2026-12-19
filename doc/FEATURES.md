@@ -211,7 +211,9 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   Several editors can send to one shared Sheet, with the EIC's agreement:
   one row per journal and manuscript ID, and a **Record modified** time
   (since 0.9.7) keeps an older browser's row from overwriting newer data.
-  The sync is one-way, and the PIF tab can switch sending off. From 0.9.5, update and redeploy the Sheet's Apps Script to send
+  The sync is one-way, and the PIF tab can switch sending off. Each editor
+  can pick a text color for the cells their browser writes (0.9.8), so it's
+  easy to tell who updated what. From 0.9.5, update and redeploy the Sheet's Apps Script to send
   rows. Older scripts can overwrite another journal's row, so E-MC keeps
   pending rows until the script supports both keys.
 

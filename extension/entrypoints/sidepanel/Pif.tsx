@@ -96,6 +96,11 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
     }
   };
 
+  const setColor = async (color: string) => {
+    const r = (await chrome.runtime.sendMessage({ type: 'sheet-color', color, destination: cfg?.destination } satisfies Msg)) as ScriptReply | undefined;
+    flash(r?.ok ? (color ? 'Cells you write from now on use this color.' : 'Cells you write from now on use the Sheet\'s default color.') : `Failed: ${r?.error ?? 'no answer'}`);
+  };
+
   const waiting = Object.keys(pending).length;
   const configured = !!cfg?.webAppUrl;
 
@@ -132,6 +137,19 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
               the Sheet
             </label>
             {cfg?.paused && <span class="muted"> Off: rows wait here and go when you switch it back on.</span>}
+          </p>
+        )}
+        {configured && (
+          <p>
+            <label title="The text color of the cells this browser writes, so editors sharing the Sheet can tell who updated what">
+              My text color in the Sheet{' '}
+              <input type="color" value={cfg?.color ?? '#000000'} disabled={busy} onChange={(e) => void setColor((e.target as HTMLInputElement).value)} />
+            </label>{' '}
+            {cfg?.color ? (
+              <button class="act" disabled={busy} onClick={() => void setColor('')}>Use default</button>
+            ) : (
+              <span class="muted">Sheet default</span>
+            )}
           </p>
         )}
         <p style="display:flex;gap:6px;flex-wrap:wrap">

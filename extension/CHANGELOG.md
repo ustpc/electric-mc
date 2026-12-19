@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.8 (2026-12-19)
+
+- PIF tab: **My text color in the Sheet**. The cells this browser writes get that text color, so editors sharing a Sheet can tell who updated what. **Use default** goes back to the Sheet's default; a browser without a color resets the cells it writes to the default. The color applies to cells written from then on.
+- PIF users need to paste the current `tools/sheets/Code.gs` and redeploy a new version.
+
 ## 0.9.7 (2026-12-19)
 
 - Every manuscript database record now has an mtime: when its content last changed (a new value, a new version or a new history entry; a page view that changes nothing doesn't count). Records from before keep their last sighting until they next change. The Audit page shows it.
