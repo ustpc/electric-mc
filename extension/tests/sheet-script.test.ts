@@ -129,4 +129,23 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   expect(second[col('Title')]).toBe('Changed');
   expect(original[col('Title')]).toBe('Updated');
   expect(post([{ 'Manuscript ID': 'TEST-26-01-1003', Summary: 'Reserved' }]).ok).toBe(false);
+
+  // Two editors' browsers send the same manuscript: one row, updated, never
+  // duplicated. An older record only fills empty cells; a newer one wins.
+  const rows = () => cells.filter((r) => r[col('Manuscript ID')] === 'TEST-26-01-1004' && r[col('Journal')] === 'testj');
+  const base = { 'Manuscript ID': 'TEST-26-01-1004', Journal: 'testj', 'Latest version ID': 'TEST-26-01-1004' };
+  expect(post([{ ...base, Status: 'Under Review', 'Record modified': '2026-12-10T00:00:00Z', 'Updated by': 'E-MC A' }])).toMatchObject({ added: 1 });
+  expect(post([{ ...base, Status: 'Awaiting Reviews', Title: 'Known to B only', 'Record modified': '2026-12-05T00:00:00Z', 'Updated by': 'E-MC B' }])).toMatchObject({ added: 0, updated: 1 });
+  expect(rows()).toHaveLength(1);
+  expect(rows()[0]![col('Status')]).toBe('Under Review');
+  expect(rows()[0]![col('Title')]).toBe('Known to B only');
+  expect(rows()[0]![col('Record modified')]).toBe('2026-12-10T00:00:00Z');
+  expect(post([{ ...base, Status: 'Accept', 'Record modified': '2026-12-12T00:00:00Z', 'Updated by': 'E-MC B' }])).toMatchObject({ added: 0, updated: 1 });
+  expect(rows()).toHaveLength(1);
+  expect(rows()[0]![col('Status')]).toBe('Accept');
+  expect(rows()[0]![col('Updated by')]).toBe('E-MC B');
+  // A newer revision from an editor with an older record still replaces the old revision's details.
+  expect(post([{ ...base, 'Latest version ID': 'TEST-26-01-1004.R1', Status: 'New', 'Record modified': '2026-12-11T00:00:00Z' }])).toMatchObject({ updated: 1 });
+  expect(rows()[0]![col('Status')]).toBe('New');
+  expect(rows()).toHaveLength(1);
 });

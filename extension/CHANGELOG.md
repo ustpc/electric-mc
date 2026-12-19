@@ -2,6 +2,13 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.7 (2026-12-19)
+
+- Every manuscript database record now has an mtime: when its content last changed (a new value, a new version or a new history entry; a page view that changes nothing doesn't count). Records from before keep their last sighting until they next change. The Audit page shows it.
+- New PIF column **Record modified** carries it. Several editors can send to one Sheet: the same journal and manuscript ID always update one row, and a row from a browser whose record is older than the Sheet's only fills empty cells, so it never overwrites newer information. A newer revision still replaces the old revision's details.
+- PIF tab: a **Send from this browser to the Sheet** switch. Off, rows keep queuing in the browser and go when it's switched back on. The sync stays one-way: nothing comes back from the Sheet.
+- PIF users need to paste the current `tools/sheets/Code.gs` and redeploy a new version.
+
 ## 0.9.6 (2026-12-19)
 
 - PIF Sheet rows are now built from the manuscript database alone, not from Seen plus the current page. A new PDF word count, a saved note or a download now updates the manuscript's row too, without another MC page visit. **Send all manuscripts** (renamed from Send all Seen manuscripts) sends every manuscript in the database.

@@ -265,7 +265,9 @@ handling AE and AEs of earlier versions, co-chair, number of reviewers, the
 PDF word count (body, with references, and pages), the latest action E-MC
 recorded for the manuscript (a recommendation or decision sent with its
 choice, a note saved, or a PDF downloaded, with its time; page views are not
-sent), and when E-MC saw it. Since 0.9.6 every row is built from the
+sent), when E-MC saw it, and when its record last changed. Nothing is read
+back from the Sheet. A switch in the PIF tab stops sending; rows then wait
+in the browser. Since 0.9.6 every row is built from the
 manuscript database in your browser (section 3) alone, so a row carries what
 E-MC learned on earlier visits too, and a new word count, note or download
 queues the row as well as a page visit. Only the database record of the
@@ -505,6 +507,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-19 | Each manuscript database record keeps when its content last changed (0.9.7), sent to the PIF Sheet as Record modified. The PIF tab can switch sending off; rows then stay queued in the browser. The sync is one-way: nothing is read back from the Sheet. |
 | 2026-12-19 | PIF rows are built from the local manuscript database alone (0.9.6) and add the words with references, page count, and the latest recorded action (recommendation or decision with its choice, note saved, PDF downloaded) with its time. Page views and other history stay in the browser. A new word count, note or download now also queues the row. |
 | 2026-12-18 | Seen, pending PIF rows and the Sheet use the journal and base manuscript ID together (0.9.5). An unknown journal stays separate. Notes still use the base ID and expire when the last Seen entry for that ID expires. |
 | 2026-12-18 | Clarified (0.9.4): the PIF Sheet can carry stored authors, abstract, keywords, type and word count from the manuscript database, of the row's own journal only; same IDs in two journals are kept apart; no "PDF opened" history entry; a note's history entry is written only once the note is saved. |

@@ -33,6 +33,8 @@ export type Msg =
   // Side panel → background, manuscript database Sheet: check the connection (replies ScriptReply), or queue every Seen manuscript and send.
   | { type: 'sheet-test'; destination?: string }
   | { type: 'sheet-send-all'; destination?: string }
+  /** PIF tab: switch Browser → Sheet sending off (rows keep queuing) or back on. */
+  | { type: 'sheet-pause'; paused: boolean; destination?: string }
   | { type: 'sheet-configure'; webAppUrl: string; token: string; confirmation?: string; previous?: { webAppUrl: string; token: string; destination?: string } }
   | { type: 'sheet-clear' }
   | { type: 'clear-all-data' }

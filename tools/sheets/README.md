@@ -32,7 +32,7 @@ It adds rows for new manuscripts. When a newer revision arrives,
 its details replace the older revision’s details. Missing revision fields stay
 empty until E-MC sees them for that revision.
 The script chooses the manuscript key and column names. It writes only E-MC’s collected fields and preserves custom columns and the reserved AI columns. Since 0.9.3 E-MC also fills **Word count** from the PDFs it has counted (the body only, latest counted version); a count typed into the Sheet stays until E-MC has counted that manuscript, then E-MC’s count replaces it. Build views on other
-sheets with `QUERY()` or `FILTER()` over `Manuscripts!A:AE`.
+sheets with `QUERY()` or `FILTER()` over `Manuscripts!A:AF`.
 
 Since 0.9.6 every row is built from the manuscript database in the browser
 (lib/db.ts) alone, and four columns were added: **Words incl. references**,
@@ -40,6 +40,13 @@ Since 0.9.6 every row is built from the manuscript database in the browser
 recommendation, decision, note or PDF download E-MC recorded). Paste the
 current Code.gs and redeploy a new version; until then the PIF tab asks for
 it and rows wait in the browser.
+
+Since 0.9.7 a **Record modified** column holds when the sending browser's
+record last changed. Several editors can share one Sheet: the same journal
+and manuscript ID always update one row, and a row older than the Sheet's
+only fills empty cells. A newer revision still wins. The PIF tab's
+**Send from this browser to the Sheet** switch pauses sending; rows wait in
+the browser. Nothing is read back from the Sheet.
 
 ## After changing Code.gs
 

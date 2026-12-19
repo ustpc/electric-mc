@@ -86,6 +86,16 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
     }
   };
 
+  const setPaused = async (paused: boolean) => {
+    setBusy(true);
+    try {
+      const r = (await chrome.runtime.sendMessage({ type: 'sheet-pause', paused, destination: cfg?.destination } satisfies Msg)) as ScriptReply | undefined;
+      flash(r?.ok ? (paused ? 'Sending to the Sheet is off. Rows wait in this browser.' : 'Sending to the Sheet is on.') : `Failed: ${r?.error ?? 'no answer'}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const waiting = Object.keys(pending).length;
   const configured = !!cfg?.webAppUrl;
 
@@ -115,6 +125,15 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
             <input type="password" style="width:100%" autocomplete="off" value={token} onInput={(e) => setToken((e.target as HTMLInputElement).value)} />
           </label>
         </p>
+        {configured && (
+          <p>
+            <label title="One-way: E-MC sends rows from this browser to the Sheet. Nothing comes back from the Sheet.">
+              <input type="checkbox" checked={!cfg?.paused} disabled={busy} onChange={(e) => void setPaused(!(e.target as HTMLInputElement).checked)} /> Send from this browser to
+              the Sheet
+            </label>
+            {cfg?.paused && <span class="muted"> Off: rows wait here and go when you switch it back on.</span>}
+          </p>
+        )}
         <p style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="act" disabled={busy || !supportsSheet()} onClick={() => void save()}>Save</button>
           {supportsSheet() && !allowed && (

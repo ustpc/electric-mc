@@ -186,6 +186,25 @@ describe('sheet sync', () => {
       expect(Object.keys(store.pending)).toHaveLength(1);
     });
 
+    it('keeps queuing but sends nothing while switched off, then sends on switching back on', async () => {
+      const store: SheetStore = { cfg: { ...cfg, destination: 'd1' }, pending: {} };
+      const { h, timers, call, logs } = host(store);
+      const sync = sheetSync(h);
+      expect(await sync.setPaused(true, 'other')).toMatchObject({ ok: false });
+      expect(await sync.setPaused(true, 'd1')).toEqual({ ok: true });
+      await sync.queue('d1', async () => [m('A')]);
+      expect(timers).toHaveLength(0);
+      expect(await sync.flushNow()).toMatchObject({ sent: 0, left: 1, error: expect.stringContaining('switched off') });
+      expect((await sync.sendAll([m('B')], 'd1')).ok).toBe(false);
+      expect(call).not.toHaveBeenCalled();
+      expect(logs).toEqual([]);
+      expect(store.cfg?.lastError).toBeUndefined();
+      expect(await sync.setPaused(false, 'd1')).toEqual({ ok: true });
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(store.pending).toEqual({});
+      expect(store.cfg?.paused).toBeUndefined();
+    });
+
     it('tests the connection and keeps the Sheet link or the error', async () => {
       const store: SheetStore = { cfg, pending: {} };
       const ok = host(store, vi.fn(async () => ({ ok: true, sheetUrl: 'https://docs.google.com/s' })));

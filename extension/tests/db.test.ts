@@ -162,3 +162,33 @@ describe('PIF sheet sources', () => {
     expect(actionLabel({ ...e, kind: 'recommended' })).toBe('Recommendation sent (TEST-26-01-9301)');
   });
 });
+
+describe('record mtime', () => {
+  const ID = 'TEST-26-01-9310';
+  const obs = (fields: Record<string, unknown>, kind?: 'viewed' | 'note') =>
+    ({ site: 'testj', baseId: ID, id: ID, fields, ...(kind ? { event: { kind } } : {}) });
+
+  it('moves only when the content changes or an event is kept', async () => {
+    const db = await fresh();
+    const mtime = async () => (await getManuscript(db, 'testj', ID))!.mtime;
+    await record(db, [obs({ title: 'A Synthetic Title' }, 'viewed')], T0);
+    expect(await mtime()).toBe(T0);
+    // Same values, and a view inside the rate limit: nothing changed.
+    await record(db, [obs({ title: 'A Synthetic Title' }, 'viewed')], T1);
+    expect(await mtime()).toBe(T0);
+    expect((await getManuscript(db, 'testj', ID))!.lastSeen).toBe(T1);
+    await record(db, [obs({ status: 'Under Review' })], T2);
+    expect(await mtime()).toBe(T2);
+    const T3 = '2026-12-03T08:00:00.000Z';
+    await record(db, [obs({}, 'note')], T3);
+    expect(await mtime()).toBe(T3);
+    const T4 = '2026-12-04T08:00:00.000Z';
+    await record(db, [obs({ wordCount: { words: 900, countedAt: T4, counter: 't' } })], T4);
+    expect(await mtime()).toBe(T4);
+  });
+
+  it('imports Seen entries with their last sighting as mtime', () => {
+    const seen: Record<string, SeenManuscript> = { [ID]: { baseId: ID, latestId: ID, site: 'testj', firstSeen: T0, lastSeen: T1, seenOn: [] } };
+    expect(importFrom(seen, {}).records[0]!.mtime).toBe(T1);
+  });
+});

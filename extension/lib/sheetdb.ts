@@ -65,6 +65,7 @@ export const COLUMNS: readonly SheetColumn[] = [
   { header: 'Suggested section', source: 'ai', note: 'Needs an LLM; empty until AI use is approved' },
   { header: 'First seen by E-MC', source: 'emc', note: 'ISO time' },
   { header: 'Last seen by E-MC', source: 'emc', note: 'ISO time' },
+  { header: 'Record modified', source: 'emc', note: 'When this manuscript\'s record last changed in the sending browser (ISO). The script never lets an older row overwrite a newer one: it only fills empty cells' },
   { header: 'Updated by', source: 'emc', note: 'E-MC version that last wrote the row' },
 ];
 
@@ -122,6 +123,7 @@ export function rowFor({ rec, lastAction }: SheetSource, version = ''): SheetRow
     'Last action date': lastAction?.at ?? '',
     'First seen by E-MC': rec.firstSeen,
     'Last seen by E-MC': rec.lastSeen,
+    'Record modified': rec.mtime ?? rec.lastSeen,
     'Updated by': version ? `E-MC ${version}` : '',
   };
   return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== ''));
@@ -159,6 +161,8 @@ export interface SheetConfig {
   lastSent?: string;
   lastError?: string;
   sentRows?: number;
+  /** Browser → Sheet switched off in the PIF tab: rows still queue, none are sent. */
+  paused?: boolean;
 }
 
 export const SHEET_ORIGINS = ['https://script.google.com/*', 'https://script.googleusercontent.com/*'];

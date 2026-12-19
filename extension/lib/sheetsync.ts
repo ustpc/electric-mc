@@ -40,6 +40,8 @@ export async function enqueue(deps: Pick<SyncDeps, 'load' | 'savePending'>, rows
   return Object.keys(next).length;
 }
 
+export const PAUSED = 'Sending to the Sheet is switched off (PIF tab).';
+
 export const ERASURE_HOLD = 'Sheet transfers are paused until local data erasure finishes.';
 
 const same = (a: SheetRow | undefined, b: SheetRow) => !!a && JSON.stringify(a) === JSON.stringify(b);
@@ -78,6 +80,7 @@ export async function flush(deps: SyncDeps, chunk = 100, current?: () => boolean
     const rows = batch.map(([, row]) => row);
     const left = Object.keys(s.pending).length;
     if (!cfg?.webAppUrl || !rows.length) return { sent, left };
+    if (cfg.paused) return { sent, left, ...(sent ? {} : { error: PAUSED }) };
     const fail = async (error: string) => {
       await patchCfg(deps, cfg, () => ({ lastError: error }));
       return { sent, left, error };
@@ -138,7 +141,8 @@ export function sheetSync(host: SheetHost) {
   const flushNow = (start = generation) => {
     return q(async () => {
       const r = await flush(host, 100, () => start === generation);
-      if (r.sent || r.error) await host.log(r.error ? 'warn' : 'debug', { sent: r.sent, left: r.left, error: r.error });
+      // Switched off is a choice, not a problem: nothing to log.
+      if (r.sent || (r.error && r.error !== PAUSED)) await host.log(r.error ? 'warn' : 'debug', { sent: r.sent, left: r.left, error: r.error });
       return r;
     });
   };
@@ -190,7 +194,18 @@ export function sheetSync(host: SheetHost) {
         const { cfg } = await host.load();
         const target = destination === CURRENT_DESTINATION ? cfg?.destination : destination;
         if (!cfg?.webAppUrl || cfg.destination !== target) return;
-        if (await enqueue(host, rowsFor(await sources(), host.version), target)) schedule();
+        if ((await enqueue(host, rowsFor(await sources(), host.version), target)) && !cfg.paused) schedule();
+      }),
+    /** PIF tab: the Browser → Sheet switch. Switching on sends what queued meanwhile. */
+    setPaused: (paused: boolean, destination?: string) =>
+      q(async () => {
+        const { cfg } = await host.load();
+        if (!cfg?.webAppUrl || cfg.destination !== destination) return { ok: false, error: 'Sheet connection changed' };
+        await host.saveCfg({ ...cfg, paused: paused || undefined });
+        return { ok: true };
+      }).then(async (r) => {
+        if (r.ok && !paused) await flushNow();
+        return r;
       }),
     /** PIF tab: does the script answer, with this URL and token? */
     test: (destination?: string) => {

@@ -10,6 +10,7 @@ const rec: ManuscriptRecord = {
   latestId: `${ID}.R2`,
   firstSeen: '2024-04-02T00:00:00.000Z',
   lastSeen: '2024-07-11T00:00:00.000Z',
+  mtime: '2024-07-10T09:00:00.000Z',
   versions: {
     [ID]: { id: ID, title: 'This is a test!', submitted: '01-Apr-2024', ae: 'Ann Editor', fieldsSeenAt: {} },
     [`${ID}.R1`]: { id: `${ID}.R1`, status: 'Minor Revision', submitted: '01-Jun-2024', decided: '15-Jun-2024', wordCount: { words: 1500, withReferences: 1800, pages: 6, countedAt: 't', counter: '0.9.3' }, fieldsSeenAt: {} },
@@ -56,6 +57,7 @@ describe('manuscript database rows', () => {
       'Last action date': '2024-07-09T12:00:00.000Z',
       'First seen by E-MC': '2024-04-02T00:00:00.000Z',
       'Last seen by E-MC': '2024-07-11T00:00:00.000Z',
+      'Record modified': '2024-07-10T09:00:00.000Z',
       'Updated by': 'E-MC 0.9.6',
     });
     for (const h of Object.keys(row)) expect(HEADERS).toContain(h);
@@ -74,6 +76,8 @@ describe('manuscript database rows', () => {
     const row = rowFor({ rec: fresh });
     expect(row).toMatchObject({ 'Date first submitted': '02-Feb-2025', 'Date latest version submitted': '02-Feb-2025', 'Revision count': '0' });
     for (const h of ['Journal', 'Latest decision', 'Date accepted', 'Updated by']) expect(row).not.toHaveProperty(h);
+    // A record from before 0.9.7 has no mtime: its last sighting stands in.
+    expect(row['Record modified']).toBe('t');
   });
 
   it('merges a newer row for the same manuscript over the queued one', () => {
