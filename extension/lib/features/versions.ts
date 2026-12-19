@@ -7,6 +7,7 @@
 // background: loading MC pages beside the person's tab logged them out
 // (0.0.26 to 0.0.33).
 
+import { seenFor } from '../seen';
 import { KEY, type SeenManuscript } from '../messages';
 import { addMilestoneRows, versionInfoFrom, type VersionInfo } from '../milestones';
 import { annotateVersionRow, findVersionLinks } from '../versions';
@@ -79,7 +80,7 @@ export function versionHistory(): Feature {
     looked.add(m.id);
     const idCol = idColOf(m.baseId);
     const mine = gen;
-    const known = (await get<Record<string, SeenManuscript>>(KEY.seen))?.[m.baseId];
+    const known = seenFor(await get<Record<string, SeenManuscript>>(KEY.seen), r.site, m.baseId);
     if (mine !== gen) return;
     notes = { on: m.id, text: new Map() };
     links.forEach((v, i) => {

@@ -223,7 +223,7 @@ keys (one per browser profile) share one board.
 
 ### 5.1 Does MC show it?
 
-Not to editors. MC's AE pull-down shows a count of manuscripts per AE, but
+Not to editors. MC's AE drop-down shows a count of manuscripts per AE, but
 not when an AE last logged in or worked. An MC administrator may be able to
 see account activity in the Admin Center; that is unconfirmed and isn't
 something a column head or co-chair can see while assigning.

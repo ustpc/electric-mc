@@ -144,7 +144,7 @@ describe('moved features', () => {
     expect(send.mock.calls.map(([m]) => m)).toEqual([{ type: 'version-info', baseId: MS.baseId, id: MS.id, info: { id: MS.id, responded: '2026-10-01' }, source: 'page' }]);
   });
 
-  it('sends the AE workloads from the pull-down once, and logs the menu status', () => {
+  it('sends the AE workloads from the drop-down once, and logs the menu status', () => {
     document.body.innerHTML = `<table><tr><td>Assign Associate Editor</td></tr><tr><td>Associate Editor:</td><td><select name="XIK_AE_ID">
       <option value="">Select...</option><option>Editor, Pat (3)</option><option>Editor, Robin (0)</option><option>Example, Sam (2)</option><option>Example, Lee (1)</option><option>Example, Kim (4)</option></select></td></tr></table>`;
     const f = aeAssignMenu();

@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "version": "0.9.3",
+      "date": "2026-12-18",
+      "items": [
+        "Rest the pointer on any manuscript ID, in MC or in the side panel, to see its title, authors and word count. Right-click it and choose Electric MC: Audit for everything Electric MC knows about it, in a new tab.",
+        "A local manuscript database keeps each manuscript's metadata, word count and your history with it, in your browser only. The Seen tab now shows authors and word counts."
+      ]
+    },
+    {
+      "version": "0.9.0",
+      "date": "2026-12-18",
+      "items": [
+        "Version 0.9, on the way to 1.0: Electric MC, its website and its documentation now use ScholarOne's own names for MC's pages and controls, such as the Manuscript Details page, manuscript lists and the Assign Associate Editor drop-down.",
+        "The developer-mode Dashboards tab is now Publication In-Flight (PIF), so it no longer shares a name with MC's own Dashboards."
+      ]
+    },
+    {
       "version": "0.0.119",
       "date": "2026-12-03",
       "items": [
@@ -15,7 +31,7 @@
       "items": [
         "Works better on journals other than CACM: moving the page title to the top no longer touches editor forms, such as a decision form with a long review.",
         "A Welcome page when you install E-MC, and this What’s New page after major updates. Both are in Settings.",
-        "Team window: links to each section stay in view beside the tabs, and clicking a manuscript under an editor opens it in your Manuscript Central tab."
+        "Team window: links to each section stay in view beside the tabs, and clicking a manuscript under an editor opens it in your MC tab."
       ]
     }
   ]

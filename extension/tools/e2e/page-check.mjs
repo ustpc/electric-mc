@@ -104,9 +104,21 @@ try {
     await page.close();
   }
 
-  // Hold a database upgrade open so the panel closes before erasure finishes.
+  // Open the same ID in another journal and verify both entries in the built panel.
+  const other = await context.newPage();
+  await other.goto('https://mc.manuscriptcentral.com/testj');
   const panel = await context.newPage();
   await panel.goto(new URL('sidepanel.html', worker.url()).href);
+  await panel.getByRole('button', { name: 'Seen', exact: true }).click();
+  for (const site of ['xyzj', 'testj']) {
+    const row = panel.locator('tr[data-site="' + site + '"]');
+    await row.getByText('XYZJ-26-11-9001', { exact: true }).waitFor();
+    await row.getByText(site, { exact: true }).waitFor();
+  }
+  await other.close();
+  console.log('page-check: Seen distinguishes the same manuscript ID in two journals');
+
+  // Hold a database upgrade open so the panel closes before erasure finishes.
   // Delay one real parse's storage acknowledgement until the clear is in progress.
   const parse = await worker.evaluateHandle(() => {
     let started, release;

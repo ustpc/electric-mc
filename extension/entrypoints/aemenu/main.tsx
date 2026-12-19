@@ -4,7 +4,7 @@
 // styles, how people are labeled, and the menu's font and order. People and
 // the hierarchy are edited in the team window, not here. It loads and saves
 // the config as a JSON file, starts over from the config shipped with the
-// extension, previews the result on a copy of the last AE pull-down MC
+// extension, previews the result on a copy of the last AE drop-down MC
 // showed, and has the planned server store's buttons (list, download, and
 // for the admin save and delete), which say they aren't built yet.
 
@@ -151,7 +151,7 @@ function App() {
       return { ...c, groups: gs };
     });
 
-  // ---- MC's last pull-down, for matching and the preview ----
+  // ---- MC's last drop-down, for matching and the preview ----
   const journal = latestJournal(loads);
   const entries = journal ? (loads[journal]?.entries ?? []) : [];
   const names = entries.map((e) => e.name);
@@ -170,7 +170,7 @@ function App() {
     if (!box) return;
     box.innerHTML = '';
     if (!entries.length || valid instanceof Error) return;
-    // A copy of MC's pull-down, built from the names and counts last read.
+    // A copy of MC's drop-down, built from the names and counts last read.
     const table = document.createElement('table');
     const row = table.insertRow();
     row.insertCell().textContent = 'Assign Associate Editor';
@@ -199,7 +199,7 @@ function App() {
   return (
     <div class="wrap">
       <h1>AE menu config</h1>
-      <p class="muted">How MC's Assign Associate Editor pull-down is grouped, labeled and colored in this browser. MC's choices and what it submits never change.</p>
+      <p class="muted">How MC's Assign Associate Editor drop-down is grouped, labeled and colored in this browser. MC's choices and what it submits never change.</p>
       <div class="tools">
         <button class="primary" disabled={!dirty} onClick={() => void save()}>Save</button>
         <button disabled={!dirty} onClick={() => void reload()}>Revert</button>

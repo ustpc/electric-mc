@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// AE workloads from MC's assignment pull-down, and matching MC's names to the
+// AE workloads from MC's assignment drop-down, and matching MC's names to the
 // roster. Synthetic markup and made-up names only.
 import { describe, expect, it } from 'vitest';
 import { journalKey, matchPerson, nameParts, parseOption, readAeLoad } from '../lib/aeload';
@@ -10,7 +10,7 @@ function doc(html: string): Document {
   return new DOMParser().parseFromString(`<html><body>${html}</body></html>`, 'text/html');
 }
 
-const PULLDOWN = `
+const DROPDOWN = `
 <table>
   <tr><td class="hdr">Assign Associate Editor</td></tr>
   <tr><td>Associate Editor:</td><td><select name="XIK_AE_ID">
@@ -35,24 +35,24 @@ describe('parseOption', () => {
 });
 
 describe('readAeLoad', () => {
-  it('reads the AE pull-down', () => {
-    expect(readAeLoad(doc(PULLDOWN))).toEqual([
+  it('reads the AE drop-down', () => {
+    expect(readAeLoad(doc(DROPDOWN))).toEqual([
       { name: 'Editor, Pat', count: 3 },
       { name: 'Editor-Smith, Robin Q.', count: 0 },
       { name: 'Van Example, Sam', count: 12 },
     ]);
   });
   it('needs editor wording near the select', () => {
-    expect(readAeLoad(doc(PULLDOWN.replace(/Assign Associate Editor|Associate Editor:/g, 'Pick one').replace('XIK_AE_ID', 'x')))).toBeNull();
+    expect(readAeLoad(doc(DROPDOWN.replace(/Assign Associate Editor|Associate Editor:/g, 'Pick one').replace('XIK_AE_ID', 'x')))).toBeNull();
   });
-  it('skips reviewer pull-downs', () => {
-    expect(readAeLoad(doc(PULLDOWN.replace(/Assign Associate Editor|Associate Editor:/g, 'Invite Reviewer').replace('XIK_AE_ID', 'x')))).toBeNull();
+  it('skips reviewer drop-downs', () => {
+    expect(readAeLoad(doc(DROPDOWN.replace(/Assign Associate Editor|Associate Editor:/g, 'Invite Reviewer').replace('XIK_AE_ID', 'x')))).toBeNull();
   });
   it('skips selects whose options mostly have no count', () => {
     const html = `<label for="s">Editor</label><select id="s"><option>Editor, Pat (3)</option><option>Editor, Robin</option><option>Editor, Sam</option></select>`;
     expect(readAeLoad(doc(html))).toBeNull();
   });
-  it('finds the pull-down under an "Associate Editor List" title, with "Select an AE" as its placeholder', () => {
+  it('finds the drop-down under an "Associate Editor List" title, with "Select an AE" as its placeholder', () => {
     // Shaped like MC's Assign AE task (2026-11-07); names made up.
     const html = `<table>
       <tr><td colspan="5">Associate Editor List</td></tr>
@@ -64,7 +64,7 @@ describe('readAeLoad', () => {
       </select> View Details Assign</td></tr>
     </table>`;
     expect(readAeLoad(doc(html))?.length).toBe(2);
-    // Without either clue it isn't taken for the AE pull-down.
+    // Without either clue it isn't taken for the AE drop-down.
     const bare = html.replace('Associate Editor List', 'List').replace('Select an AE (# Current Assignments)', 'Select...');
     expect(readAeLoad(doc(bare))).toBeNull();
   });

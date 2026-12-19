@@ -1,6 +1,6 @@
 # mc-watch: print new manuscripts from your ScholarOne queue
 
-`mc_queue.py` checks a list in your ScholarOne Manuscripts (Manuscript Central)
+`mc_queue.py` checks a list in your ScholarOne Manuscripts (formerly Manuscript Central, "MC")
 account, downloads the PDF of each manuscript it hasn't seen before, and prints
 it on your printer. It works for Co-Chairs, Associate Editors (AEs) and
 Editors-in-Chief (EICs). You pick the role center and the list or lists to

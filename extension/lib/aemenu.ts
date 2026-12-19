@@ -1,5 +1,5 @@
 // The AE-assignment menu, regrouped, relabeled and restyled. MC's Assign
-// Associate Editor pull-down lists every editor in one alphabetical run as
+// Associate Editor drop-down lists every editor in one alphabetical run as
 // "Last, First (n)". A config moves the options into groups (for the
 // Opinion Co-Chair: section heads, then AEs, then everyone else), each
 // under a labeled divider (an <optgroup>) with its own color and weight, and
@@ -211,7 +211,7 @@ function sameSurname(a: string, b: string): boolean {
  * The team member an editor MC names, if exactly one fits. When no given
  * name fits ("Gray, Timothy" for a team's "Tim Gray"), a nickname is
  * taken only when exactly one own team person has that family name and no
- * other editor in `menu` (the names in the same pull-down) shares it, so a
+ * other editor in `menu` (the names in the same drop-down) shares it, so a
  * namesake from another section never lands in the team's groups.
  */
 export function personFor(mcName: string, team: Team | null | undefined, menu?: readonly string[]): TeamPerson | undefined {
@@ -336,7 +336,7 @@ function keepSelection(select: HTMLSelectElement, change: () => void) {
 }
 
 /**
- * Regroup, relabel and restyle MC's AE pull-down on this page. Returns
+ * Regroup, relabel and restyle MC's AE drop-down on this page. Returns
  * whether there was one. Running it again with the same config changes
  * nothing, so the page's mutation observer doesn't loop. A select MC
  * already divides into its own optgroups is left alone.
@@ -368,11 +368,11 @@ function sameEditor(a: string, b: string): boolean {
 }
 
 /** What applyAeMenu did, for the log: 'styled', or why not. */
-export type AeMenuResult = 'styled' | 'no AE pull-down' | "MC's own groups";
+export type AeMenuResult = 'styled' | 'no AE drop-down' | "MC's own groups";
 
 export function aeMenuStatus(doc: Document, config: AeMenuConfig, team: Team | null | undefined, first?: FirstGroup): AeMenuResult {
   const found = findAeSelect(doc);
-  if (!found) return 'no AE pull-down';
+  if (!found) return 'no AE drop-down';
   const { select } = found;
   if (!select.hasAttribute(MENU) && select.querySelector('optgroup')) return "MC's own groups";
   if (!doc.getElementById(STYLE_ID)) {
@@ -394,7 +394,7 @@ export function aeMenuStatus(doc: Document, config: AeMenuConfig, team: Team | n
   const firsts: Array<Item & { rank: number }> = [];
   const pinned: Item[] = [];
   const pinnedTitles = new Set<string>();
-  // Every editor's name in this pull-down, so a nickname match can check for namesakes.
+  // Every editor's name in this drop-down, so a nickname match can check for namesakes.
   const menuNames = options.map((o) => mcText(o)).filter((t) => !PLACEHOLDER.test(t)).map((t) => parseOption(t)?.name ?? t);
   options.forEach((option, mcIndex) => {
     const mc = mcText(option);
@@ -458,7 +458,7 @@ export function aeMenuStatus(doc: Document, config: AeMenuConfig, team: Team | n
   return 'styled';
 }
 
-/** Put MC's AE pull-down back as MC drew it. */
+/** Put MC's AE drop-down back as MC drew it. */
 export function clearAeMenu(doc: Document): void {
   doc.getElementById(STYLE_ID)?.remove();
   for (const select of Array.from(doc.querySelectorAll<HTMLSelectElement>(`select[${MENU}]`))) {

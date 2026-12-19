@@ -5,8 +5,8 @@
 [![CI](https://github.com/ustpc/electric-mc/actions/workflows/ci.yml/badge.svg)](https://github.com/ustpc/electric-mc/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/ustpc/electric-mc/graph/badge.svg)](https://app.codecov.io/gh/ustpc/electric-mc)
 
-Electric Manuscript Central is a Chrome extension that makes ScholarOne
-Manuscripts (Manuscript Central, "MC") easier to use. It runs on
+Electric MC is a Chrome extension that makes ScholarOne Manuscripts
+(formerly Manuscript Central, "MC") easier to use. It runs on
 `*.manuscriptcentral.com` pages, restyles them, and adds a side panel. It
 works on its own, with no account and no server. Everything it adds to an MC
 page is bold brown, so you can always tell it apart from MC itself. Nothing
@@ -38,7 +38,7 @@ Whole-project source review: [2026-12-01 system audit](doc/audits/2026-12-01%20S
 - **Your password manager works on the login page.** 1Password and Chrome's
   password manager fill MC's login form, and the extension can press Log In
   for you.
-- **Revisions stand out.** Queue rows for revised manuscripts (.R1, .R2, …)
+- **Revisions stand out.** Rows in manuscript lists for revised manuscripts (.R1, .R2, …)
   are bold on light yellow.
 - **The history of a revision at a glance.** Peer Review Milestones gain the
   previous version's dates, decision, days taken, AE and co-chair, and
@@ -72,14 +72,14 @@ Everything AEs get, plus:
 
 - **Straight to the Co-Chair Center.** If you have both the AE and Co-Chair
   Centers, logging in takes you to the Co-Chair Center.
-- **An AE menu you can read.** MC's Assign Associate Editor pull-down is
+- **An AE menu you can read.** MC's Assign Associate Editor drop-down is
   regrouped under dividers (for example column heads, then section AEs, then
   everyone else), relabeled with each editor's section, and colored by
   group. What MC submits doesn't change. Set it up in Settings > AE
   assignment menu.
 - **Original AE first on revisions.** On a revision's Assign AE task, the
   AEs who handled earlier versions are named and put at the top of the
-  pull-down.
+  drop-down.
 - **One team database.** The EIC and deputy, co-chairs, sections with their
   heads and AEs, and columns with their columnists, shown as a tree and
   edited in its own window. The Team window, the AE menu and Suggested AEs all
@@ -88,21 +88,22 @@ Everything AEs get, plus:
   with roles, institutions and expertise, and how many manuscripts each
   editor has now. "Hide columnists" leaves only the people who take
   assignments.
-- **Suggested AEs** (in development). On a manuscript page, the side panel
+- **Suggested AEs** (in development). On a Manuscript Details page, the side panel
   ranks your AEs by how close their published work is to the manuscript,
   with each one's current load. Profiles come from public OpenAlex and DBLP
   records; the matching runs on your computer. Setup:
   [extension/tools/ae-profiles/README.md](extension/tools/ae-profiles/README.md).
 - **What's waiting for the EIC.** Recommendations you send the EIC are kept
-  in a To EIC list and marked in the queues until the EIC acts. One click
+  in a To EIC list and marked in manuscript lists until the EIC acts. One click
   copies the list.
 - **No decision without a word to the author, and on to the next
   manuscript,** also after Commit Decision (an immediate reject, say).
 - **Moderate notes.** Co-chairs and the EIC can delete any note on a
   manuscript.
 
-Coming: dashboards of every manuscript each AE is handling across sections
-and journals; alerts for overdue reviews, plagiarism checks and decisions
+Coming: Publication In-Flight (PIF) views of every manuscript each AE is
+handling across sections and journals; alerts for overdue reviews,
+iThenticate Originality Reports and decisions
 from MC's emails; chat per manuscript with role-based visibility.
 
 ## For developers
@@ -113,4 +114,4 @@ from MC's emails; chat per manuscript with role-based visibility.
 - [backend/](backend/): the optional notes server (Rust on AWS Lambda).
 - [doc/planning/](doc/planning/): design documents.
 - [AGENTS.md](AGENTS.md): rules for anyone working here. Above all, real
-  Manuscript Central data never goes in this repository.
+  MC data never goes in this repository.

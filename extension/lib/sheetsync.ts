@@ -7,7 +7,8 @@
 import type { SeenManuscript } from './messages';
 import type { ManuscriptDetails } from '../parsers/types';
 import { makeQueue } from './queue';
-import { KEY_HEADER, queueRows, rowFor, validWebAppUrl, type PageExtras, type ScriptReply, type SheetConfig, type SheetConfigReply, type SheetRow } from './sheetdb';
+import { manuscriptKey } from './seen';
+import { queueRows, rowFor, validWebAppUrl, type PageExtras, type ScriptReply, type SheetConfig, type SheetConfigReply, type SheetRow } from './sheetdb';
 
 export interface SheetStore {
   cfg?: SheetConfig;
@@ -26,12 +27,18 @@ export interface SyncDeps {
   now(): string;
 }
 
-/** The rows for the manuscripts `ids`, from Seen, with a details page's extras on its own manuscript. */
-export function rowsFor(ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined, version: string): SheetRow[] {
+type SheetPage = ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'> & { site: string | null };
+
+/** The rows for the requested store keys, from Seen, with a details page's extras on its own manuscript. */
+export function rowsFor(keys: string[], seen: Record<string, SeenManuscript>, page: SheetPage | undefined, version: string, stored: Record<string, PageExtras> = {}): SheetRow[] {
   const out: SheetRow[] = [];
-  for (const id of new Set(ids)) {
-    const m = seen[id];
-    if (m) out.push(rowFor(m, page && page.baseId === id ? page : undefined, version));
+  for (const key of new Set(keys)) {
+    const m = seen[key];
+    if (!m) continue;
+    // The page's own extras win; otherwise what the manuscript database knows (lib/db.ts).
+    const saved = stored[manuscriptKey(m.site, m.baseId)];
+    const extras = page && page.site === m.site && page.baseId === m.baseId ? { ...saved, ...page, words: saved?.words } : saved;
+    out.push(rowFor(m, extras, version));
   }
   return out;
 }
@@ -52,7 +59,7 @@ const same = (a: SheetRow | undefined, b: SheetRow) => !!a && JSON.stringify(a) 
 
 /** Check the current settings at the point of sending, including between batches. */
 async function send(deps: SyncDeps, cfg: SheetConfig, rows: SheetRow[], current?: () => boolean): Promise<ScriptReply> {
-  if (!(await deps.allowed())) return { ok: false, error: 'Chrome has not allowed E-MC to reach Google Apps Script (Dashboards tab → Allow)' };
+  if (!(await deps.allowed())) return { ok: false, error: 'Chrome has not allowed E-MC to reach Google Apps Script (PIF tab → Allow Google Apps Script)' };
   if (await deps.erasurePending()) return { ok: false, error: ERASURE_HOLD };
   if (!(await deps.developer())) return { ok: false, error: 'Developer mode is off' };
   if (current && !current()) return { ok: false, error: 'Sheet connection is changing' };
@@ -80,7 +87,8 @@ export async function flush(deps: SyncDeps, chunk = 100, current?: () => boolean
   for (;;) {
     const s = await deps.load();
     const cfg = s.cfg;
-    const rows = Object.values(s.pending).slice(0, chunk);
+    const batch = Object.entries(s.pending).slice(0, chunk);
+    const rows = batch.map(([, row]) => row);
     const left = Object.keys(s.pending).length;
     if (!cfg?.webAppUrl || !rows.length) return { sent, left };
     const fail = async (error: string) => {
@@ -99,7 +107,7 @@ export async function flush(deps: SyncDeps, chunk = 100, current?: () => boolean
       return { sent, left: Object.keys(after.pending).length, error: 'Sheet connection changed' };
     }
     const pending = { ...after.pending };
-    for (const r of rows) if (same(pending[r[KEY_HEADER]!], r)) delete pending[r[KEY_HEADER]!];
+    for (const [key, row] of batch) if (same(pending[key], row)) delete pending[key];
     await deps.savePending(pending);
     sent += rows.length;
     await patchCfg(deps, cfg, (cur) => ({ lastSent: deps.now(), lastError: undefined, sentRows: (cur.sentRows ?? 0) + rows.length, sheetUrl: reply.sheetUrl ?? cur.sheetUrl }));
@@ -169,19 +177,19 @@ export function sheetSync(host: SheetHost) {
           const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
           const snapshot = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
           if (!confirmation) return { ok: false, pending: count, confirmation: snapshot };
-          if (confirmation !== snapshot) return { ok: false, error: 'The unsent rows changed. Save again to review the current queue.' };
+          if (confirmation !== snapshot) return { ok: false, error: 'The unsent rows changed. Save again to review the unsent rows.' };
         }
         await host.replaceConnection({ webAppUrl, token, destination: crypto.randomUUID() });
         return { ok: true };
       });
     },
     /** After a parse: queue the rows of the manuscripts it touched (developer mode, Sheet set up). */
-    queue: (ids: string[], seen: Record<string, SeenManuscript>, page: (ManuscriptDetails & Pick<PageExtras, 'abstract' | 'keywords'>) | undefined, destination?: string | null) =>
+    queue: (keys: string[], seen: Record<string, SeenManuscript>, page: SheetPage | undefined, destination?: string | null, stored?: () => Promise<Record<string, PageExtras>>) =>
       q(async () => {
         if (!(await host.developer())) return;
-        if (await enqueue(host, rowsFor(ids, seen, page, host.version), destination)) schedule();
+        if (await enqueue(host, rowsFor(keys, seen, page, host.version, await stored?.()), destination)) schedule();
       }),
-    /** Dashboards tab: does the script answer, with this URL and token? */
+    /** PIF tab: does the script answer, with this URL and token? */
     test: (destination?: string) => {
       const start = generation;
       return q(async (): Promise<ScriptReply> => {
@@ -198,11 +206,11 @@ export function sheetSync(host: SheetHost) {
         return reply;
       });
     },
-    /** Dashboards tab: queue every Seen manuscript, then send. */
-    sendAll: async (seen: Record<string, SeenManuscript>, destination?: string) => {
+    /** PIF tab: queue every Seen manuscript, then send. */
+    sendAll: async (seen: Record<string, SeenManuscript>, destination?: string, stored: Record<string, PageExtras> = {}) => {
       const start = generation;
       if (!(await host.developer())) return { ok: false, error: 'Developer mode is off' };
-      const queued = await q(() => enqueue(host, rowsFor(Object.keys(seen), seen, undefined, host.version), destination));
+      const queued = await q(() => enqueue(host, rowsFor(Object.keys(seen), seen, undefined, host.version, stored), destination));
       if (queued === null || start !== generation) return { ok: false, error: 'Sheet connection changed' };
       const r = await flushNow(start);
       return { ok: !r.error, queued, ...r };

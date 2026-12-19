@@ -16,6 +16,7 @@ import { openMatrix } from '../../lib/windows';
 import { TeamTree } from '../../components/TeamTree';
 import { PersonForm } from '../../components/PersonForm';
 import { installQuickTips } from '../../lib/quicktip';
+import { installMidHoverViaRuntime } from '../../lib/midhover';
 
 function App() {
   const [team, setTeam] = useState<Team | null>(null);
@@ -126,5 +127,6 @@ function App() {
   );
 }
 
+installMidHoverViaRuntime(document);
 render(<App />, document.getElementById('app')!);
 installQuickTips();

@@ -23,7 +23,7 @@ export const PROBES = {
   taskLinks: (doc: Document) => taskLinks(doc).size > 0,
   /** The previous/next manuscript arrows. */
   navBar: (doc: Document) => !!findNavBar(doc),
-  /** The Assign Associate Editor pull-down. */
+  /** The Assign Associate Editor drop-down. */
   aeSelect: (doc: Document) => !!findAeSelect(doc),
   /** A "… Recommends" form. */
   recommendsForm: (doc: Document) => recommendsRole(doc) !== null,
@@ -41,7 +41,7 @@ export type ProbeName = keyof typeof PROBES;
 export type ProbeResults = Partial<Record<ProbeName, boolean>>;
 
 /**
- * Parts MC shows on a page only in some states: the Assign AE pull-down only
+ * Parts MC shows on a page only in some states: the Assign Associate Editor drop-down only
  * while a paper waits for an AE, the arrows only when the paper was opened
  * from a list, a Recommends form or task only when one is due. Their absence
  * says nothing about MC changing, so they are counted and logged but never

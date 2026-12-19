@@ -99,6 +99,7 @@ export async function saveToFolder(
   progress: (done: number, id: string) => void = () => {},
   get: typeof fetch = fetch,
   lock: Lock = webLock,
+  onSaved: (id: string) => void = () => {},
 ): Promise<{ saved: number; failed: string[] }> {
   let saved = 0;
   const failed: string[] = [];
@@ -117,6 +118,7 @@ export async function saveToFolder(
         await w.close();
       });
       saved++;
+      onSaved(it.id);
     } catch {
       failed.push(it.id);
     }
@@ -135,13 +137,17 @@ export async function handToFolder(
   session: { set(v: Record<string, unknown>): Promise<void>; remove(k: string): Promise<void> },
   openTab: (job: string) => Promise<unknown>,
   job: string = crypto.randomUUID(),
+  site: string | null = null,
 ): Promise<void> {
   const key = `dljob:${job}`;
-  await session.set({ [key]: items });
+  // dlrec: the job's journal, for recording each saved file; Clear all data removes it.
+  const rec = `dlrec:${job}`;
+  await session.set({ [key]: items, [rec]: { site } });
   try {
     await openTab(job);
   } catch (e) {
     await session.remove(key);
+    await session.remove(rec);
     throw e;
   }
 }

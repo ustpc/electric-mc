@@ -1,9 +1,9 @@
 # Electric MC features
 
-Electric MC addresses longstanding usability issues observed in ScholarOne Manuscripts (previously known as Manuscript Central). This list feeds the announcement, the Chrome Web Store page and the
+Electric MC addresses longstanding usability issues observed in ScholarOne Manuscripts (formerly Manuscript Central, "MC"). This list feeds the announcement, the Chrome Web Store page and the
 pitch to associate editors. The website's [Minor UI improvements](https://ustpc.github.io/electric-mc/improvements/) page groups the small ones.
 
-## For everyone who uses Manuscript Central
+## For everyone who uses MC
 
 - **Your password manager works on the login page .** 1Password and
   Chrome's own password manager recognize MC's login form, fill it, and the
@@ -54,6 +54,17 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   MC tabs only and stays out of the way on every other site.
 - **Click the ID to open a manuscript.** No more aiming for the
   little Take Action button.
+- **Hover over any manuscript ID (now).** Wherever a manuscript ID shows,
+  on MC's pages, in the side panel and in the Team window, resting the
+  pointer on it shows what Electric MC has learned: title, authors, word
+  count and status. Right-click it and choose **Electric MC: Audit** for
+  its full record and history in a new tab.
+- **A manuscript database in your browser (now).** Every manuscript you
+  open or see in a list gets one local record with each version's
+  metadata (authors, abstract, keywords, word count and more) and a history
+  of what you did with it. The Seen tab shows the journal, authors and
+  word count and searches by author. To open a Seen entry, switch to an
+  MC tab for its journal first.
 - **"+ Search" is ready to type in (now).** Pressing MC's "+ Search" puts
   the cursor in the search box, so you can type or paste an ID at once.
 - **One search result opens itself (optional).** When a search finds
@@ -74,8 +85,8 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
 
 ## For editors and reviewers
 
-- **Revisions stand out (now).** Queue rows for revised manuscripts (.R1,
-  .R2, …) are bold on light yellow, so the papers coming back to you are easy
+- **Revisions stand out (now).** Rows in manuscript lists for revised manuscripts (.R1,
+  .R2, …) are bold on light yellow, so the manuscripts coming back to you are easy
   to spot. A switch turns it off.
 - **PDFs at a readable size (now).** Manuscript PDFs open in Chrome's
   viewer at 150% by default, or the zoom you pick in Settings (125 to 200%,
@@ -94,7 +105,7 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   days it took, and its AE and co-chair to Peer Review Milestones, and puts
   each earlier version's AE next to it in Version History, from the versions
   you've opened. On the Assign AE task it names the original AE in the
-  Associate Editor List and puts them at the top of the pull-down, so a
+  Associate Editor List and puts them at the top of the drop-down, so a
   revision is easy to send back to them.
 - **No recommendation without a choice (now).** Submit in a Recommends
   table (or Commit Decision in a Decision box) does nothing until one of the
@@ -123,11 +134,11 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
 
 - **What's waiting for the EIC.** Recommend a decision under
   Co-Chair Recommends and the extension keeps it in a To EIC list and marks
-  the manuscript in the queue grid, which MC itself doesn't, until the EIC
+  the manuscript in manuscript lists, which MC itself doesn't, until the EIC
   acts. One click copies the list for the EIC.
 - **One-button review (testing).** Next to MC's Assign button, after you've
   opened the PDF: check "review" and press "one-button review". The
-  extension assigns the paper to your own AE entry and takes you to the AE
+  extension assigns the manuscript to your own AE entry and takes you to the AE
   recommendation. Nothing is picked for you: after you pick the
   recommendation (Reject, Minor Revision, …), write your comments and press
   Submit, it makes the same co-chair recommendation with the same comments
@@ -135,9 +146,9 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
 - **Flags, named (now).** MC's flag icons carry no words. The extension
   learns each one's label from the "Flag This Manuscript" panel and writes
   it beside the icon in italics: "(flagged: 3 or more rejections)".
-- **Decisions you made, marked in the queue (now).** An immediate decision made without
+- **Decisions you made, marked in manuscript lists (now).** An immediate decision made without
   assigning an AE leaves the manuscript in MC's Assign AE list. The
-  extension notes the choice when you press Submit and, in queue lists and
+  extension notes the choice when you press Submit and, in manuscript lists and
   search results, prints your choice and the role you made it in (as AE or
   as co-chair) in blue under its ID until the decision letter goes out. Only
   a decision made as co-chair with no AE assigned also shades the rows light
@@ -147,7 +158,7 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   whole section team (column heads, columnists and associate editors) with
   photos, roles, institutions and expertise, and shows next to each editor
   how many manuscripts they have right now, as MC's Assign Associate Editor
-  pull-down reports it. Search by name, column or expertise. "Hide
+  drop-down reports it. Search by name, column or expertise. "Hide
   columnists" leaves only the people who take assignments: the column
   heads and the AEs. Two tabs: Org chart (the team tree) and People &
   assignments, which lists under each editor the manuscripts assigned to
@@ -167,7 +178,7 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   links and photo are editable, and
   the Team window, the AE menu and Suggested AEs all use the same record.
 - **An AE menu you can read (now).** MC's Assign Associate Editor
-  pull-down is one long alphabetical list of "Last, First". Electric MC
+  drop-down is one long alphabetical list of "Last, First". Electric MC
   regroups it under dividers (for the Opinion Co-Chair: column heads, then
   Opinion AEs, then everyone else), relabels people with their sections from the team
   database ("Example Column - Pat Editor" instead of "Editor, Pat"), and gives each
@@ -178,26 +189,33 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   download, are coming.
 - **Suggested AEs for each manuscript (in development).** On the side panel's Assigning tab (co-chairs and the EIC): open a manuscript and the
   side panel ranks your AEs by how close their published work is to its
-  title, abstract and keywords, with each AE's current load and the paper of
+  title, abstract and keywords, with each AE's current load and the manuscript of
   theirs that matched best. AE profiles are built from public OpenAlex and
   DBLP records; the matching runs on your computer with no AI service and
   nothing about the manuscript leaves it.
-- **Manuscript database in a Google Sheet (developer mode, test builds).**
-  The side panel's Dashboards tab connects E-MC to a Google Sheet you own,
+- **Publication In-Flight (PIF): a manuscript database in a Google Sheet
+  (developer mode, test builds).** The side panel's PIF tab connects E-MC to a Google Sheet you own,
   through a small Apps Script you paste into it (tools/sheets/). Every
-  manuscript you open in MC becomes one row, keyed by its manuscript ID:
+  manuscript you open in MC becomes one row keyed by journal and base ID. It includes
   title, type, authors, abstract, keywords, status, revision count,
   submission and decision dates, the date accepted, AEs and more. Rows are
   updated by revision. A new revision clears earlier revision details, and
   user-defined columns are preserved. Turning developer mode off holds
   pending rows on the device and stops further sends. Build views on other sheets with
   `QUERY()`. Columns that need AI (summary, topics, suggested section) stay
-  empty until AI use is approved; word count isn't collected yet.
+  empty until AI use is approved. Word count comes from the PDFs E-MC has
+  counted. From 0.9.5, update and redeploy the Sheet's Apps Script to send
+  rows. Older scripts can overwrite another journal's row, so E-MC keeps
+  pending rows until the script supports both keys.
 
 ## Privacy
 
+- The manuscript database, hover cards and Audit page are local to your
+  browser: nothing in them is synced or sent anywhere, except to a PIF Sheet
+  you set up yourself in developer mode, which gets the stored authors,
+  abstract, keywords and word count with each row.
 - Nothing leaves your browser unless you set a notes server or, in
-  developer mode, the manuscript database Sheet. The Sheet gets one row of
+  developer mode, the PIF Sheet. The Sheet gets one row of
   MC data per manuscript, including its title, authors and abstract, in a
   Google Sheet you own. A notes server, once set, gets your MC identity and this browser's public key, a hash of
   each manuscript's title (never the title), and your notes. Notes are
@@ -212,11 +230,12 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
 
 - **Chat per manuscript** with role-based visibility, including for people
   added later.
-- **Alerts** for overdue reviews, plagiarism-check results and decisions,
+- **Alerts** for overdue reviews, iThenticate Originality Report results and decisions,
   from MC's own emails.
-- **Dashboards** of every manuscript each AE is handling, across journals.
+- **PIF views** of every manuscript each AE is handling, across journals,
+  built on the PIF Sheet.
 - **Assignment requests for column heads.** A column head picks the AE a
-  paper should go to, and the co-chairs and staff work through a queue of
+  manuscript should go to, and the co-chairs and staff work through a list of
   those requests; the column head is told when it's done.
 - **A message board** in the side panel, with unseen counts and history
   by week for 2 months.

@@ -26,7 +26,7 @@ change only with a new upload.
 - **Name:** `Electric MC`
 - **Summary** (manifest `description`, 132 characters at most):
 
-  > Makes ScholarOne Manuscripts easier for editors: readable titles, revisions, a grouped AE menu, notes, and on to the next paper.
+  > Makes ScholarOne Manuscripts easier for editors: readable titles, revisions, a grouped AE menu, notes and on to the next manuscript.
 
 ## 2. Store listing tab
 
@@ -35,35 +35,35 @@ change only with a new upload.
 **Description:**
 
 ```text
-Electric MC makes ScholarOne Manuscripts (Manuscript Central) easier to use for the editors and associate editors who run peer review.
+Electric MC makes ScholarOne Manuscripts (formerly Manuscript Central, "MC") easier to use for the editors and associate editors who run peer review.
 
 For everyone:
-• Easier login. Adds hints so that 1Password and Chrome's password manager work properly on the Manuscript Central login form, and Electric MC can press Log In for you.
-• Readable tab titles. Each tab is named for the manuscript or queue it shows, so your history and Back menu make sense.
+• Easier login. Adds hints so that 1Password and Chrome's password manager work properly on the MC login form, and Electric MC can press Log In for you.
+• Readable tab titles. Each tab is named for the manuscript or manuscript list it shows, so your history and Back menu make sense.
 • Choose a file and it's attached, with no separate Attach click.
 • Many user interface tweaks for improved usability: larger fonts, larger buttons, tables that resize horizontally with your browser, and PDFs that open at the zoom you choose.
 • Click a manuscript ID to open it; bigger previous/next arrows; click anywhere in a choice row to pick it.
-• Optional keepalives so Manuscript Central doesn't log you out while you read (stops after 48 idle hours).
+• Optional keepalives so MC doesn't log you out while you read (stops after 48 idle hours).
 • A side panel with everything known about the manuscript on screen, which can pop out into its own window.
-• A per-site on/off switch. Everything Electric MC adds is bold brown, so you can tell it from Manuscript Central.
+• A per-site on/off switch. Everything Electric MC adds is bold brown, so you can tell it from MC.
 
 For editors and associate editors:
-• Highlights revisions (.R1, .R2, …) in your queues.
+• Highlights revisions (.R1, .R2, …) in your manuscript lists.
 • Provides word count for PDFs of submitted manuscripts.
 • Earlier versions at a glance: on a revision, who handled each earlier version, when it was submitted and when its decision went out, and a clearer Version History box.
 • On to the next manuscript: after you submit a recommendation or commit a decision, Electric MC opens the next manuscript in the list, on the same task you were on.
 • Allows editors to keep per-manuscript and per-author notes. (Currently notes stay on your computer, but soon you will be able to exchange them with other editors and have the notes protected with end-to-end encryption.) They're separate from MC's own Notes and never appear in MC.
 
 For section editors (co-chairs):
-• A readable AE menu: the Assign Associate Editor pull-down regrouped under dividers, relabeled with each editor's section, and colored by group, with role accounts you choose pinned at the top. What Manuscript Central submits doesn't change.
+• A readable AE menu: the Assign Associate Editor drop-down regrouped under dividers, relabeled with each editor's section, and colored by group, with role accounts you choose pinned at the top. What MC submits doesn't change.
 • On a revision's Assign AE task, the earlier version's AE is named in the Associate Editor List and listed first, so the revision can go back to them.
 • One team database, and a Team window with each editor's current load.
 • Suggested AEs: the side panel ranks your AEs by how close their published work is to the manuscript. The matching runs on your computer with a model bundled in the extension.
-• A To EIC list of the recommendations you've sent, marked in your queues until the EIC acts.
+• A To EIC list of the recommendations you've sent, marked in your manuscript lists until the EIC acts.
 
 Privacy: everything stays in your browser unless you set an optional notes server to share notes with your editors. Electric MC uses no analytics and sends nothing about your manuscripts to any AI service. Settings sync through your Chrome profile; manuscript data stays on this computer.
 
-Electric MC works with ScholarOne Manuscripts. It is an independent project and is not affiliated with or endorsed by Clarivate or Silverchair.
+Electric MC works with ScholarOne Manuscripts. It is an independent project and is not affiliated with or endorsed by Silverchair (which owns ScholarOne) or Clarivate.
 
 Source code: https://github.com/ustpc/electric-mc
 ```
@@ -78,10 +78,10 @@ Source code: https://github.com/ustpc/electric-mc
 | Marquee tile 1400×560 | No | — |
 | YouTube video | No | — |
 
-The placeholder screenshot is a queue page built from the synthetic test
+The placeholder screenshot is a manuscript list page built from the synthetic test
 fixtures, with a revision highlighted. Better screenshots would show the side
-panel next to a real-looking queue and the Earlier Versions rows on a
-manuscript page. **Never use a screenshot of a real manuscript:** titles,
+panel next to a real-looking manuscript list and the Earlier Versions rows on a
+Manuscript Details page. **Never use a screenshot of a real manuscript:** titles,
 author and reviewer names are confidential.
 
 **Additional fields:**
@@ -96,7 +96,7 @@ author and reviewer names are confidential.
 **Single purpose:**
 
 ```text
-Improves the ScholarOne Manuscripts (Manuscript Central) web pages for journal editors: clearer tab titles and navigation, highlighted revisions, information about earlier manuscript versions, a readable AE assignment menu, its own per-manuscript notes, and password-manager-friendly login.
+Improves the ScholarOne Manuscripts (formerly Manuscript Central, "MC") web pages for journal editors: clearer tab titles and navigation, highlighted revisions, information about earlier manuscript versions, a readable AE assignment menu, its own per-manuscript notes, and password-manager-friendly login.
 ```
 
 **Permission justifications:**
@@ -104,11 +104,11 @@ Improves the ScholarOne Manuscripts (Manuscript Central) web pages for journal e
 | Permission | Justification to paste |
 |------------|------------------------|
 | `storage` | Saves the user's settings (synced through their Chrome profile) and, locally, the manuscripts they have viewed, their notes, the team database and AE menu layout, AE profiles for suggestions, and a debug log. Nothing is sent off the device unless the user sets a notes server. |
-| `sidePanel` | The extension's interface is a side panel that shows what it found on the current Manuscript Central page, the manuscripts seen so far, and settings. |
+| `sidePanel` | The extension's interface is a side panel that shows what it found on the current MC page, the manuscripts seen so far, and settings. |
 | `tabs` | The side panel follows the active tab, so it needs to know which tab is active and when its URL changes, and it can reload the tab after a setting changes. It also opens the Team window and the team and AE-menu editors in their own windows. |
 | `downloads` | Lets the user save the extension's debug log to their Downloads folder so they can send it with a bug report. Only on an explicit button click. |
-| `contextMenus` | Adds "Turn off on this site" / "Turn on for this site" to the toolbar icon's right-click menu. |
-| Host permission `https://*.manuscriptcentral.com/*` | The extension only works on Manuscript Central. It reads those pages to find manuscript IDs, titles and assignments, and changes them (tab title, highlighting, extra rows). Journals each have their own subdomain, hence the wildcard. |
+| `contextMenus` | Adds "Turn off on this site" / "Turn on for this site" to the toolbar icon's right-click menu, and "Electric MC: Audit" to the right-click menu on MC pages and the extension's own pages, which opens the local audit log of the manuscript ID clicked. |
+| Host permission `https://*.manuscriptcentral.com/*` | The extension only works on ScholarOne Manuscripts (MC). It reads those pages to find manuscript IDs, titles and assignments, and changes them (tab title, highlighting, extra rows). Journals each have their own subdomain, hence the wildcard. |
 
 **Remote code:** No, I am not using remote code. All JavaScript is in the package. The Suggested AEs model and its WebAssembly runtime are bundled too (hence `wasm-unsafe-eval` in the extension's content security policy); nothing is downloaded at run time.
 
@@ -118,7 +118,7 @@ Improves the ScholarOne Manuscripts (Manuscript Central) web pages for journal e
 future". Today nothing leaves the browser, but the planned backend will
 receive manuscript and assignment data, so tick:
 
-- **Personally identifiable information:** names of editors, reviewers and authors shown on Manuscript Central pages.
+- **Personally identifiable information:** names of editors, reviewers and authors shown on MC pages.
 - **Website content:** manuscript IDs, titles and statuses.
 
 Leave everything else unticked: health, financial, authentication information,

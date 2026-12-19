@@ -58,10 +58,10 @@ build instead.
   Account", in the same place and style, and still work. The sign-up wording
   made 1Password offer to generate a password instead of filling your
   login; a picture has no words for it to read.
-- **Revisions.** Queue rows for revisions (.R1, .R2, …) are bold on light
+- **Revisions.** Rows in manuscript lists for revisions (.R1, .R2, …) are bold on light
   yellow. Turn it off in Settings.
-- **Earlier versions.** Every manuscript page you open records that
-  version's AE and dates. On a revision's details page the extension writes
+- **Earlier versions.** Every Manuscript Details page you open records that
+  version's AE and dates. On a revision's Manuscript Details page the extension writes
   each earlier version's AE under its ID in Version History. For a version
   it hasn't seen, the note asks you to open that version once. Nothing is
   looked up in the background any more: loading MC pages beside your tab
@@ -119,24 +119,24 @@ build instead.
   keeps them and Back shows them as they were. MC pages then stay in
   Chrome's cache on this computer.
 - **AE assignment menu** (Settings > AE assignment menu, co-chairs). MC's
-  Assign Associate Editor pull-down is regrouped, relabeled from the team
+  Assign Associate Editor drop-down is regrouped, relabeled from the team
   database and colored per group (`lib/aemenu.ts`). The default grouping is
   enabled; the shipped config contains no real
   people. Load or build a team to add its labels and group membership.
   **Edit the team…** and **Edit the AE menu config…** open their editors in
-  their own windows. Each page with the pull-down logs an "AE menu" line
+  their own windows. Each page with the drop-down logs an "AE menu" line
   saying whether it was styled, or why not.
 - **Bigger arrows.** MC's previous/next manuscript arrows ("7 / 8") are
-  redrawn twice as big, as sharp round brown buttons, and so are the grids'
+  redrawn twice as big, as sharp round brown buttons, and so are the manuscript lists'
   page arrows beside "Manuscripts 11-12 of 12".
 - **Radio-button rows.** In MC's choice tables (Co-Chair Recommends and
   the like), click anywhere in a row to pick it.
-- **Clickable IDs.** On MC's grids, the manuscript ID is a link that does
+- **Clickable IDs.** In MC's manuscript lists, the manuscript ID is a link that does
   what the Take Action button does.
 - **To EIC tab** (co-chairs only). When you recommend a decision under
   Co-Chair Recommends, the extension reads it from the manuscript's
   Recommendations box, adds it to the To EIC list, and notes it in brown in
-  the grid's Status column ("you recommended Reject …; waiting for the
+  the manuscript list's Status column ("you recommended Reject …; waiting for the
   EIC"), since MC keeps the manuscript in Awaiting AE Assignment. It leaves
   the list when the recommendation is gone (rescinded or acted on) or the
   decision letter is sent. **Copy summary for the EIC** copies the list as
@@ -152,7 +152,7 @@ build instead.
   own window, formerly the editorial matrix. Org chart shows the team tree,
   and People & assignments lists every column head, columnist and associate
   editor with each one's current number of assigned manuscripts in bold
-  brown. The counts are read from MC's Assign Associate Editor pull-down
+  brown. The counts are read from MC's Assign Associate Editor drop-down
   whenever it is on the page, and the window shows when they were read. The
   extension ships no names: the people come from the team database, which
   you build in the extension (Edit team) or load from a file. Editors in

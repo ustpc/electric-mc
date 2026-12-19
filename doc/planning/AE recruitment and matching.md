@@ -98,7 +98,7 @@ skips the backend:
 - The side panel loads that file into `chrome.storage.local`, embeds the
   open manuscript on the device (`lib/embed.ts`, Transformers.js, WASM on the
   CPU) and ranks AEs with `lib/match.ts` (`rankAes`, `keywordScore`), showing
-  load from MC's AE pull-down. The manuscript vector is not stored.
+  load from MC's AE drop-down. The manuscript vector is not stored.
 - Still to come: storing profiles on the server (#31) so every editor's
   extension shares them, the Scholar "use this profile" button, conflict
   checks, and the prospect → manuscripts view.

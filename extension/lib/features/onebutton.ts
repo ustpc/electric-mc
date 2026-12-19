@@ -60,7 +60,7 @@ export function oneButtonReject(): Feature {
       if (why) showBanner(doc, `One-button review didn't start: ${why}`, 'stop');
       else hooks(ctx).log('one-button review started', {});
     })());
-    if (!shown) skip(ctx, findAeSelect(doc) ? 'no Assign control next to the AE pull-down' : 'no AE pull-down on the page');
+    if (!shown) skip(ctx, findAeSelect(doc) ? 'no Assign control next to the AE drop-down' : 'no AE drop-down on the page');
   };
 
   return {

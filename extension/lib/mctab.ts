@@ -15,7 +15,7 @@ export interface TabLike {
 const MC = /^https:\/\/([^/]+\.)?manuscriptcentral\.com\//;
 
 /** The journal ("cacm") a tab is on: the first path segment of an MC URL. */
-function journalOf(url: string | undefined): string | null {
+export function journalOf(url: string | undefined): string | null {
   if (!url || !MC.test(url)) return null;
   return new URL(url).pathname.split('/').filter(Boolean)[0] ?? null;
 }
@@ -35,7 +35,7 @@ export function pickMcTab<T extends TabLike>(tabs: T[], site: string | null | un
 export async function openInMc(id: string, site?: string | null): Promise<string | null> {
   const tabs = await chrome.tabs.query({ url: 'https://*.manuscriptcentral.com/*' });
   const tab = pickMcTab(tabs, site);
-  if (!tab?.id) return 'Open Manuscript Central in a tab first.';
+  if (!tab?.id) return 'Open MC in a tab first.';
   const r = (await chrome.tabs.sendMessage(tab.id, { type: 'open', id }, { frameId: 0 }).catch(() => null)) as { ok?: boolean } | null;
   await chrome.tabs.update(tab.id, { active: true });
   if (tab.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true });

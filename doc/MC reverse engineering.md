@@ -1,6 +1,6 @@
-# Manuscript Central reverse-engineering notes
+# MC reverse-engineering notes
 
-What we have learned about how ScholarOne Manuscripts ("MC") works, from
+What we have learned about how ScholarOne Manuscripts (formerly Manuscript Central, "MC") works, from
 recorded pages, the developer log and the ScholarOne Admin Guide. Read this
 before writing code that reads or drives an MC page, and add to it when you
 learn something new. People and agents (Claude, Codex) both keep it.

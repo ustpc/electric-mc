@@ -18,7 +18,7 @@ describe('earlier AEs on the Assign AE page', () => {
     expect(earlierIds('XYZJ-2026-0001', 2)).toEqual(['XYZJ-2026-0001.R1', 'XYZJ-2026-0001']);
   });
 
-  it('adds a row to the Associate Editor List above the pull-down, once', () => {
+  it('adds a row to the Associate Editor List above the drop-down, once', () => {
     document.body.innerHTML = PAGE;
     const list = [{ id: 'XYZJ-2026-0001', ae: 'Pat Editor, Sam Editor' }];
     expect(markAeList(document, list)).toBe(true);
@@ -40,7 +40,7 @@ describe('earlier AEs on the Assign AE page', () => {
     );
   });
 
-  it('puts the earlier AE at the top of the pull-down, keeping the rest in MC order', () => {
+  it('puts the earlier AE at the top of the drop-down, keeping the rest in MC order', () => {
     document.body.innerHTML = PAGE;
     const sel = document.getElementById('ae') as HTMLSelectElement;
     expect(aeMenuStatus(document, plainAeMenu(), null, { label: 'Original AE', names: ['Pat Editor, Sam Editor'] })).toBe('styled');

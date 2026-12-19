@@ -2,6 +2,43 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.5 (2026-12-18)
+
+- Seen and the PIF Sheet now keep separate rows when two journals use the same manuscript ID. Seen shows the journal and checks it before opening the manuscript. Earlier editor assignments follow the journal too.
+- PIF waits for database writes before rebuilding rows so Send all includes newly saved authors and abstracts.
+- PIF users need to update and redeploy the Sheet's Apps Script. Pending rows stay in the browser until the script supports both keys. Existing columns and manuscript IDs stay unchanged.
+
+## 0.9.4 (2026-12-18)
+
+- Review fixes for the manuscript database. Clear all data now fails, stays pending and keeps Sheet transfers held if the database can't be cleared; choosing it again finishes the job. The confirmation names the manuscript database and its history.
+- Two journals that use the same manuscript ID are kept apart everywhere: hover cards, the Audit page, the Seen tab and PIF rows use the journal the ID was shown for. Where the journal isn't known (the Team window), the hover card names the journals instead of guessing.
+- PIF: the Sheet script accepts the Word count column. A script deployed before 0.9.3 refuses it; E-MC then sends the rows without word counts and the PIF tab says to update the script, instead of retrying the same batch forever.
+- Download all into a picked folder records one history entry for each file actually written; a refused folder or a failed file records nothing, and a late report after Clear all data is ignored. Downloads batches record each saved PDF.
+- "Note saved" goes into the history only after the note is stored. Right-click Audit keeps the ID right-clicked in the Team window and a popped-out side panel. An open Seen tab refreshes when a word count is saved. The unused "PDF opened" history entry is gone.
+
+## 0.9.3 (2026-12-18)
+
+- A manuscript database in the browser (IndexedDB): one record per manuscript with each version's title, type, authors, abstract, keywords, status, dates, AE and co-chair assignments, reviewer names and PDF word count, plus a history of what was done with it (viewed, seen in a manuscript list at most once a day, words counted, recommendation or decision seen, downloaded, note saved). The Seen list and the To EIC list are imported once. Records not viewed in 2 years are deleted with their history; Clear all data deletes everything. Nothing in it leaves the browser.
+- Hover over a manuscript ID, on MC's pages, in the side panel, the Team window or the matrix, for a card with its title, authors, word count and status. A setting turns the cards off on MC's pages.
+- Right-click a manuscript ID and choose "Electric MC: Audit" for its full record and history in a new tab, with a Copy as text button. With no ID under the pointer it uses the manuscript on the page; elsewhere it lists every manuscript in the database.
+- PDF word counts are saved for the manuscript whose ID is on the cover page. The Seen tab shows Authors and Words columns and searches by author. PIF rows get authors, abstract, keywords and word count from the database.
+
+## 0.9.2 (2026-12-18)
+
+- Review fixes: the PIF tab describes the Queue column as the last manuscript list heading recorded for that revision, which is what it holds. The website says "manuscript" throughout one-button review and spells out ScholarOne Manuscripts on the Minor UI improvements page.
+
+## 0.9.1 (2026-12-18)
+
+- Dependency updates folded in from Dependabot: preact 11.3.0, and for development jsdom 31.2.0, Oxlint 1.97.0, Playwright 1.66.0 and Chrome types 0.3.10; the notes server gets serde 1.0.230 and serde_json 1.0.157. No change in behavior.
+
+## 0.9.0 (2026-12-18)
+
+- Version 0.9: closing in on 1.0. The extension, the website and the documentation now use one set of terms, following ScholarOne's own names.
+- "ScholarOne Manuscripts (formerly Manuscript Central, "MC")" on first mention, then "MC". "Drop-down" everywhere instead of "pull-down"; MC's assignment control is the "Assign Associate Editor drop-down".
+- "Manuscript lists" for the View Manuscripts and Search Results pages, with "queue" kept for the dashboard entries; "Manuscript Details page" for a manuscript's page; "manuscript", not "paper", in messages and the one-button review banner.
+- The person number MC gives each account is the "MC Person ID" (MCID), and plagiarism results are MC's "iThenticate Originality Report".
+- The developer-mode Dashboards tab is now Publication In-Flight (PIF), so it no longer shares a name with MC's own Dashboards.
+
 ## 0.0.147 (2026-12-12)
 
 - Testing a Sheet connection from an older dashboard now reports a changed destination before contacting its replacement.

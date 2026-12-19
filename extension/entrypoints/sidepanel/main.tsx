@@ -2,7 +2,7 @@
 // current Manuscript Central tab, the seen-manuscripts index, authored notes,
 // the debug log and its export, and capture of page HTML for the validator.
 
-import { DashboardsView } from './Dashboards';
+import { PifView } from './Pif';
 import { brokenProbes, NEEDS, type ProbeName, type ProbeStore } from '../../lib/probes';
 import { canKeepBackPages } from '../../lib/backcache';
 import { WEBSITE_URL, WHATS_NEW_URL, RELEASE_NOTES_URL } from '../../lib/releasefeed';
@@ -12,7 +12,8 @@ import { buildExport, type Level, type LogEntry } from '../../lib/log';
 import { DEFAULT_SETTINGS, KEY, SETTINGS_AREA, getSettings, isEnabledFor, panelEnabledFor, saveSettings, setHostEnabled, type CaptureReply, type Msg, type SeenManuscript, type Settings } from '../../lib/messages';
 import { FONT_CHOICES, MC_FONT_PX } from '../../lib/restyle';
 import type { ParseResult } from '../../parsers/types';
-import { filterSeen } from '../../lib/seen';
+import { journalOf } from '../../lib/mctab';
+import { filterSeen, manuscriptKey, seenFor } from '../../lib/seen';
 import { canDelete, canEdit, nowS, sessionNote, titleHash, type Note, type NoteOp, type NotesStore } from '../../lib/notes';
 import { authorLabel, mcName, type McIdentity } from '../../lib/identity';
 import { banKey, deleteNote, listNotes, myKeyId, putNote, type Me } from '../../lib/notesClient';
@@ -24,12 +25,14 @@ import { SuggestedAes } from './SuggestedAes';
 import { AeMenuSettings } from './AeMenuSettings';
 import { openAeMenuEditor, openMatrix } from '../../lib/windows';
 import { installQuickTips } from '../../lib/quicktip';
+import { installMidHoverViaRuntime } from '../../lib/midhover';
+import { allManuscripts, openDb, summarize, type Summary } from '../../lib/db';
 
 const params = new URLSearchParams(location.search);
 const POPOUT = params.has('popout');
 
-type Tab = 'page' | 'assigning' | 'seen' | 'eic' | 'notes' | 'log' | 'dashboards' | 'settings';
-const TAB_LABEL: Partial<Record<Tab, string>> = { eic: 'To EIC', notes: 'E-MC notes' };
+type Tab = 'page' | 'assigning' | 'seen' | 'eic' | 'notes' | 'log' | 'pif' | 'settings';
+const TAB_LABEL: Partial<Record<Tab, string>> = { eic: 'To EIC', notes: 'E-MC notes', pif: 'PIF' };
 // Test builds carry the native-messaging permission; Web Store builds don't.
 const TEST_BUILD = chrome.runtime.getManifest().permissions?.includes('nativeMessaging') ?? false;
 
@@ -193,7 +196,7 @@ function logFromPanel(level: Level, event: string, data?: unknown) {
 }
 
 /** Tabs shown only with Developer on in Settings; they get a box and a tooltip. */
-const DEV_ONLY = new Set<Tab>(['page', 'log', 'dashboards']);
+const DEV_ONLY = new Set<Tab>(['page', 'log', 'pif']);
 
 function App() {
   const [tab, setTab] = useState<Tab>('page');
@@ -223,7 +226,7 @@ function App() {
     try {
       const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
       const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });
-      if (tab?.id === undefined || !panelEnabledFor(tab.url)) return flash('Switch your browser window to a Manuscript Central tab, then press Pop in again.');
+      if (tab?.id === undefined || !panelEnabledFor(tab.url)) return flash('Switch your browser window to an MC tab, then press Pop in again.');
       await chrome.sidePanel.open({ tabId: tab.id });
       window.close();
     } catch (e) {
@@ -238,7 +241,7 @@ function App() {
           <h1>Electric MC <span class="muted">{TEST_BUILD ? 'test build ' : ''}v{chrome.runtime.getManifest().version}{dev && buildLabel()}</span></h1>
           {dev && state && <span class={`pill ${state.result.warnings.length ? 'warn' : ''}`}>{state.result.pageType}</span>}
           <button class="act" onClick={() => void openMatrix()} title="The team: each person's role, column and current assignments">Team</button>
-          <button class="act" onClick={() => void openAeMenuEditor()} title="Edit how MC's Assign Associate Editor pull-down is grouped and labeled">AE menu</button>
+          <button class="act" onClick={() => void openAeMenuEditor()} title="Edit how MC's Assign Associate Editor drop-down is grouped and labeled">AE menu</button>
           <button class="act" onClick={() => void (POPOUT ? popIn() : popOut())} title={POPOUT ? 'Back into the side panel' : 'Open in its own window'}>
             {POPOUT ? 'Pop in' : 'Pop out'}
           </button>
@@ -250,8 +253,8 @@ function App() {
         <StaleTab tabId={tabId} url={url} />
         <McChanged />
         <nav>
-          {([...(dev ? ['page'] : []), ...(assigning ? ['assigning'] : []), 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log', 'dashboards'] : []), 'settings'] as Tab[]).map((t) => (
-            <button class={`${(tab === 'page' && !dev ? 'seen' : tab) === t ? 'on' : ''}${DEV_ONLY.has(t) ? ' dev-only' : ''}`} onClick={() => setTab(t)} title={DEV_ONLY.has(t) ? 'Developer only' : undefined}>
+          {([...(dev ? ['page'] : []), ...(assigning ? ['assigning'] : []), 'seen', ...(coChair ? ['eic'] : []), 'notes', ...(dev ? ['log', 'pif'] : []), 'settings'] as Tab[]).map((t) => (
+            <button class={`${(tab === 'page' && !dev ? 'seen' : tab) === t ? 'on' : ''}${DEV_ONLY.has(t) ? ' dev-only' : ''}`} onClick={() => setTab(t)} title={t === 'pif' ? 'Publication In-Flight (developer only)' : DEV_ONLY.has(t) ? 'Developer only' : undefined}>
               {TAB_LABEL[t] ?? t[0]!.toUpperCase() + t.slice(1)}
             </button>
           ))}
@@ -264,7 +267,7 @@ function App() {
         {tab === 'eic' && coChair && <EicView tabId={tabId} url={url} flash={flash} />}
         {tab === 'notes' && <NotesView current={state?.result.manuscript?.baseId ?? state?.result.manuscriptIds[0]?.baseId} title={state?.result.manuscript?.title} site={state?.result.site} />}
         {tab === 'log' && dev && <LogView flash={flash} />}
-        {tab === 'dashboards' && dev && <DashboardsView flash={flash} />}
+        {tab === 'pif' && dev && <PifView flash={flash} />}
         {tab === 'settings' && <SettingsView flash={flash} />}
       </main>
       {toast && <div class="toast">{toast}</div>}
@@ -286,7 +289,7 @@ function McChanged() {
 }
 
 const PROBE_LABEL: Partial<Record<ProbeName, string>> = {
-  editorBlock: 'the AE/CC lines', taskLinks: 'the task links', navBar: 'the next/previous arrows', aeSelect: 'the Assign AE pull-down',
+  editorBlock: 'the AE/CC lines', taskLinks: 'the task links', navBar: 'the next/previous arrows', aeSelect: 'the Assign Associate Editor drop-down',
   recommendsForm: 'the Recommends form', takeActionGrid: 'the Take Action list', searchForm: 'the search bar', searchToggle: 'the "+ Search" toggle', identity: 'who is logged in',
 };
 
@@ -300,7 +303,7 @@ function AssigningView({ state, tabId }: { state: TabState | null; tabId?: numbe
         <h2>{m.id}</h2>
         <table>
           <tr><th>Editor</th><td>{m.handlingEditor ?? '—'}</td></tr>
-          <EarlierAes baseId={m.baseId} current={m.id} />
+          <EarlierAes site={state.result.site} baseId={m.baseId} current={m.id} />
         </table>
       </section>
       <SuggestedAes manuscript={m} tabId={tabId} pageUrl={state.result.url} />
@@ -312,7 +315,7 @@ function PageView({ state, tabId, flash, dev }: { state: TabState | null; tabId?
   const [raw, setRaw] = useState(false);
   const [saveAs, setSaveAs] = useState(false);
   if (!state) {
-    return <p class="muted">No Manuscript Central page parsed in this tab yet. Open a page on *.manuscriptcentral.com.</p>;
+    return <p class="muted">No MC page parsed in this tab yet. Open a page on *.manuscriptcentral.com.</p>;
   }
   const r = state.result;
 
@@ -387,7 +390,7 @@ function PageView({ state, tabId, flash, dev }: { state: TabState | null; tabId?
             <tr><th>Submitted</th><td>{r.manuscript.submitted ?? '—'}</td></tr>
             <tr><th>Authors</th><td>{r.manuscript.authors ?? '—'}</td></tr>
             <tr><th>Editor</th><td>{r.manuscript.handlingEditor ?? '—'}</td></tr>
-            <EarlierAes baseId={r.manuscript.baseId} current={r.manuscript.id} />
+            <EarlierAes site={r.site} baseId={r.manuscript.baseId} current={r.manuscript.id} />
             <tr><th>Reviewers</th><td>{r.manuscript.reviewers.map((p) => `${p.name}${p.status ? ` (${p.status})` : ''}`).join('; ') || '—'}</td></tr>
           </table>
         </section>
@@ -426,9 +429,9 @@ function PageView({ state, tabId, flash, dev }: { state: TabState | null; tabId?
 }
 
 /** AEs of earlier versions of this manuscript, from pages seen before. */
-function EarlierAes({ baseId, current }: { baseId: string; current: string }) {
+function EarlierAes({ site, baseId, current }: { site: string | null; baseId: string; current: string }) {
   const seen = useStorage<Record<string, SeenManuscript>>('local', KEY.seen, {});
-  const byVersion = seen[baseId]?.aeByVersion ?? {};
+  const byVersion = seenFor(seen, site, baseId)?.aeByVersion ?? {};
   const earlier = Object.entries(byVersion).filter(([id]) => id !== current).sort(([a], [b]) => b.localeCompare(a));
   return (
     <tr>
@@ -441,16 +444,48 @@ function EarlierAes({ baseId, current }: { baseId: string; current: string }) {
 }
 
 function SeenView({ tabId, url, flash }: { tabId?: number; url?: string; flash: (s: string) => void }) {
-  // Opens the manuscript in the current MC tab through MC's own search.
-  const open = async (id: string) => {
-    if (tabId === undefined || !url || !/^https:\/\/([^/]+\.)?manuscriptcentral\.com\//.test(url)) return flash('Switch to a Manuscript Central tab first.');
+  // Search only in the journal that owns this Seen entry.
+  const open = async ({ latestId: id, site }: SeenManuscript) => {
+    if (site && journalOf(url) !== site) return flash('Switch to an MC tab for ' + site + ' first.');
+    if (tabId === undefined || !url || !/^https:\/\/([^/]+\.)?manuscriptcentral\.com\//.test(url)) return flash('Switch to an MC tab first.');
     const r = (await chrome.tabs.sendMessage(tabId, { type: 'open', id }, TOP).catch(() => null)) as { ok?: boolean } | null;
     if (!r?.ok) flash('No search box on this page. Go to a dashboard page and try again.');
   };
   const seen = useStorage<Record<string, SeenManuscript>>('local', KEY.seen, {});
   const [query, setQuery] = useState('');
+  // Authors and word counts come from the manuscript database, read again whenever Seen changes.
+  const [known, setKnown] = useState<Record<string, Summary>>({});
+  // The background says when a database write has committed (a PDF count changes no Seen entry).
+  const [dbRev, setDbRev] = useState(0);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const on = (m: Msg) => {
+      if (m?.type !== 'db-changed') return;
+      clearTimeout(t);
+      t = setTimeout(() => setDbRev((n) => n + 1), 300);
+    };
+    chrome.runtime.onMessage.addListener(on);
+    return () => {
+      clearTimeout(t);
+      chrome.runtime.onMessage.removeListener(on);
+    };
+  }, []);
+  useEffect(() => {
+    let live = true;
+    void openDb()
+      .then(allManuscripts)
+      .then((recs) => {
+        // By journal and ID: two journals can use the same ID.
+        const out: Record<string, Summary> = {};
+        for (const s of recs.map(summarize)) out[manuscriptKey(s.site, s.baseId)] = s;
+        if (live) setKnown(out);
+      })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [seen, dbRev]);
+  const knownFor = (m: SeenManuscript): Summary | undefined => known[manuscriptKey(m.site, m.baseId)];
   const all = Object.values(seen).sort((a, b) => b.lastSeen.localeCompare(a.lastSeen));
-  const list = filterSeen(all, query);
+  const list = filterSeen(all, query, (m) => knownFor(m)?.authors ?? '');
   return (
     <section>
       <h2>Manuscripts seen in this browser ({query.trim() ? `${list.length} of ${all.length}` : all.length})</h2>
@@ -458,16 +493,18 @@ function SeenView({ tabId, url, flash }: { tabId?: number; url?: string; flash: 
       <input
         class="search"
         type="search"
-        placeholder="Search ID or title"
+        placeholder="Search ID, title or authors"
         value={query}
         onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
       />
       <table>
-        <tr><th>ID</th><th>Title</th><th>Status</th><th>Seen</th></tr>
+        <tr><th>ID</th><th>Title</th><th>Authors</th><th>Words</th><th>Status</th><th>Seen</th></tr>
         {list.map((m) => (
-          <tr>
-            <td><a href="#" onClick={(e) => { e.preventDefault(); void open(m.latestId); }} title="Open in MC">{m.latestId}</a></td>
+          <tr data-site={m.site ?? ''}>
+            <td><a href="#" onClick={(e) => { e.preventDefault(); void open(m); }}>{m.latestId}</a>{m.site && <div class="muted">{m.site}</div>}</td>
             <td>{m.title ?? '—'}</td>
+            <td>{knownFor(m)?.authors ?? ''}</td>
+            <td class="muted" title={knownFor(m)?.wordsFor ? `Counted on ${knownFor(m)?.wordsFor}` : undefined}>{knownFor(m)?.words?.toLocaleString('en-US') ?? ''}</td>
             <td class="lines">{m.status ?? m.queue ?? ''}</td>
             <td class="muted" title={m.seenOn.join(', ')}>{new Date(m.lastSeen).toLocaleString()}</td>
           </tr>
@@ -487,7 +524,7 @@ function EicView({ tabId, url, flash }: { tabId?: number; url?: string; flash: (
   // A recommendation made as AE waits for the co-chair's, not the EIC.
   const list = Object.values(items).filter(waitsForEic).sort((a, b) => a.seen.localeCompare(b.seen));
   const open = async (id: string) => {
-    if (tabId === undefined || !panelEnabledFor(url)) return flash('Switch to a Manuscript Central tab first.');
+    if (tabId === undefined || !panelEnabledFor(url)) return flash('Switch to an MC tab first.');
     const r = (await chrome.tabs.sendMessage(tabId, { type: 'open', id }, TOP).catch(() => null)) as { ok?: boolean } | null;
     if (!r?.ok) flash('No search box on this page. Go to a dashboard page and try again.');
   };
@@ -503,8 +540,8 @@ function EicView({ tabId, url, flash }: { tabId?: number; url?: string; flash: (
       <table>
         <tr><th>ID</th><th>Title</th><th>Recommended</th><th>Seen</th><th /></tr>
         {list.map((m) => (
-          <tr>
-            <td><a href="#" onClick={(e) => { e.preventDefault(); void open(m.id); }} title="Open in MC">{m.id}</a></td>
+          <tr data-site={m.site ?? ''}>
+            <td><a href="#" onClick={(e) => { e.preventDefault(); void open(m.id); }}>{m.id}</a></td>
             <td>{m.title ?? '—'}</td>
             <td>{m.recommendation}</td>
             <td class="muted">{m.seen}</td>
@@ -548,7 +585,7 @@ function AskName({ site }: { site?: string | null }) {
   useEffect(() => {
     if (identity && !name) setName(mcName(identity));
   }, [identity]);
-  if (!identity) return <p class="muted">Open any Manuscript Central page while logged in, so Electric MC can see who you are. Notes are signed in your MC account's name.</p>;
+  if (!identity) return <p class="muted">Open any MC page while logged in, so Electric MC can see who you are. Notes are signed in your MC account's name.</p>;
   const save = async () => {
     if (!name.trim()) return;
     await saveSettings({ ...(await getSettings()), displayName: name.trim() });
@@ -571,7 +608,7 @@ function NotesView({ current, title, site }: { current?: string; title?: string;
   const saved = useStorage<Partial<Settings>>(SETTINGS_AREA, KEY.settings, {});
   const server = saved.notesServer?.trim() ?? '';
   const roles: KnownRoles = (site && roleMap[site]) || (Object.assign({}, ...Object.values(roleMap)) as KnownRoles);
-  const knownTitle = title ?? (current ? seen[current]?.title : undefined);
+  const knownTitle = title ?? (current ? seenFor(seen, site, current)?.title : undefined);
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState('');
   const [editing, setEditing] = useState<{ t: number; text: string } | null>(null);
@@ -808,7 +845,7 @@ function summary(d: unknown): string {
  * since Chrome needs it to put the panel back.
  */
 async function clearAllData() {
-  if (!window.confirm('Clear all Electric MC data in this browser: the Seen list, your notes, the To EIC list, the roles and flags learned, who is logged in, the log, AE assignment counts, the Opinions roster, the AE profiles, the team database, the AE menu config, the manuscript database Sheet settings and unsent rows, the activity times and this browser\'s note-signing keys (a new key is made the next time you post)? Your settings are kept. This cannot be undone.')) return;
+  if (!window.confirm('Clear all Electric MC data in this browser: the Seen list, your notes, the To EIC list, the roles and flags learned, who is logged in, the log, AE assignment counts, the Opinions roster, the AE profiles, the team database, the AE menu config, the manuscript database and each manuscript’s history, the Publication In-Flight (PIF) Sheet settings and unsent rows, the activity times and this browser\'s note-signing keys (a new key is made the next time you post)? Your settings are kept. This cannot be undone.')) return;
   const cleared = (await chrome.runtime.sendMessage({ type: 'clear-all-data' } satisfies Msg)) as { ok: boolean; error?: string } | undefined;
   if (!cleared?.ok) throw new Error(cleared?.error ?? 'Could not finish clearing local data');
 }
@@ -856,7 +893,7 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
     setS(next);
     void saveSettings(next);
   };
-  const box = (k: 'developer' | 'rewriteTitle' | 'autoLogin' | 'loginToCoChair' | 'autoTakeAction' | 'highlightRevisions' | 'flagLabels' | 'oneButtonReject' | 'lookupEarlierVersions' | 'autoAttach' | 'keepAlive' | 'autoAdvance' | 'backPages' | 'pdfWordCount' | 'backLinkExperiment', label: string) => (
+  const box = (k: 'developer' | 'rewriteTitle' | 'autoLogin' | 'loginToCoChair' | 'autoTakeAction' | 'highlightRevisions' | 'flagLabels' | 'oneButtonReject' | 'lookupEarlierVersions' | 'autoAttach' | 'keepAlive' | 'autoAdvance' | 'backPages' | 'pdfWordCount' | 'midTooltips' | 'backLinkExperiment', label: string) => (
     <label class="chk"><input type="checkbox" checked={s[k]} onChange={(e) => update({ [k]: (e.target as HTMLInputElement).checked })} />{label}</label>
   );
   const adv = s.showAdvanced;
@@ -892,6 +929,7 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
       {box('oneButtonReject', 'One-button review next to MC\'s Assign button (co-chairs)')}
       {box('flagLabels', 'Name MC\'s flag icons (learned from the Flag This Manuscript panel)')}
       {box('pdfWordCount', "Count the words in manuscript PDFs (the body only: no cover page, line numbers or references)")}
+      {box('midTooltips', 'Show what Electric MC knows (title, authors, word count) when the pointer rests on a manuscript ID on MC’s pages; right-click one for its audit log')}
       {box('autoLogin', 'Log me in once my password manager fills the login form')}
       {box('loginToCoChair', 'After I log in, go to the Co-Chair Center (when I could also pick the Associate Editor Center)')}
       {box('autoAdvance', 'After I submit a recommendation or commit a decision, go on to the next manuscript in the list, on the same task')}
@@ -945,5 +983,6 @@ function SettingsView({ flash }: { flash: (s: string) => void }) {
   );
 }
 
+installMidHoverViaRuntime(document);
 render(<App />, document.getElementById('app')!);
 installQuickTips();

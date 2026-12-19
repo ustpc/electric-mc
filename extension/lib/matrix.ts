@@ -8,7 +8,7 @@ import type { RosterPerson } from './roster';
 export interface Joined {
   /** Current assignment count by roster id. */
   counts: Map<string, number>;
-  /** Editors in MC's pull-down that match nobody in the roster. */
+  /** Editors in MC's drop-down that match nobody in the roster. */
   unmatched: AeLoadEntry[];
 }
 

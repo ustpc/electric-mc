@@ -1,9 +1,9 @@
-// Electric MC manuscript database: the Apps Script web app that E-MC writes to.
+// Electric MC Publication In-Flight (PIF) manuscript database: the Apps Script web app that E-MC writes to.
 // Paste this into Extensions → Apps Script of the Google Sheet, set the
 // TOKEN script property, and deploy as a web app (see README.md here).
 //
 // E-MC POSTs {token, key, columns, rows}. Each row is header → value; the
-// row whose key column ("Manuscript ID") matches is updated, or a new row is
+// row whose Journal and Manuscript ID match is updated, or a new row is
 // added. Sparse updates preserve earlier values from the same revision.
 // A revision change clears stale revision fields. User columns are preserved. Headers
 // E-MC knows but the sheet lacks are added at the right end.
@@ -11,13 +11,16 @@
 // Keep the protocol schema in sync with lib/sheetdb.ts. The script owns
 // these names because callers do not own the spreadsheet or its other columns.
 var KEY_HEADER = 'Manuscript ID';
+var SHEET_KEY = 'Journal + Manuscript ID';
 var MANAGED_HEADERS = [
   KEY_HEADER, 'Latest version ID', 'Revision count', 'Journal', 'Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords',
   'Status', 'Queue', 'Date first submitted', 'Date latest version submitted', 'Latest decision', 'Date of latest decision',
   'Date accepted', 'Handling AE', 'AEs by version', 'Co-chair', 'Reviewers', 'Word count', 'Summary', 'Topics',
   'Suggested section', 'First seen by E-MC', 'Last seen by E-MC', 'Updated by',
 ];
-var RESERVED_HEADERS = ['Word count', 'Summary', 'Topics', 'Suggested section'];
+// AI columns stay empty until AI use on submissions is approved. "Word count"
+// was reserved here too before 0.9.3; E-MC now sends it from its PDF counts.
+var RESERVED_HEADERS = ['Summary', 'Topics', 'Suggested section'];
 var SHEET_NAME = 'Manuscripts';
 var VERSION_HEADER = 'Latest version ID';
 var REVISION_COLUMNS = ['Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords', 'Status', 'Queue', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers'];
@@ -29,7 +32,7 @@ function doPost(e) {
     var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
     if (!token || body.token !== token) return reply({ ok: false, error: 'Wrong or missing token' });
     var rows = body.rows || [];
-    if ((body.key !== undefined && body.key !== KEY_HEADER) ||
+    if ((body.key !== undefined && body.key !== KEY_HEADER && body.key !== SHEET_KEY) ||
         !Array.isArray(rows) || rows.some(function (row) {
           return !row || typeof row !== 'object' || Array.isArray(row) || typeof row[KEY_HEADER] !== 'string' || !row[KEY_HEADER] ||
             Object.keys(row).some(function (h) { return MANAGED_HEADERS.indexOf(h) < 0 || RESERVED_HEADERS.indexOf(h) >= 0 || typeof row[h] !== 'string'; });
@@ -40,19 +43,27 @@ function doPost(e) {
     var headers = ensureHeaders(sheet, MANAGED_HEADERS);
     var keyCol = headers.indexOf(KEY_HEADER);
     var last = sheet.getLastRow();
-    var ids = last > 1 ? sheet.getRange(2, keyCol + 1, last - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+    // Read the two key columns only. Keep legacy rows with blank journals separate.
+    var journalCol = headers.indexOf('Journal');
+    var index = new Map();
+    function rowKey(journal, id) { return JSON.stringify([String(journal || ''), String(id)]); }
+    if (last > 1) {
+      var ids = sheet.getRange(2, keyCol + 1, last - 1, 1).getValues();
+      var journals = sheet.getRange(2, journalCol + 1, last - 1, 1).getValues();
+      ids.forEach(function (cell, i) {
+        if (cell[0]) index.set(rowKey(journals[i][0], cell[0]), i + 2);
+      });
+    }
     var added = 0, updated = 0;
     rows.forEach(function (row) {
-      var id = row[KEY_HEADER];
-      var at = ids.indexOf(id);
-      var r;
-      if (at < 0) {
+      var key = rowKey(row.Journal, row[KEY_HEADER]);
+      var r = index.get(key);
+      if (!r) {
         r = sheet.getLastRow() + 1;
         if (r > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), r - sheet.getMaxRows());
-        ids.push(id);
+        index.set(key, r);
         added++;
       } else {
-        r = at + 2;
         var versionCol = headers.indexOf(VERSION_HEADER);
         if (versionCol >= 0 && row[VERSION_HEADER]) {
           var prior = String(sheet.getRange(r, versionCol + 1).getValue() || '');
@@ -74,7 +85,7 @@ function doPost(e) {
       });
     });
     SpreadsheetApp.flush();
-    return reply({ ok: true, added: added, updated: updated, columns: MANAGED_HEADERS, sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl() });
+    return reply({ ok: true, key: SHEET_KEY, added: added, updated: updated, columns: MANAGED_HEADERS, sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl() });
   } catch (err) {
     return reply({ ok: false, error: String(err) });
   } finally {
