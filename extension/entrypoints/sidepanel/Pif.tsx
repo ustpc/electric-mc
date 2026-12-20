@@ -79,7 +79,12 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
     try {
       const r = (await chrome.runtime.sendMessage({ type, destination: cfg?.destination })) as (ScriptReply & { sent?: number; queued?: number }) | undefined;
       if (!r?.ok) flash(`Failed: ${r?.error ?? 'no answer'}`);
-      else if (type === 'sheet-test') flash(`Connected. The sheet has ${r.columns?.length ?? 0} columns.`);
+      else if (type === 'sheet-test')
+        flash(
+          r.scriptVersion
+            ? `Connected to PIF script ${r.scriptVersion}. The sheet has ${r.columns?.length ?? 0} columns.`
+            : `Connected, but the Sheet's script is older than 0.9.11: paste the current Code.gs, then Deploy → Manage deployments → pencil → Version: New version.`,
+        );
       else flash(`Sent ${r.sent ?? 0} rows.`);
     } finally {
       setBusy(false);
@@ -182,7 +187,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
               <a href={cfg.sheetUrl} target="_blank" rel="noreferrer">
                 Open the Sheet
               </a>
-              .
+              .{cfg.scriptVersion && ` Sheet script ${cfg.scriptVersion}.`}
             </>
           )}
         </p>

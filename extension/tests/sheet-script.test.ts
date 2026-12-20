@@ -186,7 +186,7 @@ it('adds an Electric MC menu whose sidebar makes tokens and shows counts, never 
   expect(sidebar).toContain('Electric MC');
   // Values reach the page only through textContent.
   expect(sidebar).not.toMatch(/innerHTML/);
-  expect(api.setupStatus!()).toEqual({ hasToken: false, webAppUrl: null, rows: 3, lastWrite: null });
+  expect(api.setupStatus!()).toEqual({ hasToken: false, webAppUrl: null, rows: 3, lastWrite: null, version: expect.stringMatching(/^\d+\.\d+\.\d+$/) });
   const token = api.newToken!() as string;
   expect(token).toMatch(/^[a-e]{64}$/);
   expect(api.revealToken!()).toBe(token);
@@ -235,4 +235,12 @@ it('without a token, writes only for an editor Google identifies (execute as the
   expect(page).toContain('Test &lt;PIF&gt;');
   user = '';
   expect(post()).toMatchObject({ ok: false, error: expect.stringContaining('User accessing the web app') });
+});
+
+it('states its version on the first line, in SCRIPT_VERSION and in replies, matching the extension', () => {
+  const code = readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8');
+  const { version } = JSON.parse(readFileSync(join(__dirname, '../package.json'), 'utf8')) as { version: string };
+  expect(code.split('\n')[0]).toBe(`// Electric MC PIF script, version ${version}`);
+  expect(runInNewContext(code + '\nSCRIPT_VERSION', {})).toBe(version);
+  expect(code).toMatch(/scriptVersion: SCRIPT_VERSION/);
 });

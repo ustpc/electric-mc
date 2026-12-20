@@ -1,3 +1,9 @@
+// Electric MC PIF script, version 0.9.11
+// (The deployed version is shown by Electric MC → Set up and status, on the
+// page the PIF tab's Authorize button opens, and in the PIF tab after Test.
+// After pasting a new version: Deploy → Manage deployments → pencil →
+// Version: New version → Deploy, or the web app keeps running the old code.)
+//
 // Electric MC Publication In-Flight (PIF) manuscript database: the Apps Script web app that E-MC writes to.
 // Paste this into Extensions → Apps Script of the Google Sheet and save.
 // Reload the Sheet: an "Electric MC" menu appears. Its "Set up and status"
@@ -26,6 +32,8 @@ var MANAGED_HEADERS = [
 var RESERVED_HEADERS = ['Summary', 'Topics', 'Suggested section'];
 var SHEET_NAME = 'Manuscripts';
 var VERSION_HEADER = 'Latest version ID';
+// Keep in step with the first line of this file and extension/package.json.
+var SCRIPT_VERSION = '0.9.11';
 // ISO time the sending browser's record last changed. An older row than the
 // one in the Sheet (another editor's browser knew more, later) only fills
 // empty cells, so it never overwrites newer data.
@@ -115,7 +123,7 @@ function doPost(e) {
     SpreadsheetApp.flush();
     // Counts and time only, for the Electric MC sidebar: never row contents.
     PropertiesService.getScriptProperties().setProperty('LAST_WRITE', JSON.stringify({ at: new Date().toISOString(), added: added, updated: updated }));
-    return reply({ ok: true, key: SHEET_KEY, added: added, updated: updated, columns: MANAGED_HEADERS, sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl() });
+    return reply({ ok: true, key: SHEET_KEY, scriptVersion: SCRIPT_VERSION, added: added, updated: updated, columns: MANAGED_HEADERS, sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl() });
   } catch (err) {
     return reply({ ok: false, error: String(err) });
   } finally {
@@ -139,6 +147,7 @@ function doGet() {
   var text = user
     ? 'Electric MC can now write to "' + name + '" as ' + user + '. You can close this tab.'
     : 'This web app is not deployed to run as the user accessing it, so Electric MC needs the token.';
+  text += ' (Electric MC PIF script ' + SCRIPT_VERSION + ')';
   return HtmlService.createHtmlOutput('<p style="font:15px Arial,sans-serif;margin:24px">' + escapeHtml(text) + '</p>').setTitle('Electric MC');
 }
 
@@ -214,6 +223,7 @@ function setupStatus() {
     webAppUrl: url,
     rows: sheet ? Math.max(sheet.getLastRow() - 1, 0) : 0,
     lastWrite: props.getProperty('LAST_WRITE'),
+    version: SCRIPT_VERSION,
   };
 }
 
@@ -235,6 +245,7 @@ var SETUP_HTML = [
   '.box{display:block;padding:6px;margin:4px 0}.ok{color:#188038}.no{color:#d93025}button{margin:4px 4px 0 0}.muted{color:#5f6368}',
   '</style></head><body>',
   '<h2>Electric MC: Publication In-Flight</h2>',
+  '<p class="muted">Script version in this editor: <span id="ver"></span>. The web app runs the version you last deployed: after pasting new code, choose Deploy → Manage deployments → pencil → Version: New version → Deploy.</p>',
   '<p class="muted">This Sheet holds confidential peer-review material. Share it only through the Google Group your EIC approved.</p>',
   '<ol>',
   '<li><b>Deploy the web app</b> (once): in Extensions → Apps Script choose Deploy → New deployment → Web app. Execute as: <b>User accessing the web app</b>. Who has access: <b>Anyone with a Google account</b>. Each editor then writes as themselves, and only people with edit access to this Sheet (through its Google Group) can write. The web app never returns Sheet contents.<br>Web app URL: <span id="url"></span></li>',
@@ -248,7 +259,7 @@ var SETUP_HTML = [
   'function show(s){',
   '  $("tok").textContent=s.hasToken?"set: editors need it":"none";$("tok").className=s.hasToken?"ok":"muted";',
   '  $("url").textContent=s.webAppUrl||"not deployed yet";$("url").className=s.webAppUrl?"box":"no";',
-  '  $("rows").textContent=String(s.rows);',
+  '  $("rows").textContent=String(s.rows);$("ver").textContent=s.version;',
   '  var w=s.lastWrite?JSON.parse(s.lastWrite):null;',
   '  $("last").textContent=w?(w.at+" ("+w.added+" added, "+w.updated+" updated)"):"none yet";',
   '}',

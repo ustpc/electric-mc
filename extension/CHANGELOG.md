@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.11 (2026-12-19)
+
+- PIF Sheet script: Code.gs now starts with its version ("// Electric MC PIF script, version 0.9.11") and keeps it in `SCRIPT_VERSION`, in step with the extension (a test checks). The web app reports it in every reply, on the Authorize confirmation page, and in the Set up and status sidebar.
+- PIF tab: **Test** says which script version the web app runs, and the tab shows it next to Open the Sheet. A script older than 0.9.11 gets a message to paste the current Code.gs and deploy a **new version** (Manage deployments → pencil), because a deployment keeps running the code it was made with.
+
 ## 0.9.10 (2026-12-19)
 
 - PIF Sheet: the script's web app now runs as **the user accessing it** (Simson's decision). Each editor writes as themselves, only people with edit access to the Sheet (its Google Group) can write, and Google's version history shows who changed what. Text colors stay.

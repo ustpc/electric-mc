@@ -158,6 +158,8 @@ export interface SheetConfig {
   token: string;
   /** The Sheet itself, as the script reports it, for a link. */
   sheetUrl?: string;
+  /** The Code.gs version the web app reported at the last Test or send. */
+  scriptVersion?: string;
   lastSent?: string;
   lastError?: string;
   sentRows?: number;
@@ -192,6 +194,8 @@ export interface ScriptReply {
   ok: boolean;
   error?: string;
   sheetUrl?: string;
+  /** The Code.gs version the web app runs (since 0.9.11). */
+  scriptVersion?: string;
   added?: number;
   updated?: number;
   columns?: string[];

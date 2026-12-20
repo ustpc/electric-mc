@@ -100,7 +100,7 @@ export async function flush(deps: SyncDeps, chunk = 100, current?: () => boolean
     for (const [key, row] of batch) if (same(pending[key], row)) delete pending[key];
     await deps.savePending(pending);
     sent += rows.length;
-    await patchCfg(deps, cfg, (cur) => ({ lastSent: deps.now(), lastError: undefined, sentRows: (cur.sentRows ?? 0) + rows.length, sheetUrl: reply.sheetUrl ?? cur.sheetUrl }));
+    await patchCfg(deps, cfg, (cur) => ({ lastSent: deps.now(), lastError: undefined, sentRows: (cur.sentRows ?? 0) + rows.length, sheetUrl: reply.sheetUrl ?? cur.sheetUrl, scriptVersion: reply.scriptVersion ?? cur.scriptVersion }));
     // The rows that changed on the way stay queued; don't resend them in this flush.
     if (Object.keys(pending).length >= left) return { sent, left: Object.keys(pending).length };
   }
@@ -230,7 +230,7 @@ export function sheetSync(host: SheetHost) {
         } catch (e) {
           reply = { ok: false, error: `Could not reach the script: ${String(e)}` };
         }
-        await patchCfg(host, cfg, (cur) => ({ sheetUrl: reply.sheetUrl ?? cur.sheetUrl, lastError: reply.ok ? undefined : reply.error }));
+        await patchCfg(host, cfg, (cur) => ({ sheetUrl: reply.sheetUrl ?? cur.sheetUrl, scriptVersion: reply.ok ? reply.scriptVersion : cur.scriptVersion, lastError: reply.ok ? undefined : reply.error }));
         return reply;
       });
     },
