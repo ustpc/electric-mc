@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { KEY, type Msg } from '../../lib/messages';
-import { COLUMNS, SHEET_ORIGINS, supportsSheet, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetConfig, type SheetConfigReply, type SheetRow } from '../../lib/sheetdb';
+import { COLUMNS, SHEET_ORIGINS, supportsSheet, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetAttempt, type SheetConfig, type SheetConfigReply, type SheetRow } from '../../lib/sheetdb';
 
 const SETUP_URL = 'https://github.com/ustpc/electric-mc/blob/main/tools/sheets/README.md';
 
@@ -82,7 +82,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
       else if (type === 'sheet-test')
         flash(
           r.scriptVersion
-            ? `Connected to PIF script ${r.scriptVersion}. The sheet has ${r.columns?.length ?? 0} columns.`
+            ? `Connected to PIF script ${r.scriptVersion}${r.user ? ` as ${r.user}` : ''}. The sheet has ${r.columns?.length ?? 0} columns.`
             : `Connected, but the Sheet's script is older than 0.9.11: paste the current Code.gs, then Deploy → Manage deployments → pencil → Version: New version.`,
         );
       else flash(`Sent ${r.sent ?? 0} rows.`);
@@ -173,7 +173,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
             Authorize
           </button>
           <button class="act" disabled={!configured || !allowed || busy} onClick={() => void run('sheet-test')}>
-            Test
+            Test connection
           </button>
           <button class="act" disabled={!configured || !allowed || busy} onClick={() => void run('sheet-send-all')} title="Queue a row for every manuscript in the manuscript database and send them">
             Send all manuscripts
@@ -195,6 +195,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
           {cfg?.lastSent ? `Last sent ${new Date(cfg.lastSent).toLocaleString()}; ${cfg.sentRows ?? 0} rows sent in all.` : 'Nothing sent yet.'} {waiting} waiting.
           {cfg?.lastError && <span style="color:#dc2626"> Last error: {cfg.lastError}</span>}
         </p>
+        {cfg?.lastAttempt && <Status a={cfg.lastAttempt} />}
       </section>
       <section>
         <h2>Columns</h2>
@@ -214,5 +215,19 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
         </table>
       </section>
     </>
+  );
+}
+
+/** The PIF tab's status line: the last call to the script, and the Google account it went out as. */
+function Status({ a }: { a: SheetAttempt }) {
+  const when = new Date(a.at).toLocaleString();
+  return (
+    <p class="muted" style="border-left:3px solid;padding-left:6px" title="The last call this browser made to the Sheet's script">
+      Status: {a.kind === 'test' ? 'test' : 'send'} at {when},{' '}
+      {a.ok ? <span style="color:#16a34a">OK ({a.detail})</span> : <span style="color:#dc2626">failed: {a.detail}</span>}.
+      <br />
+      Google account: {a.user || (a.scriptVersion || a.ok ? 'not reported (the script may run as its owner)' : 'unknown: the script did not answer')}
+      {a.scriptVersion ? ` · script ${a.scriptVersion}` : ''}
+    </p>
   );
 }

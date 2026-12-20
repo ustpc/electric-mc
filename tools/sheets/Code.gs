@@ -1,4 +1,4 @@
-// Electric MC PIF script, version 0.9.11
+// Electric MC PIF script, version 0.9.13
 // (The deployed version is shown by Electric MC → Set up and status, on the
 // page the PIF tab's Authorize button opens, and in the PIF tab after Test.
 // After pasting a new version: Deploy → Manage deployments → pencil →
@@ -34,7 +34,7 @@ var SHEET_NAME = 'Manuscripts';
 var VERSION_HEADER = 'Latest version ID';
 // Keep in step with the first line of this file. It changes only when this
 // script changes, so an extension update doesn't always mean redeploying.
-var SCRIPT_VERSION = '0.9.11';
+var SCRIPT_VERSION = '0.9.13';
 // ISO time the sending browser's record last changed. An older row than the
 // one in the Sheet (another editor's browser knew more, later) only fills
 // empty cells, so it never overwrites newer data.
@@ -195,7 +195,13 @@ function literal(v) {
   return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
 }
 
+/**
+ * Every reply says which account Google identified (empty when none), so the
+ * PIF tab can show an editor which of their Google accounts the call used.
+ * It is the caller's own address, never anyone else's.
+ */
 function reply(o) {
+  o.user = activeUser();
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 

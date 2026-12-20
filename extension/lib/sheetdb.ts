@@ -164,6 +164,8 @@ export interface SheetConfig {
   scriptVersion?: string;
   lastSent?: string;
   lastError?: string;
+  /** The last call to the script, whatever came of it: the PIF tab's status line. */
+  lastAttempt?: SheetAttempt;
   sentRows?: number;
   /** Browser → Sheet switched off in the PIF tab: rows still queue, none are sent. */
   paused?: boolean;
@@ -198,10 +200,24 @@ export interface ScriptReply {
   sheetUrl?: string;
   /** The Code.gs version the web app runs (since 0.9.11). */
   scriptVersion?: string;
+  /** The Google account the script saw the call come from; empty when none (since script 0.9.13). */
+  user?: string;
   added?: number;
   updated?: number;
   columns?: string[];
   key?: string;
+}
+
+export interface SheetAttempt {
+  at: string;
+  /** 'test' or 'send' (rows). */
+  kind: 'test' | 'send';
+  ok: boolean;
+  /** The error, or for a send the number of rows. */
+  detail: string;
+  /** The account the script saw, when it said. */
+  user?: string;
+  scriptVersion?: string;
 }
 
 export interface SheetConfigReply extends ScriptReply {
@@ -209,7 +225,7 @@ export interface SheetConfigReply extends ScriptReply {
   confirmation?: string;
 }
 
-type Fetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'status' | 'text'>>;
+type Fetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'status' | 'text'> & { url?: string }>;
 
 /**
  * Send rows (or, with none, just check the connection). The body is
@@ -222,11 +238,14 @@ export async function callScript(cfg: Pick<SheetConfig, 'webAppUrl' | 'token' | 
     signal: AbortSignal.timeout(25_000), // Covers the response body as well as connecting.
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ token: cfg.token, key: SHEET_KEY, columns: HEADERS, rows, ...(validColor(cfg.color) ? { color: cfg.color.toLowerCase() } : {}) }),
+    // The cookies are how Google knows the editor: the web app runs as the user
+    // accessing it (POLICY.md), so a call without them is never signed in.
     credentials: 'include',
     redirect: 'follow',
   });
   const text = await r.text();
-  if (!r.ok) return { ok: false, error: `HTTP ${r.status}` };
+  const from = pageHost(r.url);
+  if (!r.ok) return { ok: false, error: `HTTP ${r.status}${from ? ` from ${from}` : ''}${notAllowed(text) ? `: ${NOT_ALLOWED}` : ''}` };
   try {
     const j = JSON.parse(text) as ScriptReply;
     if (!j || typeof j.ok !== 'boolean') return { ok: false, error: 'Unexpected reply from the script' };
@@ -235,12 +254,31 @@ export async function callScript(cfg: Pick<SheetConfig, 'webAppUrl' | 'token' | 
     }
     return j;
   } catch {
-    // A Google sign-in or "access denied" page instead of the script's JSON.
+    // A Google page instead of the script's JSON: say which, so an editor can
+    // tell a sign-in page from a refusal (HTTP 200 either way).
+    const where = `(HTTP ${r.status}${from ? `, a page from ${from}` : ''})`;
+    if (notAllowed(text)) return { ok: false, error: `${NOT_ALLOWED} ${where}` };
     return {
       ok: false,
-      error: /accounts\.google\.com|ServiceLogin/.test(text)
-        ? 'Google asked you to sign in or approve the script: press Authorize in the PIF tab'
-        : 'The reply was not the script\'s JSON. If you haven\'t yet, press Authorize in the PIF tab',
+      error: /accounts\.google\.com|ServiceLogin/.test(`${from} ${text}`)
+        ? `Google asked you to sign in or approve the script: press Authorize in the PIF tab ${where}`
+        : `The reply was not the script's JSON. If you haven't yet, press Authorize in the PIF tab ${where}`,
     };
+  }
+}
+
+const NOT_ALLOWED =
+  "Google says the account in this browser may not use the script. The Sheet's Workspace may allow only its own accounts: use a browser (or Chrome profile) signed in to that organization's account";
+
+/** Google's "you need access" / "not permitted" pages. */
+function notAllowed(text: string): boolean {
+  return /you need access|need permission|do(?:es)? not have (?:access|permission)|don['’]t have (?:access|permission)|not permitted|unable to open the file/i.test(text.slice(0, 20000));
+}
+
+function pageHost(url?: string): string {
+  try {
+    return url ? new URL(url).host : '';
+  } catch {
+    return '';
   }
 }

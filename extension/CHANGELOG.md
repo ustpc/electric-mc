@@ -2,6 +2,13 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.13 (2026-12-20)
+
+- PIF tab **status line**: the time and kind of the last call to the Sheet's script (test or send), whether it worked or why not, the **Google account** the script saw the call come from, and the script's version. **Test** is now **Test connection** and names that account.
+- Clearer failures: when Google answers with a page instead of the script's reply, the error says which (a sign-in page, or "this account may not use the script", for example when the Sheet's Workspace allows only its own accounts) with the HTTP status and the page's host.
+- PIF script 0.9.13: every reply names the caller's Google account. Paste the new Code.gs and deploy a new version to see it; older scripts still work, without the account.
+- Calls still carry Google's cookies: the script runs as the editor (0.9.10), and without cookies Google can't tell who is calling.
+
 ## 0.9.12 (2026-12-19)
 
 - PIF Sheet **Status**: on queue lists MC's Status cell holds the editors ("AE: …", "CC: …") and the next tasks ("• Assign AE (Due …)"), not a status. E-MC now keeps only a real status ("In Review"); when there is none, the Sheet's Status shows the list heading (for example "Awaiting AE Assignment"). Records saved earlier are cleaned when rows are built, so **Send all manuscripts** fixes the Sheet. The manuscript ID hover card and Latest decision are cleaned the same way.

@@ -229,12 +229,12 @@ it('without a token, writes only for an editor Google identifies (execute as the
     doGet: () => unknown;
   };
   const post = () => api.doPost({ postData: { contents: JSON.stringify({ token: '', key: SHEET_KEY, columns: HEADERS, rows: [{ 'Manuscript ID': 'TEST-26-01-1005', Journal: 'testj' }] }) } });
-  expect(post()).toMatchObject({ ok: true, added: 1 });
+  expect(post()).toMatchObject({ ok: true, added: 1, user: 'editor@example.org' });
   api.doGet();
   expect(page).toContain('editor@example.org');
   expect(page).toContain('Test &lt;PIF&gt;');
   user = '';
-  expect(post()).toMatchObject({ ok: false, error: expect.stringContaining('User accessing the web app') });
+  expect(post()).toMatchObject({ ok: false, error: expect.stringContaining('User accessing the web app'), user: '' });
 });
 
 it('states the same version on its first line, in SCRIPT_VERSION and in replies', () => {

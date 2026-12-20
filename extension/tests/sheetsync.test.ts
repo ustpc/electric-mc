@@ -49,6 +49,7 @@ describe('sheet sync', () => {
     expect(call).toHaveBeenCalledTimes(2);
     expect(d.store.pending).toEqual({});
     expect(d.store.cfg).toMatchObject({ lastSent: 'NOW', sentRows: 3, sheetUrl: 'https://docs.google.com/x', lastError: undefined });
+    expect(d.store.cfg?.lastAttempt).toMatchObject({ at: 'NOW', kind: 'send', ok: true, detail: '1 row' });
   });
 
   it('keeps the full batch until the deployed script understands journal keys', async () => {
@@ -227,12 +228,14 @@ describe('sheet sync', () => {
 
     it('tests the connection and keeps the Sheet link or the error', async () => {
       const store: SheetStore = { cfg, pending: {} };
-      const ok = host(store, vi.fn(async () => ({ ok: true, sheetUrl: 'https://docs.google.com/s' })));
+      const ok = host(store, vi.fn(async () => ({ ok: true, sheetUrl: 'https://docs.google.com/s', user: 'editor@example.org', scriptVersion: '0.9.13' })));
       expect((await sheetSync(ok.h).test()).ok).toBe(true);
       expect(store.cfg?.sheetUrl).toBe('https://docs.google.com/s');
+      expect(store.cfg?.lastAttempt).toMatchObject({ kind: 'test', ok: true, user: 'editor@example.org', scriptVersion: '0.9.13' });
       const bad = host(store, vi.fn(async () => Promise.reject(new Error('offline'))));
       expect((await sheetSync(bad.h).test()).error).toMatch(/offline/);
       expect(store.cfg?.lastError).toMatch(/offline/);
+      expect(store.cfg?.lastAttempt).toMatchObject({ kind: 'test', ok: false, detail: expect.stringMatching(/offline/) });
       expect((await sheetSync(host({ pending: {} }).h).test()).error).toMatch(/No web app URL/);
       const blocked = host(store);
       blocked.h.allowed = async () => false;

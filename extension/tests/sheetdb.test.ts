@@ -127,5 +127,10 @@ describe('manuscript database rows', () => {
     expect((await callScript(cfg, [], reply(false, 403, ''))).error).toBe('HTTP 403');
     expect((await callScript(cfg, [], reply(true, 200, '<html></html>'))).error).toMatch(/not the script/);
     expect((await callScript(cfg, [], reply(true, 200, '[1]'))).ok).toBe(false);
+    // Which page came back, and whether Google refused the account.
+    const page = (url: string, body: string) => async () => ({ ok: true, status: 200, url, text: async () => body });
+    expect((await callScript(cfg, [], page('https://accounts.google.com/v3/signin', '<html></html>'))).error).toMatch(/sign in.*HTTP 200, a page from accounts\.google\.com/);
+    expect((await callScript(cfg, [], page('https://docs.google.com/x', '<p>You need access</p>'))).error).toMatch(/may not use the script.*docs\.google\.com/);
+    expect((await callScript(cfg, [], async () => ({ ok: false, status: 403, url: 'https://script.google.com/x', text: async () => 'not permitted' }))).error).toMatch(/^HTTP 403 from script\.google\.com: Google says/);
   });
 });

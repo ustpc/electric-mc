@@ -281,7 +281,10 @@ never by link or to a whole organization (see POLICY.md). Nothing is sent until 
 script.googleusercontent.com, an optional permission in test builds only) and
 save a web app address. The request carries your Google cookies for those two
 hosts, as any visit to the script would. Since 0.9.10 the script runs as you,
-so Google records your account as the author of the cells it writes. The extension checks developer mode
+so Google records your account as the author of the cells it writes. Since 0.9.13
+the script's reply names the Google account it saw, which is your own; the PIF
+tab keeps it with the time and result of the last call, on this device only, to
+show which account a call went out as. The extension checks developer mode
 before each request. Turning it off holds queued rows on the device. A
 request already sent can finish. Changing the Sheet connection asks before
 discarding unsent rows for the previous connection. If the rows change while
@@ -509,6 +512,7 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-20 | The PIF script's replies name the Google account that made the call (0.9.13): only the caller's own address, shown in the PIF tab's status line with the time, result and script version of the last call, and kept on the device. Calls still carry Google's cookies, because the script runs as the editor. |
 | 2026-12-19 | The PIF Sheet's web app runs as the editor who calls it (0.9.10): rows are written under that editor's own Google account, which needs edit access to the Sheet, and Google's version history records who wrote them. The token is optional. Options and reasons are in POLICY.md. |
 | 2026-12-19 | Added POLICY.md (0.9.9), which checks E-MC against ACM's publication policies. The PIF Sheet's script keeps the time and counts of its last write (no row contents) in its own script properties for its setup sidebar. PIF access is through an EIC-approved Google Group on a shared drive, never by link or organization-wide. |
 | 2026-12-19 | The PIF tab can set a text color for the cells this browser writes (0.9.8); the color is sent with each batch. It identifies the browser to anyone who can read the Sheet, which is its purpose. |
