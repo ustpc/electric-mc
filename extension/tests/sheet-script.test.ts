@@ -237,10 +237,10 @@ it('without a token, writes only for an editor Google identifies (execute as the
   expect(post()).toMatchObject({ ok: false, error: expect.stringContaining('User accessing the web app') });
 });
 
-it('states its version on the first line, in SCRIPT_VERSION and in replies, matching the extension', () => {
+it('states the same version on its first line, in SCRIPT_VERSION and in replies', () => {
   const code = readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8');
-  const { version } = JSON.parse(readFileSync(join(__dirname, '../package.json'), 'utf8')) as { version: string };
-  expect(code.split('\n')[0]).toBe(`// Electric MC PIF script, version ${version}`);
+  const version = /^\/\/ Electric MC PIF script, version (\d+\.\d+\.\d+)$/.exec(code.split('\n')[0]!)?.[1];
+  expect(version).toBeDefined();
   expect(runInNewContext(code + '\nSCRIPT_VERSION', {})).toBe(version);
   expect(code).toMatch(/scriptVersion: SCRIPT_VERSION/);
 });

@@ -16,6 +16,7 @@
 import type { ManuscriptRecord, VersionRecord } from './db';
 import { manuscriptKey } from './seen';
 import { revisionOf } from './model';
+import { listStatus } from './text';
 
 export type ColumnSource = 'mc' | 'emc' | 'pdf' | 'ai';
 
@@ -44,7 +45,7 @@ export const COLUMNS: readonly SheetColumn[] = [
   { header: 'Authors', source: 'mc', note: 'As MC lists them' },
   { header: 'Abstract', source: 'mc', note: 'From the Manuscript Details page' },
   { header: 'Keywords', source: 'mc', note: "The authors' keywords" },
-  { header: 'Status', source: 'mc', note: "MC's status of the latest version" },
+  { header: 'Status', source: 'mc', note: "MC's status of the latest version; when MC shows none (queue lists), the list heading" },
   { header: 'Queue', source: 'mc', note: 'Last manuscript list heading recorded for this revision, when available' },
   { header: 'Date first submitted', source: 'mc', note: 'Original version' },
   { header: 'Date latest version submitted', source: 'mc', note: 'Latest version' },
@@ -102,11 +103,12 @@ export function rowFor({ rec, lastAction }: SheetSource, version = ''): SheetRow
     Authors: latest.authors ?? '',
     Abstract: latest.abstract?.slice(0, 6000) ?? '',
     Keywords: latest.keywords?.slice(0, 1000) ?? '',
-    Status: latest.status ?? '',
+    // Records saved before 0.9.12 can hold a queue list's whole Status cell (editors and tasks).
+    Status: listStatus(latest.status) ?? latest.queue ?? '',
     Queue: latest.queue ?? '',
     'Date first submitted': original?.submitted ?? '',
     'Date latest version submitted': latest.submitted ?? '',
-    'Latest decision': decided?.status ?? '',
+    'Latest decision': listStatus(decided?.status) ?? '',
     'Date of latest decision': decided?.decided ?? '',
     'Date accepted': accepted?.decided ?? '',
     'Handling AE': latest.ae ?? '',

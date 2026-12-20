@@ -82,3 +82,13 @@ describe('log', () => {
     expect(redactEntry({ ts: 'x', level: 'debug', source: 'content', event: 'title', data: { from: 'Secret', to: 'MC · X' } }).data).toEqual({ keys: ['from', 'to'] });
   });
 });
+
+describe('listStatus', () => {
+  it('keeps a real status and drops the editors and tasks MC puts in queue lists', async () => {
+    const { listStatus } = await import('../lib/text');
+    expect(listStatus('In Review')).toBe('In Review');
+    expect(listStatus('AE: Not Assigned\nCC: Editor, Pat\nEIC: Chief, Robin\nADM: Admin, Test\n• Assign AE (Due 01-Dec-2026)7 days overdue\n• Make Immediate Decision')).toBeUndefined();
+    expect(listStatus('Minor Revision\nAE: Editor, Pat')).toBe('Minor Revision');
+    expect(listStatus(undefined)).toBeUndefined();
+  });
+});

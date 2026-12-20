@@ -32,7 +32,8 @@ var MANAGED_HEADERS = [
 var RESERVED_HEADERS = ['Summary', 'Topics', 'Suggested section'];
 var SHEET_NAME = 'Manuscripts';
 var VERSION_HEADER = 'Latest version ID';
-// Keep in step with the first line of this file and extension/package.json.
+// Keep in step with the first line of this file. It changes only when this
+// script changes, so an extension update doesn't always mean redeploying.
 var SCRIPT_VERSION = '0.9.11';
 // ISO time the sending browser's record last changed. An older row than the
 // one in the Sheet (another editor's browser knew more, later) only fills

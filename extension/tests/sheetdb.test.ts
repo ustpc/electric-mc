@@ -63,6 +63,14 @@ describe('manuscript database rows', () => {
     for (const h of Object.keys(row)) expect(HEADERS).toContain(h);
   });
 
+  it('shows a real status, or the list heading when a queue list\'s Status cell held only editors and tasks', () => {
+    const cell = 'AE: Not Assigned\nCC: Editor, Pat\n• Assign AE (Due 01-Dec-2026)7 days overdue\n• Make Immediate Decision';
+    const v = { id: ID, status: cell, queue: 'Awaiting AE Assignment', fieldsSeenAt: {} };
+    const r: ManuscriptRecord = { ...rec, latestId: ID, versions: { [ID]: v } };
+    expect(rowFor({ rec: r }).Status).toBe('Awaiting AE Assignment');
+    expect(rowFor({ rec: { ...r, versions: { [ID]: { ...v, status: `In Review\n${cell}` } } } }).Status).toBe('In Review');
+  });
+
   it('keeps an earlier version\'s details out of the latest version\'s columns', () => {
     const next: ManuscriptRecord = { ...rec, latestId: `${ID}.R3`, versions: { ...rec.versions, [`${ID}.R3`]: { id: `${ID}.R3`, fieldsSeenAt: {} } } };
     const row = rowFor({ rec: next });

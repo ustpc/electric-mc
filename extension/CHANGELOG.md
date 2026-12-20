@@ -2,9 +2,14 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.12 (2026-12-19)
+
+- PIF Sheet **Status**: on queue lists MC's Status cell holds the editors ("AE: …", "CC: …") and the next tasks ("• Assign AE (Due …)"), not a status. E-MC now keeps only a real status ("In Review"); when there is none, the Sheet's Status shows the list heading (for example "Awaiting AE Assignment"). Records saved earlier are cleaned when rows are built, so **Send all manuscripts** fixes the Sheet. The manuscript ID hover card and Latest decision are cleaned the same way.
+- The PIF script keeps its own version (still 0.9.11): it changes only when Code.gs changes, so this update needs no redeploy.
+
 ## 0.9.11 (2026-12-19)
 
-- PIF Sheet script: Code.gs now starts with its version ("// Electric MC PIF script, version 0.9.11") and keeps it in `SCRIPT_VERSION`, in step with the extension (a test checks). The web app reports it in every reply, on the Authorize confirmation page, and in the Set up and status sidebar.
+- PIF Sheet script: Code.gs now starts with its version ("// Electric MC PIF script, version 0.9.11") and keeps it in `SCRIPT_VERSION` (a test checks the two agree). The web app reports it in every reply, on the Authorize confirmation page, and in the Set up and status sidebar.
 - PIF tab: **Test** says which script version the web app runs, and the tab shows it next to Open the Sheet. A script older than 0.9.11 gets a message to paste the current Code.gs and deploy a **new version** (Manage deployments → pencil), because a deployment keeps running the code it was made with.
 
 ## 0.9.10 (2026-12-19)
