@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { callScript, KEY_HEADER, type ScriptReply, type SheetConfig, type SheetRow } from '../lib/sheetdb';
-import { SHEET_DELAY_MS, enqueue, flush, rowsFor, sheetSync, type SheetHost, type SheetStore, type SyncDeps } from '../lib/sheetsync';
-import type { SeenManuscript } from '../lib/messages';
+import { CURRENT_DESTINATION, SHEET_DELAY_MS, enqueue, flush, rowsFor, sheetSync, type SheetHost, type SheetStore, type SyncDeps } from '../lib/sheetsync';
+import type { SheetSource } from '../lib/sheetdb';
+
+const m = (id: string, site = ''): SheetSource => ({ rec: { site, baseId: id, latestId: id, firstSeen: 't', lastSeen: 't', versions: { [id]: { id, fieldsSeenAt: {} } } } });
 
 function deps(store: SheetStore, call: (cfg: SheetConfig, rows: SheetRow[]) => Promise<ScriptReply>, allowed = true): SyncDeps & { store: SheetStore } {
   return {
@@ -22,12 +24,13 @@ const cfg: SheetConfig = { webAppUrl: 'https://script.google.com/macros/s/A/exec
 const row = (id: string, extra: SheetRow = {}): SheetRow => ({ [KEY_HEADER]: id, ...extra });
 
 describe('sheet sync', () => {
-  it('builds rows only for known manuscripts, with page extras on their own manuscript', () => {
-    const m = (id: string): SeenManuscript => ({ baseId: id, latestId: id, site: null, firstSeen: 't', lastSeen: 't', seenOn: [] });
-    const rows = rowsFor(['A', 'B', 'A', 'C'], { A: m('A'), B: m('B') }, { site: null, id: 'B', baseId: 'B', revision: 0, type: 'Opinion', reviewers: [], fields: {} }, '1');
-    expect(rows.map((r) => [r[KEY_HEADER], r['Manuscript type']])).toEqual([
-      ['A', undefined],
-      ['B', 'Opinion'],
+  it('builds one row per database record', () => {
+    const b = m('B', 'cacm');
+    b.rec.versions.B!.type = 'Opinion';
+    const rows = rowsFor([m('A'), b], '1');
+    expect(rows.map((r) => [r[KEY_HEADER], r.Journal, r['Manuscript type'], r['Updated by']])).toEqual([
+      ['A', undefined, undefined, 'E-MC 1'],
+      ['B', 'cacm', 'Opinion', 'E-MC 1'],
     ]);
   });
 
@@ -46,6 +49,7 @@ describe('sheet sync', () => {
     expect(call).toHaveBeenCalledTimes(2);
     expect(d.store.pending).toEqual({});
     expect(d.store.cfg).toMatchObject({ lastSent: 'NOW', sentRows: 3, sheetUrl: 'https://docs.google.com/x', lastError: undefined });
+    expect(d.store.cfg?.lastAttempt).toMatchObject({ at: 'NOW', kind: 'send', ok: true, detail: '1 row' });
   });
 
   it('keeps the full batch until the deployed script understands journal keys', async () => {
@@ -134,7 +138,6 @@ describe('sheet sync', () => {
   });
 
   describe('background side', () => {
-    const m = (id: string): SeenManuscript => ({ baseId: id, latestId: id, site: null, firstSeen: 't', lastSeen: 't', seenOn: [] });
     function host(store: SheetStore, call = vi.fn(async () => ({ ok: true }) as ScriptReply), dev = true) {
       const timers: Array<() => void> = [];
       const logs: unknown[] = [];
@@ -155,8 +158,8 @@ describe('sheet sync', () => {
       const store: SheetStore = { cfg, pending: {} };
       const { h, timers, logs, call } = host(store);
       const s = sheetSync(h);
-      await s.queue(['A'], { A: m('A') }, undefined);
-      await s.queue(['A'], { A: m('A') }, undefined);
+      await s.queue(undefined, async () => [m('A')]);
+      await s.queue(undefined, async () => [m('A')]);
       expect(timers).toHaveLength(2);
       expect(h.clearTimer).toHaveBeenCalledTimes(1);
       timers[1]!();
@@ -165,28 +168,84 @@ describe('sheet sync', () => {
       expect(store.pending).toEqual({});
       expect(logs).toEqual([['debug', { sent: 1, left: 0, error: undefined }]]);
       const off = host({ cfg, pending: {} }, undefined, false);
-      await sheetSync(off.h).queue(['A'], { A: m('A') }, undefined);
+      await sheetSync(off.h).queue(undefined, async () => [m('A')]);
       expect(off.timers).toHaveLength(0);
+    });
+
+    it('reads the database only for a Sheet that wants the rows, and follows the current Sheet on request', async () => {
+      const sources = vi.fn(async () => [m('A')]);
+      const none = host({ pending: {} });
+      await sheetSync(none.h).queue(CURRENT_DESTINATION, sources);
+      expect(sources).not.toHaveBeenCalled();
+      const store: SheetStore = { cfg: { ...cfg, destination: 'd1' }, pending: {} };
+      const { h } = host(store);
+      const sync = sheetSync(h);
+      await sync.queue('old', sources);
+      expect(sources).not.toHaveBeenCalled();
+      await sync.queue(CURRENT_DESTINATION, sources);
+      expect(sources).toHaveBeenCalledTimes(1);
+      expect(Object.keys(store.pending)).toHaveLength(1);
+    });
+
+    it('keeps queuing but sends nothing while switched off, then sends on switching back on', async () => {
+      const store: SheetStore = { cfg: { ...cfg, destination: 'd1' }, pending: {} };
+      const { h, timers, call, logs } = host(store);
+      const sync = sheetSync(h);
+      expect(await sync.setPaused(true, 'other')).toMatchObject({ ok: false });
+      expect(await sync.setPaused(true, 'd1')).toEqual({ ok: true });
+      await sync.queue('d1', async () => [m('A')]);
+      expect(timers).toHaveLength(0);
+      expect(await sync.flushNow()).toMatchObject({ sent: 0, left: 1, error: expect.stringContaining('switched off') });
+      expect((await sync.sendAll([m('B')], 'd1')).ok).toBe(false);
+      expect(call).not.toHaveBeenCalled();
+      expect(logs).toEqual([]);
+      expect(store.cfg?.lastError).toBeUndefined();
+      expect(await sync.setPaused(false, 'd1')).toEqual({ ok: true });
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(store.pending).toEqual({});
+      expect(store.cfg?.paused).toBeUndefined();
+    });
+
+    it('accepts a connection without a token (the script knows the editor), but not a short token', async () => {
+      const store: SheetStore = { pending: {} };
+      const sync = sheetSync(host(store).h);
+      expect(await sync.configure(cfg.webAppUrl, 'short')).toMatchObject({ ok: false, error: 'Invalid Sheet connection' });
+      expect(await sync.configure(cfg.webAppUrl, '  ')).toEqual({ ok: true });
+      expect(store.cfg).toMatchObject({ webAppUrl: cfg.webAppUrl, token: '' });
+    });
+
+    it('keeps a valid text color for this browser, or clears it', async () => {
+      const store: SheetStore = { cfg: { ...cfg, destination: 'd1' }, pending: {} };
+      const sync = sheetSync(host(store).h);
+      expect(await sync.setColor('#1A73E8', 'd1')).toEqual({ ok: true });
+      expect(store.cfg?.color).toBe('#1a73e8');
+      expect((await sync.setColor('red', 'd1')).ok).toBe(false);
+      expect((await sync.setColor('#00ff00', 'other')).ok).toBe(false);
+      expect(store.cfg?.color).toBe('#1a73e8');
+      expect(await sync.setColor('', 'd1')).toEqual({ ok: true });
+      expect(store.cfg?.color).toBeUndefined();
     });
 
     it('tests the connection and keeps the Sheet link or the error', async () => {
       const store: SheetStore = { cfg, pending: {} };
-      const ok = host(store, vi.fn(async () => ({ ok: true, sheetUrl: 'https://docs.google.com/s' })));
+      const ok = host(store, vi.fn(async () => ({ ok: true, sheetUrl: 'https://docs.google.com/s', user: 'editor@example.org', scriptVersion: '0.9.13' })));
       expect((await sheetSync(ok.h).test()).ok).toBe(true);
       expect(store.cfg?.sheetUrl).toBe('https://docs.google.com/s');
+      expect(store.cfg?.lastAttempt).toMatchObject({ kind: 'test', ok: true, user: 'editor@example.org', scriptVersion: '0.9.13' });
       const bad = host(store, vi.fn(async () => Promise.reject(new Error('offline'))));
       expect((await sheetSync(bad.h).test()).error).toMatch(/offline/);
       expect(store.cfg?.lastError).toMatch(/offline/);
+      expect(store.cfg?.lastAttempt).toMatchObject({ kind: 'test', ok: false, detail: expect.stringMatching(/offline/) });
       expect((await sheetSync(host({ pending: {} }).h).test()).error).toMatch(/No web app URL/);
       const blocked = host(store);
       blocked.h.allowed = async () => false;
       expect((await sheetSync(blocked.h).test()).error).toMatch(/not allowed/);
     });
 
-    it('sends every Seen manuscript', async () => {
+    it('sends every manuscript in the database', async () => {
       const store: SheetStore = { cfg, pending: {} };
       const { h, call } = host(store);
-      expect(await sheetSync(h).sendAll({ A: m('A'), B: m('B') })).toEqual({ ok: true, queued: 2, sent: 2, left: 0 });
+      expect(await sheetSync(h).sendAll([m('A'), m('B')])).toEqual({ ok: true, queued: 2, sent: 2, left: 0 });
       expect(call).toHaveBeenCalledTimes(1);
     });
 
@@ -201,15 +260,15 @@ describe('sheet sync', () => {
       const preview = await sync.configure(url, cfg.token, undefined, original);
       expect(preview).toMatchObject({ ok: false, pending: 1, confirmation: expect.any(String) });
       expect(store.pending.A).toEqual(row('A'));
-      await sync.queue(['A'], { A: m('A') }, undefined);
+      await sync.queue(undefined, async () => [m('A')]);
       expect(await sync.configure(url, cfg.token, preview.confirmation, original)).toMatchObject({ ok: false, error: expect.stringContaining('unsent rows changed') });
       const updated = await sync.configure(url, cfg.token, undefined, original);
       expect(await sync.configure(url, cfg.token, updated.confirmation, original)).toEqual({ ok: true });
       expect(await sync.configure(cfg.webAppUrl, cfg.token, undefined, original)).toMatchObject({ ok: false });
       // Old parses and panel commands may arrive after replacement or worker restart.
       const restarted = sheetSync(h);
-      await restarted.queue(['A'], { A: m('A') }, undefined, original.destination);
-      expect((await restarted.sendAll({ A: m('A') }, original.destination)).ok).toBe(false);
+      await restarted.queue(original.destination, async () => [m('A')]);
+      expect((await restarted.sendAll([m('A')], original.destination)).ok).toBe(false);
       expect(store).toEqual({ cfg: { webAppUrl: url, token: cfg.token, destination: expect.any(String) }, pending: {} });
       await sync.flushNow();
       expect(call).not.toHaveBeenCalled();
@@ -235,11 +294,11 @@ describe('sheet sync', () => {
       const store: SheetStore = { cfg, pending: {} };
       const { h, timers, call } = host(store);
       const sync = sheetSync(h);
-      await sync.queue(['A'], { A: m('A') }, undefined);
+      await sync.queue(undefined, async () => [m('A')]);
       h.developer = async () => false;
       timers[0]!();
       expect((await sync.test()).ok).toBe(false);
-      expect((await sync.sendAll({ B: m('B') })).ok).toBe(false);
+      expect((await sync.sendAll([m('B')])).ok).toBe(false);
       expect(call).not.toHaveBeenCalled();
       expect(Object.keys(store.pending)).toEqual(['A']);
       h.developer = async () => true;

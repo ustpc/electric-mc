@@ -3,7 +3,7 @@
 // whose page changed shows which fallback kicked in.
 
 import { findManuscriptIds, parseManuscriptId } from '../lib/ids';
-import { MC_DATE, cellLines, labelKey, normalize, textOf, truncate, isLayoutRow } from '../lib/text';
+import { MC_DATE, cellLines, labelKey, listStatus, normalize, textOf, truncate, isLayoutRow } from '../lib/text';
 import { queueEntries } from './classify';
 import { breadcrumb, dataTables, labeledValues, pick, type SimpleTable } from './dom';
 import type { ManuscriptDetails, Person, QueueCount, QueueRow } from './types';
@@ -89,8 +89,9 @@ export function extractRows(doc: Document, idPattern?: string): Extracted<QueueR
         .sort((a, b) => b.length - a.length)[0];
       if (title) strategies.title = 'longest cell';
     }
-    // One line per role and per action bullet ("AE: …", "CC: …", "• Assign AE").
-    const status = idx.status >= 0 && cells[idx.status] ? cellLines(cells[idx.status]!).join('\n') : undefined;
+    // Queue lists put the editors and next tasks in the Status cell ("AE: …",
+    // "• Assign AE (Due …)"); only a real status ("In Review") is kept.
+    const status = idx.status >= 0 && cells[idx.status] ? listStatus(cellLines(cells[idx.status]!).join('\n')) : undefined;
     rows.push({ ...ref, title: title ? truncate(title, 300) : undefined, status: status || undefined, cells: rec });
   }
   if (!rows.length) warnings.push('queue list: rows found but no ids parsed');

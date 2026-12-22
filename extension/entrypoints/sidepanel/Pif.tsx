@@ -1,12 +1,12 @@
 // The side panel's Publication In-Flight (PIF) tab (developer mode, 0.0.138; renamed from Dashboards in 0.9.0): the manuscript
 // database Google Sheet. Where to send rows (the Apps Script web app URL and
 // its token), Chrome's permission to reach it, a connection test, sending
-// every Seen manuscript, and the column list with the AI-only columns marked.
+// every manuscript in the database, and the column list with the AI-only columns marked.
 // Rows are sent by the background (lib/sheetsync.ts).
 
 import { useEffect, useState } from 'preact/hooks';
 import { KEY, type Msg } from '../../lib/messages';
-import { COLUMNS, SHEET_ORIGINS, supportsSheet, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetConfig, type SheetConfigReply, type SheetRow } from '../../lib/sheetdb';
+import { COLUMNS, SHEET_ORIGINS, supportsSheet, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetAttempt, type SheetConfig, type SheetConfigReply, type SheetRow } from '../../lib/sheetdb';
 
 const SETUP_URL = 'https://github.com/ustpc/electric-mc/blob/main/tools/sheets/README.md';
 
@@ -50,7 +50,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
 
   const save = async () => {
     if (!validWebAppUrl(url)) return flash('That is not an Apps Script web app URL (https://script.google.com/…/exec).');
-    if (token.trim().length < 16) return flash('Use the long TOKEN you set in the script\'s properties (16 characters or more).');
+    if (token.trim() && token.trim().length < 16) return flash('A token is 16 characters or more. Leave it empty if the Sheet\'s script has none.');
     const configure = (confirmation?: string) => chrome.runtime.sendMessage({
       type: 'sheet-configure', webAppUrl: url, token, confirmation,
       previous: cfg ? { webAppUrl: cfg.webAppUrl, token: cfg.token, destination: cfg.destination } : undefined,
@@ -79,11 +79,31 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
     try {
       const r = (await chrome.runtime.sendMessage({ type, destination: cfg?.destination })) as (ScriptReply & { sent?: number; queued?: number }) | undefined;
       if (!r?.ok) flash(`Failed: ${r?.error ?? 'no answer'}`);
-      else if (type === 'sheet-test') flash(`Connected. The sheet has ${r.columns?.length ?? 0} columns.`);
+      else if (type === 'sheet-test')
+        flash(
+          r.scriptVersion
+            ? `Connected to PIF script ${r.scriptVersion}${r.user ? ` as ${r.user}` : ''}. The sheet has ${r.columns?.length ?? 0} columns.`
+            : `Connected, but the Sheet's script is older than 0.9.11: paste the current Code.gs, then Deploy → Manage deployments → pencil → Version: New version.`,
+        );
       else flash(`Sent ${r.sent ?? 0} rows.`);
     } finally {
       setBusy(false);
     }
+  };
+
+  const setPaused = async (paused: boolean) => {
+    setBusy(true);
+    try {
+      const r = (await chrome.runtime.sendMessage({ type: 'sheet-pause', paused, destination: cfg?.destination } satisfies Msg)) as ScriptReply | undefined;
+      flash(r?.ok ? (paused ? 'Sending to the Sheet is off. Rows wait in this browser.' : 'Sending to the Sheet is on.') : `Failed: ${r?.error ?? 'no answer'}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setColor = async (color: string) => {
+    const r = (await chrome.runtime.sendMessage({ type: 'sheet-color', color, destination: cfg?.destination } satisfies Msg)) as ScriptReply | undefined;
+    flash(r?.ok ? (color ? 'Cells you write from now on use this color.' : 'Cells you write from now on use the Sheet\'s default color.') : `Failed: ${r?.error ?? 'no answer'}`);
   };
 
   const waiting = Object.keys(pending).length;
@@ -110,11 +130,33 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
         </p>
         <p>
           <label>
-            Token
+            Token (only if the Sheet's script has one)
             <br />
             <input type="password" style="width:100%" autocomplete="off" value={token} onInput={(e) => setToken((e.target as HTMLInputElement).value)} />
           </label>
         </p>
+        {configured && (
+          <p>
+            <label title="One-way: E-MC sends rows from this browser to the Sheet. Nothing comes back from the Sheet.">
+              <input type="checkbox" checked={!cfg?.paused} disabled={busy} onChange={(e) => void setPaused(!(e.target as HTMLInputElement).checked)} /> Send from this browser to
+              the Sheet
+            </label>
+            {cfg?.paused && <span class="muted"> Off: rows wait here and go when you switch it back on.</span>}
+          </p>
+        )}
+        {configured && (
+          <p>
+            <label title="The text color of the cells this browser writes, so editors sharing the Sheet can tell who updated what">
+              My text color in the Sheet{' '}
+              <input type="color" value={cfg?.color ?? '#000000'} disabled={busy} onChange={(e) => void setColor((e.target as HTMLInputElement).value)} />
+            </label>{' '}
+            {cfg?.color ? (
+              <button class="act" disabled={busy} onClick={() => void setColor('')}>Use default</button>
+            ) : (
+              <span class="muted">Sheet default</span>
+            )}
+          </p>
+        )}
         <p style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="act" disabled={busy || !supportsSheet()} onClick={() => void save()}>Save</button>
           {supportsSheet() && !allowed && (
@@ -122,11 +164,19 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
               Allow Google Apps Script
             </button>
           )}
-          <button class="act" disabled={!configured || !allowed || busy} onClick={() => void run('sheet-test')}>
-            Test
+          <button
+            class="act"
+            disabled={!configured}
+            onClick={() => void chrome.tabs.create({ url: cfg!.webAppUrl })}
+            title="Opens the Sheet's web app once, so Google can ask you to approve it. Electric MC then writes as you."
+          >
+            Authorize
           </button>
-          <button class="act" disabled={!configured || !allowed || busy} onClick={() => void run('sheet-send-all')} title="Queue a row for every manuscript in the Seen list and send them">
-            Send all Seen manuscripts
+          <button class="act" disabled={!configured || !allowed || busy} onClick={() => void run('sheet-test')}>
+            Test connection
+          </button>
+          <button class="act" disabled={!configured || !allowed || busy} onClick={() => void run('sheet-send-all')} title="Queue a row for every manuscript in the manuscript database and send them">
+            Send all manuscripts
           </button>
         </p>
         <p class="muted">
@@ -137,7 +187,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
               <a href={cfg.sheetUrl} target="_blank" rel="noreferrer">
                 Open the Sheet
               </a>
-              .
+              .{cfg.scriptVersion && ` Sheet script ${cfg.scriptVersion}.`}
             </>
           )}
         </p>
@@ -145,6 +195,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
           {cfg?.lastSent ? `Last sent ${new Date(cfg.lastSent).toLocaleString()}; ${cfg.sentRows ?? 0} rows sent in all.` : 'Nothing sent yet.'} {waiting} waiting.
           {cfg?.lastError && <span style="color:#dc2626"> Last error: {cfg.lastError}</span>}
         </p>
+        {cfg?.lastAttempt && <Status a={cfg.lastAttempt} />}
       </section>
       <section>
         <h2>Columns</h2>
@@ -164,5 +215,19 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
         </table>
       </section>
     </>
+  );
+}
+
+/** The PIF tab's status line: the last call to the script, and the Google account it went out as. */
+function Status({ a }: { a: SheetAttempt }) {
+  const when = new Date(a.at).toLocaleString();
+  return (
+    <p class="muted" style="border-left:3px solid;padding-left:6px" title="The last call this browser made to the Sheet's script">
+      Status: {a.kind === 'test' ? 'test' : 'send'} at {when},{' '}
+      {a.ok ? <span style="color:#16a34a">OK ({a.detail})</span> : <span style="color:#dc2626">failed: {a.detail}</span>}.
+      <br />
+      Google account: {a.user || (a.scriptVersion || a.ok ? 'not reported (the script may run as its owner)' : 'unknown: the script did not answer')}
+      {a.scriptVersion ? ` · script ${a.scriptVersion}` : ''}
+    </p>
   );
 }

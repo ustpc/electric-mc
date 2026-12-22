@@ -262,19 +262,29 @@ then sends that script, for every manuscript the MC pages you open show, one
 row keyed by the journal and base manuscript ID. It includes the ID, version, journal, title, type,
 authors, abstract, keywords, status, queue, submission and decision dates,
 handling AE and AEs of earlier versions, co-chair, number of reviewers, the
-PDF word count, and when E-MC saw it. Since 0.9.3 the authors, abstract,
-keywords, type and word count can come from the manuscript database in your
-browser (section 3) as well as from the page you are on: a row can carry
-what E-MC learned on an earlier visit, or the word count of a PDF you opened,
-even when the current manuscript list doesn't show it. Only the database
-record of the row's own journal is used. This is submission data: it lands in that Google Sheet,
+PDF word count (body, with references, and pages), the latest action E-MC
+recorded for the manuscript (a recommendation or decision sent with its
+choice, a note saved, or a PDF downloaded, with its time; page views are not
+sent), when E-MC saw it, and when its record last changed. Nothing is read
+back from the Sheet. A switch in the PIF tab stops sending; rows then wait
+in the browser. Since 0.9.6 every row is built from the
+manuscript database in your browser (section 3) alone, so a row carries what
+E-MC learned on earlier visits too, and a new word count, note or download
+queues the row as well as a page visit. Only the database record of the
+row's own journal is used. Other history entries and earlier versions'
+details other than their AE and dates stay in the browser. This is submission data: it lands in that Google Sheet,
 under your Google account and your organization's Google Workspace terms, and
-anyone you share the Sheet with can read it. Choose the Sheet's sharing
-accordingly. Nothing is sent until you press **Allow Google Apps Script**
+anyone you share the Sheet with can read it. Keep it in a shared-drive
+folder whose access is granted only through a Google Group the EIC approves,
+never by link or to a whole organization (see POLICY.md). Nothing is sent until you press **Allow Google Apps Script**
 (Chrome asks for access to script.google.com and
 script.googleusercontent.com, an optional permission in test builds only) and
 save a web app address. The request carries your Google cookies for those two
-hosts, as any visit to the script would. The extension checks developer mode
+hosts, as any visit to the script would. Since 0.9.10 the script runs as you,
+so Google records your account as the author of the cells it writes. Since 0.9.13
+the script's reply names the Google account it saw, which is your own; the PIF
+tab keeps it with the time and result of the last call, on this device only, to
+show which account a call went out as. The extension checks developer mode
 before each request. Turning it off holds queued rows on the device. A
 request already sent can finish. Changing the Sheet connection asks before
 discarding unsent rows for the previous connection. If the rows change while
@@ -502,6 +512,12 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
+| 2026-12-20 | The PIF script's replies name the Google account that made the call (0.9.13): only the caller's own address, shown in the PIF tab's status line with the time, result and script version of the last call, and kept on the device. Calls still carry Google's cookies, because the script runs as the editor. |
+| 2026-12-19 | The PIF Sheet's web app runs as the editor who calls it (0.9.10): rows are written under that editor's own Google account, which needs edit access to the Sheet, and Google's version history records who wrote them. The token is optional. Options and reasons are in POLICY.md. |
+| 2026-12-19 | Added POLICY.md (0.9.9), which checks E-MC against ACM's publication policies. The PIF Sheet's script keeps the time and counts of its last write (no row contents) in its own script properties for its setup sidebar. PIF access is through an EIC-approved Google Group on a shared drive, never by link or organization-wide. |
+| 2026-12-19 | The PIF tab can set a text color for the cells this browser writes (0.9.8); the color is sent with each batch. It identifies the browser to anyone who can read the Sheet, which is its purpose. |
+| 2026-12-19 | Each manuscript database record keeps when its content last changed (0.9.7), sent to the PIF Sheet as Record modified. The PIF tab can switch sending off; rows then stay queued in the browser. The sync is one-way: nothing is read back from the Sheet. |
+| 2026-12-19 | PIF rows are built from the local manuscript database alone (0.9.6) and add the words with references, page count, and the latest recorded action (recommendation or decision with its choice, note saved, PDF downloaded) with its time. Page views and other history stay in the browser. A new word count, note or download now also queues the row. |
 | 2026-12-18 | Seen, pending PIF rows and the Sheet use the journal and base manuscript ID together (0.9.5). An unknown journal stays separate. Notes still use the base ID and expire when the last Seen entry for that ID expires. |
 | 2026-12-18 | Clarified (0.9.4): the PIF Sheet can carry stored authors, abstract, keywords, type and word count from the manuscript database, of the row's own journal only; same IDs in two journals are kept apart; no "PDF opened" history entry; a note's history entry is written only once the note is saved. |
 | 2026-12-18 | Added the local manuscript database (0.9.3): per-version metadata (now including authors, abstract, keywords and word count for every user, not only developer mode) and a history of actions, kept in IndexedDB in that browser only, shown in hover cards, the Seen tab and the Audit page, deleted after 2 years without a view or by Clear all data. |

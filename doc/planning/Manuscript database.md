@@ -67,6 +67,7 @@ interface ManuscriptRecord {
   latestId: string;          // highest version seen
   firstSeen: string;         // ISO time
   lastSeen: string;          // ISO time; drives the 2-year deletion
+  mtime?: string;            // ISO time the content last changed (0.9.7); PIF "Record modified"
   versions: Record<string, VersionRecord>;   // by full ID, ".R1" etc.
   earlierIds?: string[];     // resubmission links from Version History (issue #92 item 21)
 }

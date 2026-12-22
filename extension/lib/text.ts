@@ -142,3 +142,18 @@ export function foldName(s: string): string {
 
 /** MC's date format, "09-Sep-2026". */
 export const MC_DATE = /\b\d{1,2}-[A-Z][a-z]{2}-\d{4}\b/;
+
+/**
+ * The status in a manuscript list's Status cell. On queue lists MC puts the
+ * editors ("AE: …", "CC: …") and the next tasks ("• Assign AE (Due …)") in
+ * that cell, with no status at all; only lines that are neither are kept.
+ * Undefined when nothing is left (the list heading is then the status).
+ */
+export function listStatus(cell?: string): string | undefined {
+  if (!cell) return undefined;
+  const kept = cell
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !/^(AE|CC|EIC|ADM|SE|ME|REV):?\s/.test(l) && !/^[•·▪◦*-]/.test(l) && !/\(Due \d/.test(l));
+  return kept.join(' ').trim() || undefined;
+}

@@ -2,6 +2,55 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.13 (2026-12-20)
+
+- PIF tab **status line**: the time and kind of the last call to the Sheet's script (test or send), whether it worked or why not, the **Google account** the script saw the call come from, and the script's version. **Test** is now **Test connection** and names that account.
+- Clearer failures: when Google answers with a page instead of the script's reply, the error says which (a sign-in page, or "this account may not use the script", for example when the Sheet's Workspace allows only its own accounts) with the HTTP status and the page's host.
+- PIF script 0.9.13: every reply names the caller's Google account. Paste the new Code.gs and deploy a new version to see it; older scripts still work, without the account.
+- Calls still carry Google's cookies: the script runs as the editor (0.9.10), and without cookies Google can't tell who is calling.
+
+## 0.9.12 (2026-12-19)
+
+- PIF Sheet **Status**: on queue lists MC's Status cell holds the editors ("AE: …", "CC: …") and the next tasks ("• Assign AE (Due …)"), not a status. E-MC now keeps only a real status ("In Review"); when there is none, the Sheet's Status shows the list heading (for example "Awaiting AE Assignment"). Records saved earlier are cleaned when rows are built, so **Send all manuscripts** fixes the Sheet. The manuscript ID hover card and Latest decision are cleaned the same way.
+- The PIF script keeps its own version (still 0.9.11): it changes only when Code.gs changes, so this update needs no redeploy.
+
+## 0.9.11 (2026-12-19)
+
+- PIF Sheet script: Code.gs now starts with its version ("// Electric MC PIF script, version 0.9.11") and keeps it in `SCRIPT_VERSION` (a test checks the two agree). The web app reports it in every reply, on the Authorize confirmation page, and in the Set up and status sidebar.
+- PIF tab: **Test** says which script version the web app runs, and the tab shows it next to Open the Sheet. A script older than 0.9.11 gets a message to paste the current Code.gs and deploy a **new version** (Manage deployments → pencil), because a deployment keeps running the code it was made with.
+
+## 0.9.10 (2026-12-19)
+
+- PIF Sheet: the script's web app now runs as **the user accessing it** (Simson's decision). Each editor writes as themselves, only people with edit access to the Sheet (its Google Group) can write, and Google's version history shows who changed what. Text colors stay.
+- PIF tab: an **Authorize** button opens the web app once so Google can ask you to approve it; the script answers with a confirmation page. The token is now optional; if the Sheet's script has one, every editor still pastes it. Sign-in and approval errors say to press Authorize.
+- Code.gs refuses to write with neither a token nor an identified user, so an "Execute as: Me" deployment without a token can't be written by anyone.
+- [POLICY.md](https://github.com/ustpc/electric-mc/blob/main/POLICY.md) now records the PIF Sheet decisions, with the options considered.
+- PIF users need to paste the current `tools/sheets/Code.gs` and deploy a new version with Execute as: User accessing the web app, Who has access: Anyone with a Google account.
+
+## 0.9.9 (2026-12-19)
+
+- New [POLICY.md](https://github.com/ustpc/electric-mc/blob/main/POLICY.md): the ACM publication policies that bear on Electric MC (peer review confidentiality and AI use, conflicts of interest, editors' duties, plagiarism, investigations, authorship) and, for each, what E-MC does or doesn't do.
+- PIF Sheet script: an **Electric MC** menu in the Sheet with a **Set up and status** sidebar. It makes or shows the token, shows the web app URL once deployed, and shows how many manuscripts the Sheet holds and when E-MC last wrote (time and counts only). Pasting Code.gs by hand and setting TOKEN by hand still work.
+- PIF documentation: access goes through a Google Group the EIC approves, on a shared-drive folder; never by link or to a whole organization. The web app's "Who has access: Anyone" is explained as who may call the script, not who may read the Sheet.
+
+## 0.9.8 (2026-12-19)
+
+- PIF tab: **My text color in the Sheet**. The cells this browser writes get that text color, so editors sharing a Sheet can tell who updated what. **Use default** goes back to the Sheet's default; a browser without a color resets the cells it writes to the default. The color applies to cells written from then on.
+- PIF users need to paste the current `tools/sheets/Code.gs` and redeploy a new version.
+
+## 0.9.7 (2026-12-19)
+
+- Every manuscript database record now has an mtime: when its content last changed (a new value, a new version or a new history entry; a page view that changes nothing doesn't count). Records from before keep their last sighting until they next change. The Audit page shows it.
+- New PIF column **Record modified** carries it. Several editors can send to one Sheet: the same journal and manuscript ID always update one row, and a row from a browser whose record is older than the Sheet's only fills empty cells, so it never overwrites newer information. A newer revision still replaces the old revision's details.
+- PIF tab: a **Send from this browser to the Sheet** switch. Off, rows keep queuing in the browser and go when it's switched back on. The sync stays one-way: nothing comes back from the Sheet.
+- PIF users need to paste the current `tools/sheets/Code.gs` and redeploy a new version.
+
+## 0.9.6 (2026-12-19)
+
+- PIF Sheet rows are now built from the manuscript database alone, not from Seen plus the current page. A new PDF word count, a saved note or a download now updates the manuscript's row too, without another MC page visit. **Send all manuscripts** (renamed from Send all Seen manuscripts) sends every manuscript in the database.
+- Four new PIF columns: **Words incl. references** and **Pages** from the counted PDF, and **Last action** and **Last action date**: the latest recommendation or decision sent (with its choice), note saved or PDF downloaded. Page views don't count.
+- PIF users need to paste the current `tools/sheets/Code.gs` and redeploy a new version; until then the PIF tab says so and rows wait in the browser.
+
 ## 0.9.5 (2026-12-18)
 
 - Seen and the PIF Sheet now keep separate rows when two journals use the same manuscript ID. Seen shows the journal and checks it before opening the manuscript. Earlier editor assignments follow the journal too.
