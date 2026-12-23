@@ -72,6 +72,7 @@ describe('manuscript database rows', () => {
     // No status and no list heading: nothing, never the multi-line cell.
     expect(rowFor({ rec: { ...r, versions: { [ID]: { ...v, queue: undefined } } } }).Status ?? '').toBe('');
     expect(rowFor({ rec: { ...r, versions: { [ID]: { ...v, authors: 'Example, Pat E-Mail: pat@example.org' } } } }).Authors).toBe('Example, Pat');
+    expect(rowFor({ rec: { ...r, versions: { [ID]: { ...v, authors: 'Example, Pat E-Mail: pat@example.org' } } } })['Author e-mail']).toBe('pat@example.org');
   });
 
   it('keeps an earlier version\'s details out of the latest version\'s columns', () => {

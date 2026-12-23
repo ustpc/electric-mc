@@ -260,7 +260,7 @@ can give E-MC the address of a Google Apps Script web app bound to a Google
 Sheet you own (tools/sheets/ in the repository) and a token you chose. E-MC
 then sends that script, for every manuscript the MC pages you open show, one
 row keyed by the journal and base manuscript ID. It includes the ID, version, journal, title, type,
-authors, abstract, keywords, status, queue, submission and decision dates,
+authors, the authors' e-mail addresses MC shows with them, abstract, keywords, status, queue, submission and decision dates,
 handling AE and AEs of earlier versions, co-chair, number of reviewers, the
 PDF word count (body, with references, and pages), the latest action E-MC
 recorded for the manuscript (a recommendation or decision sent with its
@@ -512,7 +512,8 @@ staff will be switched on later, and this page will say so.
 
 | Date | Change |
 |------|--------|
-| 2026-12-23 | PIF rows no longer carry e-mail addresses that some MC author fields include (0.9.14); one-line columns never receive multi-line text, and such text already in the Sheet is cleared when its row is updated. |
+| 2026-12-23 | PIF rows have an Author e-mail column (0.9.15): the e-mail addresses MC shows with the authors, kept out of the Authors names. |
+| 2026-12-23 | PIF rows no longer carry e-mail addresses inside the Authors names (0.9.14); one-line columns never receive multi-line text, and such text already in the Sheet is cleared when its row is updated. |
 | 2026-12-20 | The PIF script's replies name the Google account that made the call (0.9.13): only the caller's own address, shown in the PIF tab's status line with the time, result and script version of the last call, and kept on the device. Calls still carry Google's cookies, because the script runs as the editor. |
 | 2026-12-19 | The PIF Sheet's web app runs as the editor who calls it (0.9.10): rows are written under that editor's own Google account, which needs edit access to the Sheet, and Google's version history records who wrote them. The token is optional. Options and reasons are in POLICY.md. |
 | 2026-12-19 | Added POLICY.md (0.9.9), which checks E-MC against ACM's publication policies. The PIF Sheet's script keeps the time and counts of its last write (no row contents) in its own script properties for its setup sidebar. PIF access is through an EIC-approved Google Group on a shared drive, never by link or organization-wide. |

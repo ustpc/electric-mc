@@ -3,7 +3,7 @@
 // whose page changed shows which fallback kicked in.
 
 import { findManuscriptIds, parseManuscriptId } from '../lib/ids';
-import { MC_DATE, cellLines, cleanAuthors, labelKey, listStatus, normalize, textOf, truncate, isLayoutRow } from '../lib/text';
+import { MC_DATE, cellLines, labelKey, listStatus, normalize, textOf, truncate, isLayoutRow } from '../lib/text';
 import { queueEntries } from './classify';
 import { breadcrumb, dataTables, labeledValues, pick, type SimpleTable } from './dom';
 import type { ManuscriptDetails, Person, QueueCount, QueueRow } from './types';
@@ -217,7 +217,8 @@ export function extractManuscript(doc: Document, idPattern?: string): Extracted<
     status: fromHeader('status'),
     type: fromHeader('type'),
     submitted: firstDate(take('submitted')),
-    authors: cleanAuthors(fromHeader('authors')),
+    // Kept with any e-mail addresses: the PIF Sheet splits them into their own column.
+    authors: fromHeader('authors'),
     handlingEditor: take('handlingEditor'),
     reviewers: extractReviewers(doc, strategies, warnings),
     fields: Object.fromEntries([...fields].slice(0, 80).map(([k, v]) => [k, truncate(v, 300)])),

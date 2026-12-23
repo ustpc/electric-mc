@@ -16,7 +16,7 @@
 import type { ManuscriptRecord, VersionRecord } from './db';
 import { manuscriptKey } from './seen';
 import { revisionOf } from './model';
-import { cleanAuthors, listStatus, oneLine } from './text';
+import { authorEmails, cleanAuthors, listStatus, oneLine } from './text';
 
 export type ColumnSource = 'mc' | 'emc' | 'pdf' | 'ai';
 
@@ -33,7 +33,7 @@ export const KEY_HEADER = 'Manuscript ID';
 export const SHEET_KEY = 'Journal + Manuscript ID';
 const VERSION_HEADER = 'Latest version ID';
 /** These values describe a particular revision and expire when a newer revision appears. */
-const REVISION_COLUMNS = ['Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords', 'Status', 'Queue', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers'];
+const REVISION_COLUMNS = ['Title', 'Manuscript type', 'Authors', 'Author e-mail', 'Abstract', 'Keywords', 'Status', 'Queue', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers'];
 
 export const COLUMNS: readonly SheetColumn[] = [
   { header: KEY_HEADER, source: 'mc', note: 'Base ID, without the revision; paired with Journal' },
@@ -42,7 +42,8 @@ export const COLUMNS: readonly SheetColumn[] = [
   { header: 'Journal', source: 'mc', note: 'MC site, e.g. "cacm"' },
   { header: 'Title', source: 'mc', note: 'Latest version' },
   { header: 'Manuscript type', source: 'mc', note: 'Opinion, Viewpoint, …' },
-  { header: 'Authors', source: 'mc', note: 'As MC lists them' },
+  { header: 'Authors', source: 'mc', note: 'Names as MC lists them, without e-mail addresses' },
+  { header: 'Author e-mail', source: 'mc', note: 'E-mail addresses MC shows with the authors (often only the contact author\'s), "; "-separated' },
   { header: 'Abstract', source: 'mc', note: 'From the Manuscript Details page' },
   { header: 'Keywords', source: 'mc', note: "The authors' keywords" },
   { header: 'Status', source: 'mc', note: "MC's status of the latest version; when MC shows none (queue lists), the list heading" },
@@ -101,6 +102,7 @@ export function rowFor({ rec, lastAction }: SheetSource, version = ''): SheetRow
     Title: latest.title ?? newestFirst.find((v) => v.title)?.title ?? '',
     'Manuscript type': oneLine(latest.type) ?? '',
     Authors: cleanAuthors(latest.authors) ?? '',
+    'Author e-mail': authorEmails(latest.authors) ?? '',
     Abstract: latest.abstract?.slice(0, 6000) ?? '',
     Keywords: latest.keywords?.slice(0, 1000) ?? '',
     // Records saved before 0.9.12 can hold a queue list's whole Status cell (editors and tasks).

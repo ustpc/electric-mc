@@ -246,8 +246,9 @@ it('states the same version on its first line, in SCRIPT_VERSION and in replies'
 });
 
 it('finds columns by their headers on every write, and keeps one-line columns to one line', () => {
-  // The Sheet's own column order, with the person's "Notes" column among E-MC's.
-  const grid: string[][] = [[...HEADERS]];
+  // The Sheet's own column order, with the person's "Notes" column among E-MC's,
+  // set up before E-MC had an "Author e-mail" column.
+  const grid: string[][] = [HEADERS.filter((h) => h !== 'Author e-mail')];
   const sheet = {
     getLastRow: () => grid.length,
     getLastColumn: () => grid[0]!.length,
@@ -260,6 +261,10 @@ it('finds columns by their headers on every write, and keeps one-line columns to
       setNumberFormat: () => ({ setValue: (v: string) => { (grid[row - 1] ??= [])[col - 1] = v; } }),
       clearContent: () => { (grid[row - 1] ??= [])[col - 1] = ''; },
       setFontColor: () => undefined,
+      setValues: (v: string[][]) => {
+        v[0]!.forEach((x, j) => { grid[row - 1]![col - 1 + j] = x; });
+        return { setFontWeight: () => undefined };
+      },
     }),
   };
   const services = {
@@ -285,6 +290,11 @@ it('finds columns by their headers on every write, and keeps one-line columns to
   expect(grid[1]![at('Notes')]).toBe('Ask the AE');
   expect(grid[1]![at('Title')]).toBe('This is a test!');
   expect(grid[1]![at('Queue')]).toBe('Awaiting Co-Chair Recommendation');
+  // A column E-MC sends but the Sheet lacks is added at the right end.
+  expect(post({ ...id, Authors: 'Example, Pat', 'Author e-mail': 'pat@example.org' }).ok).toBe(true);
+  expect(grid[0]!.at(-1)).toBe('Author e-mail');
+  expect(grid[1]![at('Author e-mail')]).toBe('pat@example.org');
+  expect(grid[1]![at('Authors')]).toBe('Example, Pat');
   // A multi-line value is never written to a one-line column; a one-line one is.
   expect(post({ ...id, Status: 'CC: Chair, Test\n• Assign AE' }).ok).toBe(true);
   expect(grid[1]![at('Status')]).toBe('');

@@ -176,3 +176,10 @@ export function cleanAuthors(authors?: string): string | undefined {
 export function oneLine(v?: string): string | undefined {
   return v && !/[\r\n]/.test(v) ? v : undefined;
 }
+
+/** The e-mail addresses in an MC author field, "; "-separated, without repeats. */
+export function authorEmails(authors?: string): string | undefined {
+  const found = authors?.match(/[^\s,;:()<>]+@[^\s,;:()<>]+\.[a-z]{2,}/gi) ?? [];
+  const unique = [...new Set(found.map((e) => e.replace(/[.]+$/, '')))];
+  return unique.length ? unique.join('; ') : undefined;
+}

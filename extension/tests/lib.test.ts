@@ -101,6 +101,9 @@ describe('cleanAuthors and oneLine', () => {
     expect(cleanAuthors('Example, Pat')).toBe('Example, Pat');
     expect(cleanAuthors('pat@example.org')).toBeUndefined();
     expect(oneLine('In Review')).toBe('In Review');
+    const { authorEmails } = await import('../lib/text');
+    expect(authorEmails('Example, Pat E-Mail: pat@example.org; Sample, Robin E-Mail: robin@example.org')).toBe('pat@example.org; robin@example.org');
+    expect(authorEmails('Example, Pat (contact)')).toBeUndefined();
     expect(oneLine('AE: x\nCC: y')).toBeUndefined();
   });
 });

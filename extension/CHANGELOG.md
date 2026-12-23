@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.15 (2026-12-23)
+
+- PIF Sheet: a new **Author e-mail** column, right after Authors, holds the e-mail addresses MC shows with the authors (often only the contact author's), "; "-separated. **Authors** holds names only, always. A Sheet without the column gets it added at the right end on the next write, like any E-MC column it lacks; columns are still found by their header text.
+- PIF script 0.9.15 knows the new column: paste it and deploy a new version. Until then the old script refuses the rows (they wait in the browser) and the PIF tab says to update and redeploy.
+
 ## 0.9.14 (2026-12-23)
 
 - PIF Sheet: **one-line columns stay one line**. Status, Queue, Latest decision, Manuscript type, Handling AE, Co-chair, Journal and Latest version ID never get a value with a line break: E-MC doesn't send one, and the script (0.9.14) refuses one and **clears one already in the Sheet** whenever that row is updated. This removes the queue-list Status cells (editors and tasks) that older builds wrote and that 0.9.12 could not overwrite when it had no status to send.

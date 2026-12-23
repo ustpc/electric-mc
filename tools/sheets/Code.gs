@@ -1,4 +1,4 @@
-// Electric MC PIF script, version 0.9.14
+// Electric MC PIF script, version 0.9.15
 // (The deployed version is shown by Electric MC → Set up and status, on the
 // page the PIF tab's Authorize button opens, and in the PIF tab after Test.
 // After pasting a new version: Deploy → Manage deployments → pencil →
@@ -21,7 +21,7 @@
 var KEY_HEADER = 'Manuscript ID';
 var SHEET_KEY = 'Journal + Manuscript ID';
 var MANAGED_HEADERS = [
-  KEY_HEADER, 'Latest version ID', 'Revision count', 'Journal', 'Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords',
+  KEY_HEADER, 'Latest version ID', 'Revision count', 'Journal', 'Title', 'Manuscript type', 'Authors', 'Author e-mail', 'Abstract', 'Keywords',
   'Status', 'Queue', 'Date first submitted', 'Date latest version submitted', 'Latest decision', 'Date of latest decision',
   'Date accepted', 'Handling AE', 'AEs by version', 'Co-chair', 'Reviewers', 'Word count', 'Words incl. references',
   'Pages', 'Last action', 'Last action date', 'Summary', 'Topics', 'Suggested section', 'First seen by E-MC',
@@ -34,7 +34,7 @@ var SHEET_NAME = 'Manuscripts';
 var VERSION_HEADER = 'Latest version ID';
 // Keep in step with the first line of this file. It changes only when this
 // script changes, so an extension update doesn't always mean redeploying.
-var SCRIPT_VERSION = '0.9.14';
+var SCRIPT_VERSION = '0.9.15';
 // Columns that always hold one line. A value with a line break there is a
 // parse error (for example a queue list's whole Status cell): it is never
 // written, and one already in the Sheet is cleared when the row is updated.
@@ -43,7 +43,7 @@ var ONE_LINE_HEADERS = ['Latest version ID', 'Journal', 'Manuscript type', 'Stat
 // one in the Sheet (another editor's browser knew more, later) only fills
 // empty cells, so it never overwrites newer data.
 var MTIME_HEADER = 'Record modified';
-var REVISION_COLUMNS = ['Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords', 'Status', 'Queue', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers'];
+var REVISION_COLUMNS = ['Title', 'Manuscript type', 'Authors', 'Author e-mail', 'Abstract', 'Keywords', 'Status', 'Queue', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers'];
 
 function doPost(e) {
   var lock;
