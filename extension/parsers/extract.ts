@@ -217,6 +217,7 @@ export function extractManuscript(doc: Document, idPattern?: string): Extracted<
     status: fromHeader('status'),
     type: fromHeader('type'),
     submitted: firstDate(take('submitted')),
+    // Kept with any e-mail addresses: the PIF Sheet splits them into their own column.
     authors: fromHeader('authors'),
     handlingEditor: take('handlingEditor'),
     reviewers: extractReviewers(doc, strategies, warnings),

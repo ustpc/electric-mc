@@ -12,7 +12,7 @@ import { manuscriptKey } from './seen';
 import type { SeenManuscript } from './messages';
 import type { EicItem } from './recommend';
 import type { SheetSource } from './sheetdb';
-import { listStatus } from './text';
+import { cleanAuthors, listStatus } from './text';
 
 export const DB_NAME = 'emc';
 const DB_VERSION = 1;
@@ -174,7 +174,7 @@ export function summarize(rec: ManuscriptRecord): Summary {
     baseId: rec.baseId,
     latestId: rec.latestId,
     title: pick('title') as string | undefined,
-    authors: pick('authors') as string | undefined,
+    authors: cleanAuthors(pick('authors') as string | undefined),
     type: pick('type') as string | undefined,
     status: listStatus(latest?.status),
     words: counted?.wordCount?.words,
