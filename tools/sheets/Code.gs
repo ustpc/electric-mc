@@ -1,4 +1,4 @@
-// Electric MC PIF script, version 0.9.13
+// Electric MC PIF script, version 0.9.14
 // (The deployed version is shown by Electric MC → Set up and status, on the
 // page the PIF tab's Authorize button opens, and in the PIF tab after Test.
 // After pasting a new version: Deploy → Manage deployments → pencil →
@@ -34,7 +34,11 @@ var SHEET_NAME = 'Manuscripts';
 var VERSION_HEADER = 'Latest version ID';
 // Keep in step with the first line of this file. It changes only when this
 // script changes, so an extension update doesn't always mean redeploying.
-var SCRIPT_VERSION = '0.9.13';
+var SCRIPT_VERSION = '0.9.14';
+// Columns that always hold one line. A value with a line break there is a
+// parse error (for example a queue list's whole Status cell): it is never
+// written, and one already in the Sheet is cleared when the row is updated.
+var ONE_LINE_HEADERS = ['Latest version ID', 'Journal', 'Manuscript type', 'Status', 'Queue', 'Latest decision', 'Handling AE', 'Co-chair'];
 // ISO time the sending browser's record last changed. An older row than the
 // one in the Sheet (another editor's browser knew more, later) only fills
 // empty cells, so it never overwrites newer data.
@@ -114,11 +118,18 @@ function doPost(e) {
       Object.keys(row).forEach(function (h) {
         var v = row[h];
         if (v === undefined || v === null || v === '') return;
+        if (ONE_LINE_HEADERS.indexOf(h) >= 0 && /[\r\n]/.test(v)) return;
         var cell = sheet.getRange(r, headers.indexOf(h) + 1);
         if (fillOnly && String(cell.getValue() || '') !== '') return;
         // Plain text, so MC dates and IDs are not reinterpreted by Sheets.
         cell.setNumberFormat('@').setValue(literal(v));
         cell.setFontColor(color);
+      });
+      ONE_LINE_HEADERS.forEach(function (h) {
+        var col = headers.indexOf(h);
+        if (col < 0) return;
+        var cell = sheet.getRange(r, col + 1);
+        if (/[\r\n]/.test(String(cell.getValue() || ''))) cell.clearContent();
       });
     });
     SpreadsheetApp.flush();

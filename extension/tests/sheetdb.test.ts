@@ -69,6 +69,9 @@ describe('manuscript database rows', () => {
     const r: ManuscriptRecord = { ...rec, latestId: ID, versions: { [ID]: v } };
     expect(rowFor({ rec: r }).Status).toBe('Awaiting AE Assignment');
     expect(rowFor({ rec: { ...r, versions: { [ID]: { ...v, status: `In Review\n${cell}` } } } }).Status).toBe('In Review');
+    // No status and no list heading: nothing, never the multi-line cell.
+    expect(rowFor({ rec: { ...r, versions: { [ID]: { ...v, queue: undefined } } } }).Status ?? '').toBe('');
+    expect(rowFor({ rec: { ...r, versions: { [ID]: { ...v, authors: 'Example, Pat E-Mail: pat@example.org' } } } }).Authors).toBe('Example, Pat');
   });
 
   it('keeps an earlier version\'s details out of the latest version\'s columns', () => {

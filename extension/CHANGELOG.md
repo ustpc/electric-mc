@@ -2,6 +2,13 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.14 (2026-12-23)
+
+- PIF Sheet: **one-line columns stay one line**. Status, Queue, Latest decision, Manuscript type, Handling AE, Co-chair, Journal and Latest version ID never get a value with a line break: E-MC doesn't send one, and the script (0.9.14) refuses one and **clears one already in the Sheet** whenever that row is updated. This removes the queue-list Status cells (editors and tasks) that older builds wrote and that 0.9.12 could not overwrite when it had no status to send.
+- PIF **Authors** no longer carry e-mail addresses ("E-Mail: …") that some MC fields put after a name; the hover card is cleaned the same way.
+- The script finds every column by its header text on every write, so columns people add (such as "Notes") or move are left alone; a test now inserts a column among E-MC's and writes again.
+- Paste the new Code.gs and deploy a new version, then press **Send all manuscripts** to clean existing rows.
+
 ## 0.9.13 (2026-12-20)
 
 - PIF tab **status line**: the time and kind of the last call to the Sheet's script (test or send), whether it worked or why not, the **Google account** the script saw the call come from, and the script's version. **Test** is now **Test connection** and names that account.

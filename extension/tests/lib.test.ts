@@ -92,3 +92,15 @@ describe('listStatus', () => {
     expect(listStatus(undefined)).toBeUndefined();
   });
 });
+
+describe('cleanAuthors and oneLine', () => {
+  it('drops e-mail addresses after author names, and line-broken values', async () => {
+    const { cleanAuthors, oneLine } = await import('../lib/text');
+    expect(cleanAuthors('Example, Pat E-Mail: pat@example.org')).toBe('Example, Pat');
+    expect(cleanAuthors('Example, Pat (contact); Sample, Robin email robin@example.org')).toBe('Example, Pat (contact); Sample, Robin');
+    expect(cleanAuthors('Example, Pat')).toBe('Example, Pat');
+    expect(cleanAuthors('pat@example.org')).toBeUndefined();
+    expect(oneLine('In Review')).toBe('In Review');
+    expect(oneLine('AE: x\nCC: y')).toBeUndefined();
+  });
+});

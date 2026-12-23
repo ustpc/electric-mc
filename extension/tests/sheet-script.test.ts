@@ -244,3 +244,51 @@ it('states the same version on its first line, in SCRIPT_VERSION and in replies'
   expect(runInNewContext(code + '\nSCRIPT_VERSION', {})).toBe(version);
   expect(code).toMatch(/scriptVersion: SCRIPT_VERSION/);
 });
+
+it('finds columns by their headers on every write, and keeps one-line columns to one line', () => {
+  // The Sheet's own column order, with the person's "Notes" column among E-MC's.
+  const grid: string[][] = [[...HEADERS]];
+  const sheet = {
+    getLastRow: () => grid.length,
+    getLastColumn: () => grid[0]!.length,
+    getMaxRows: () => 1000,
+    getMaxColumns: () => 100,
+    insertRowsAfter: () => undefined,
+    getRange: (row: number, col: number, height = 1, width = 1) => ({
+      getValues: () => Array.from({ length: height }, (_, i) => Array.from({ length: width }, (_, j) => grid[row - 1 + i]?.[col - 1 + j] ?? '')),
+      getValue: () => grid[row - 1]?.[col - 1] ?? '',
+      setNumberFormat: () => ({ setValue: (v: string) => { (grid[row - 1] ??= [])[col - 1] = v; } }),
+      clearContent: () => { (grid[row - 1] ??= [])[col - 1] = ''; },
+      setFontColor: () => undefined,
+    }),
+  };
+  const services = {
+    PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'synthetic-test-token', setProperty: () => undefined }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() {} }) },
+    SpreadsheetApp: { flush() {}, getActiveSpreadsheet: () => ({ getSheetByName: () => sheet, getUrl: () => 'test' }) },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (text: string) => ({ setMimeType: () => JSON.parse(text) }) },
+  };
+  const doPost = runInNewContext(readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8') + '\ndoPost', services) as
+    (e: { postData: { contents: string } }) => { ok: boolean };
+  const post = (row: Record<string, string>) =>
+    doPost({ postData: { contents: JSON.stringify({ token: 'synthetic-test-token', key: SHEET_KEY, columns: HEADERS, rows: [row] }) } });
+  const at = (h: string) => grid[0]!.indexOf(h);
+  const id = { 'Manuscript ID': 'TEST-26-01-1007', Journal: 'testj', 'Latest version ID': 'TEST-26-01-1007.R1' };
+  // An older build wrote a queue list's whole Status cell.
+  grid.push(HEADERS.map((h) => ({ ...id, Status: 'AE: Not Assigned\n• Make Immediate Decision' } as Record<string, string>)[h] ?? ''));
+  // The person inserts "Notes" before Status and writes in it.
+  for (const r of grid) r.splice(at('Status'), 0, '');
+  grid[0]![at('Status') - 1] = 'Notes';
+  grid[1]![at('Notes')] = 'Ask the AE';
+  expect(post({ ...id, Title: 'This is a test!', Queue: 'Awaiting Co-Chair Recommendation' }).ok).toBe(true);
+  expect(grid[1]![at('Status')]).toBe('');
+  expect(grid[1]![at('Notes')]).toBe('Ask the AE');
+  expect(grid[1]![at('Title')]).toBe('This is a test!');
+  expect(grid[1]![at('Queue')]).toBe('Awaiting Co-Chair Recommendation');
+  // A multi-line value is never written to a one-line column; a one-line one is.
+  expect(post({ ...id, Status: 'CC: Chair, Test\n• Assign AE' }).ok).toBe(true);
+  expect(grid[1]![at('Status')]).toBe('');
+  expect(post({ ...id, Status: 'In Review' }).ok).toBe(true);
+  expect(grid[1]![at('Status')]).toBe('In Review');
+  expect(grid).toHaveLength(2);
+});

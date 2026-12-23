@@ -157,3 +157,22 @@ export function listStatus(cell?: string): string | undefined {
     .filter((l) => l && !/^(AE|CC|EIC|ADM|SE|ME|REV):?\s/.test(l) && !/^[•·▪◦*-]/.test(l) && !/\(Due \d/.test(l));
   return kept.join(' ').trim() || undefined;
 }
+
+/**
+ * Authors as MC lists them, without the e-mail addresses some MC fields put
+ * after a name ("Example, Pat E-Mail: pat@example.org").
+ */
+export function cleanAuthors(authors?: string): string | undefined {
+  if (!authors) return undefined;
+  const out = authors
+    .replace(/\s*\bE-?mail\s*:?\s*[^\s,;]+@[^\s,;]+/gi, '')
+    .replace(/\s*[^\s,;()]+@[^\s,;()]+\.[a-z]{2,}/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return out || undefined;
+}
+
+/** One line: undefined for a value with a line break (a parse error in a one-line field). */
+export function oneLine(v?: string): string | undefined {
+  return v && !/[\r\n]/.test(v) ? v : undefined;
+}

@@ -16,7 +16,7 @@
 import type { ManuscriptRecord, VersionRecord } from './db';
 import { manuscriptKey } from './seen';
 import { revisionOf } from './model';
-import { listStatus } from './text';
+import { cleanAuthors, listStatus, oneLine } from './text';
 
 export type ColumnSource = 'mc' | 'emc' | 'pdf' | 'ai';
 
@@ -99,24 +99,25 @@ export function rowFor({ rec, lastAction }: SheetSource, version = ''): SheetRow
     Journal: rec.site,
     // Titles rarely change: an earlier version's fills the gap until the new one is read.
     Title: latest.title ?? newestFirst.find((v) => v.title)?.title ?? '',
-    'Manuscript type': latest.type ?? '',
-    Authors: latest.authors ?? '',
+    'Manuscript type': oneLine(latest.type) ?? '',
+    Authors: cleanAuthors(latest.authors) ?? '',
     Abstract: latest.abstract?.slice(0, 6000) ?? '',
     Keywords: latest.keywords?.slice(0, 1000) ?? '',
     // Records saved before 0.9.12 can hold a queue list's whole Status cell (editors and tasks).
-    Status: listStatus(latest.status) ?? latest.queue ?? '',
-    Queue: latest.queue ?? '',
+    // Always one line: a status that still spans lines is a parse error, sent as nothing.
+    Status: oneLine(listStatus(latest.status)) ?? oneLine(latest.queue) ?? '',
+    Queue: oneLine(latest.queue) ?? '',
     'Date first submitted': original?.submitted ?? '',
     'Date latest version submitted': latest.submitted ?? '',
-    'Latest decision': listStatus(decided?.status) ?? '',
+    'Latest decision': oneLine(listStatus(decided?.status)) ?? '',
     'Date of latest decision': decided?.decided ?? '',
     'Date accepted': accepted?.decided ?? '',
-    'Handling AE': latest.ae ?? '',
+    'Handling AE': oneLine(latest.ae) ?? '',
     'AEs by version': versions
       .filter((v) => v.ae)
       .map((v) => `R${revisionOf(v.id)}: ${v.ae}`)
       .join('; '),
-    'Co-chair': latest.coChair ?? '',
+    'Co-chair': oneLine(latest.coChair) ?? '',
     Reviewers: latest.reviewers !== undefined ? String(latest.reviewers) : '',
     'Word count': counted ? String(counted.words) : '',
     'Words incl. references': counted?.withReferences !== undefined ? String(counted.withReferences) : '',
