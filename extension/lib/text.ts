@@ -166,6 +166,7 @@ export function cleanAuthors(authors?: string): string | undefined {
   if (!authors) return undefined;
   const out = authors
     .replace(/\s*\bE-?mail\s*:?\s*[^\s,;]+@[^\s,;]+/gi, '')
+    .replace(/\s*[(<]\s*[^\s,;()<>]+@[^\s,;()<>]+\.[a-z]{2,}\s*[)>]/gi, '')
     .replace(/\s*[^\s,;()]+@[^\s,;()]+\.[a-z]{2,}/gi, '')
     .replace(/\s{2,}/g, ' ')
     .trim();

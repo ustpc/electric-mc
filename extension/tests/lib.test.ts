@@ -97,6 +97,7 @@ describe('cleanAuthors and oneLine', () => {
   it('drops e-mail addresses after author names, and line-broken values', async () => {
     const { cleanAuthors, oneLine } = await import('../lib/text');
     expect(cleanAuthors('Example, Pat E-Mail: pat@example.org')).toBe('Example, Pat');
+    expect(cleanAuthors('Example, Pat (pat@example.org); Sample, Lee <lee@example.org> (contact)')).toBe('Example, Pat; Sample, Lee (contact)');
     expect(cleanAuthors('Example, Pat (contact); Sample, Robin email robin@example.org')).toBe('Example, Pat (contact); Sample, Robin');
     expect(cleanAuthors('Example, Pat')).toBe('Example, Pat');
     expect(cleanAuthors('pat@example.org')).toBeUndefined();

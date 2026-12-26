@@ -4,7 +4,7 @@
 // every manuscript in the database, and the column list with the AI-only columns marked.
 // Rows are sent by the background (lib/sheetsync.ts).
 
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { KEY, type Msg } from '../../lib/messages';
 import { COLUMNS, SHEET_ORIGINS, supportsSheet, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetAttempt, type SheetConfig, type SheetConfigReply, type SheetRow } from '../../lib/sheetdb';
 
@@ -42,6 +42,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     setUrl(cfg?.webAppUrl ?? '');
@@ -51,7 +52,8 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
 
   // The URL and token fields are "dirty" when they differ from what is saved: Revert and Save
   // then appear beside them, and leaving the fields (Tab, or a click elsewhere) saves them.
-  const dirty = url !== (cfg?.webAppUrl ?? '') || token !== (cfg?.token ?? '');
+  // Compared trimmed, as the background saves them.
+  const dirty = url.trim() !== (cfg?.webAppUrl ?? '') || token.trim() !== (cfg?.token ?? '');
   const revert = () => {
     setUrl(cfg?.webAppUrl ?? '');
     setToken(cfg?.token ?? '');
@@ -80,7 +82,8 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
       flash(result.ok ? 'Saved.' : result.error ?? 'Could not save the Sheet connection.');
       if (result.ok) {
         setSaved(true);
-        setTimeout(() => setSaved(false), 4000);
+        clearTimeout(savedTimer.current);
+        savedTimer.current = setTimeout(() => setSaved(false), 4000);
       }
     } catch {
       flash('Could not reach the extension to save the connection.');
@@ -145,14 +148,14 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
           <label>
             Web app URL
             <br />
-            <input type="url" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec" value={url} onInput={(e) => setUrl((e.target as HTMLInputElement).value)} />
+            <input type="url" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec" disabled={busy} value={url} onInput={(e) => setUrl((e.target as HTMLInputElement).value)} />
           </label>
         </p>
         <p>
           <label>
             Token (only if the Sheet's script has one)
             <br />
-            <input type="password" style="width:100%" autocomplete="off" value={token} onInput={(e) => setToken((e.target as HTMLInputElement).value)} />
+            <input type="password" style="width:100%" autocomplete="off" disabled={busy} value={token} onInput={(e) => setToken((e.target as HTMLInputElement).value)} />
           </label>
         </p>
         {dirty ? (

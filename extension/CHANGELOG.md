@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.17 (2026-12-26)
+
+- PIF tab: the URL and Token fields are greyed out while a test or send runs, so an edit can't be skipped; a URL that differs only by spaces no longer counts as changed.
+- Authors: an address in parentheses or angle brackets after a name is removed with its brackets ("Example, Pat (pat@…)" becomes "Example, Pat").
+
 ## 0.9.16 (2026-12-26)
 
 - PIF tab: when you change the **Web app URL** or **Token**, **Revert** and **Save** buttons appear beside them. Revert puts back the saved values; leaving the fields (Tab, or a click elsewhere) saves them, and "Saved." shows for a few seconds. The buttons go away once the fields match what is saved. The old always-there Save button is gone.

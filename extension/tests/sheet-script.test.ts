@@ -280,11 +280,13 @@ it('finds columns by their headers on every write, and keeps one-line columns to
   const at = (h: string) => grid[0]!.indexOf(h);
   const id = { 'Manuscript ID': 'TEST-26-01-1007', Journal: 'testj', 'Latest version ID': 'TEST-26-01-1007.R1' };
   // An older build wrote a queue list's whole Status cell.
-  grid.push(HEADERS.map((h) => ({ ...id, Status: 'AE: Not Assigned\n• Make Immediate Decision' } as Record<string, string>)[h] ?? ''));
+  grid.push(grid[0]!.map((h) => ({ ...id, Status: 'AE: Not Assigned\n• Make Immediate Decision' } as Record<string, string>)[h] ?? ''));
   // The person inserts "Notes" before Status and writes in it.
-  for (const r of grid) r.splice(at('Status'), 0, '');
-  grid[0]![at('Status') - 1] = 'Notes';
+  const status = at('Status');
+  for (const r of grid) r.splice(status, 0, '');
+  grid[0]![status] = 'Notes';
   grid[1]![at('Notes')] = 'Ask the AE';
+  expect(grid[1]![at('Status')]).toBe('AE: Not Assigned\n• Make Immediate Decision');
   expect(post({ ...id, Title: 'This is a test!', Queue: 'Awaiting Co-Chair Recommendation' }).ok).toBe(true);
   expect(grid[1]![at('Status')]).toBe('');
   expect(grid[1]![at('Notes')]).toBe('Ask the AE');
