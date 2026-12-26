@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.16 (2026-12-26)
+
+- PIF tab: when you change the **Web app URL** or **Token**, **Revert** and **Save** buttons appear beside them. Revert puts back the saved values; leaving the fields (Tab, or a click elsewhere) saves them, and "Saved." shows for a few seconds. The buttons go away once the fields match what is saved. The old always-there Save button is gone.
+
 ## 0.9.15 (2026-12-23)
 
 - PIF Sheet: a new **Author e-mail** column, right after Authors, holds the e-mail addresses MC shows with the authors (often only the contact author's), "; "-separated. **Authors** holds names only, always. A Sheet without the column gets it added at the right end on the next write, like any E-MC column it lacks; columns are still found by their header text.

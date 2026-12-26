@@ -41,6 +41,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
   const [token, setToken] = useState('');
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     setUrl(cfg?.webAppUrl ?? '');
@@ -48,7 +49,21 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
   }, [cfg?.webAppUrl, cfg?.token]);
   useEffect(() => void chrome.permissions.contains({ origins: SHEET_ORIGINS }).then(setAllowed, () => setAllowed(false)), []);
 
+  // The URL and token fields are "dirty" when they differ from what is saved: Revert and Save
+  // then appear beside them, and leaving the fields (Tab, or a click elsewhere) saves them.
+  const dirty = url !== (cfg?.webAppUrl ?? '') || token !== (cfg?.token ?? '');
+  const revert = () => {
+    setUrl(cfg?.webAppUrl ?? '');
+    setToken(cfg?.token ?? '');
+  };
+  const leave = (e: FocusEvent) => {
+    const next = e.relatedTarget as Node | null;
+    // Moving between the two fields, or onto Revert or Save, is not leaving.
+    if (next && (e.currentTarget as HTMLElement).contains(next)) return;
+    if (dirty && !busy && supportsSheet()) void save();
+  };
   const save = async () => {
+    setSaved(false);
     if (!validWebAppUrl(url)) return flash('That is not an Apps Script web app URL (https://script.google.com/…/exec).');
     if (token.trim() && token.trim().length < 16) return flash('A token is 16 characters or more. Leave it empty if the Sheet\'s script has none.');
     const configure = (confirmation?: string) => chrome.runtime.sendMessage({
@@ -63,6 +78,10 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
         result = await configure(result.confirmation);
       }
       flash(result.ok ? 'Saved.' : result.error ?? 'Could not save the Sheet connection.');
+      if (result.ok) {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 4000);
+      }
     } catch {
       flash('Could not reach the extension to save the connection.');
     } finally {
@@ -121,6 +140,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
       </section>
       <section>
         <h2>Connection</h2>
+        <div onFocusOut={leave}>
         <p>
           <label>
             Web app URL
@@ -135,6 +155,16 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
             <input type="password" style="width:100%" autocomplete="off" value={token} onInput={(e) => setToken((e.target as HTMLInputElement).value)} />
           </label>
         </p>
+        {dirty ? (
+          <p style="display:flex;gap:6px;align-items:center">
+            <button class="act" disabled={busy} onClick={revert} title="Put back the saved URL and token">Revert</button>
+            <button class="act" disabled={busy || !supportsSheet()} onClick={() => void save()}>Save</button>
+            <span class="muted">Not saved yet. Leaving the field saves it.</span>
+          </p>
+        ) : (
+          saved && <p class="muted" role="status">Saved.</p>
+        )}
+        </div>
         {configured && (
           <p>
             <label title="One-way: E-MC sends rows from this browser to the Sheet. Nothing comes back from the Sheet.">
@@ -158,7 +188,6 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
           </p>
         )}
         <p style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="act" disabled={busy || !supportsSheet()} onClick={() => void save()}>Save</button>
           {supportsSheet() && !allowed && (
             <button class="act" onClick={() => void allow()} title="Chrome asks you to let E-MC reach script.google.com">
               Allow Google Apps Script
