@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.18 (2026-12-27)
+
+- Version History: the note "AE: open this version once to record it" under an earlier version is now a link. Clicking it does what that row's Switch Details icon does: it opens that version, and E-MC records its AE.
+
 ## 0.9.17 (2026-12-26)
 
 - PIF tab: the URL and Token fields are greyed out while a test or send runs, so an edit can't be skipped; a URL that differs only by spaces no longer counts as changed.

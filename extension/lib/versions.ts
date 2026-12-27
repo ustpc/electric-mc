@@ -8,6 +8,7 @@
 // Where the backend already knows (from the assignment emails), the content
 // script asks it first and only falls back to this.
 
+import { pageClick } from './click';
 import { findManuscriptIds, type ManuscriptRef } from './ids';
 import { EMC_STYLE } from './ui';
 import { labelKey, textOf } from './text';
@@ -44,14 +45,33 @@ export function findVersionLinks(doc: Document, current: ManuscriptRef, idPatter
   return out.sort((a, b) => b.ref.revision - a.ref.revision);
 }
 
-/** Show each earlier version's AE next to its ID in the Version History table. */
-export function annotateVersionRow(row: HTMLTableRowElement, idCellIndex: number, text: string): void {
+/**
+ * Show each earlier version's AE next to its ID in the Version History table.
+ * With `open` (the row's Switch Details link), the note is a link that does
+ * what that link does: opens the version, so its AE gets recorded.
+ */
+export function annotateVersionRow(row: HTMLTableRowElement, idCellIndex: number, text: string, open?: HTMLElement): void {
   const cell = row.cells[idCellIndex] ?? row.cells[0];
   if (!cell) return;
   cell.querySelector('[data-electric-mc="version-ae"]')?.remove();
-  const note = row.ownerDocument.createElement('div');
+  const doc = row.ownerDocument;
+  const note = doc.createElement('div');
   note.setAttribute('data-electric-mc', 'version-ae');
   note.style.cssText = `font-size:90%;margin-top:2px;${EMC_STYLE}`;
-  note.textContent = text;
+  if (open) {
+    const a = doc.createElement('a');
+    a.href = '#';
+    a.textContent = text;
+    a.title = 'Open this version (same as its Switch Details link)';
+    a.style.cssText = 'color:inherit;text-decoration:underline;cursor:pointer';
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      // A redrawn row gets a new note with its new link (lib/features/versions.ts).
+      if (open.isConnected) pageClick(open);
+    });
+    note.appendChild(a);
+  } else {
+    note.textContent = text;
+  }
   cell.appendChild(note);
 }
