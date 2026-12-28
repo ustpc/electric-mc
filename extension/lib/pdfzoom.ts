@@ -13,9 +13,17 @@
  */
 export const PDF_ZOOM_WINDOW_MS = 10_000;
 
+/**
+ * When the zoom is read back after a PDF opens. Chrome doesn't always report
+ * the viewer's own fit as a zoom change (0.9.21 logs: the PDF showed at 100%
+ * with no change event after ours), so it is checked as well (0.9.22).
+ */
+export const PDF_ZOOM_CHECKS_MS = [500, 1500, 3000, 6000];
+
 export interface ZoomApi {
   setZoom(tabId: number, factor: number): Promise<void>;
   getZoomSettings(tabId: number): Promise<chrome.tabs.ZoomSettings>;
+  getZoom(tabId: number): Promise<number>;
 }
 
 const perTab = (s: chrome.tabs.ZoomSettings | undefined) => s?.mode === 'manual' && s?.scope === 'per-tab';
@@ -26,6 +34,7 @@ export class PdfZoom {
     private api: ZoomApi,
     private now: () => number = Date.now,
     private note: (event: string, data: unknown) => void = () => {},
+    private later: (fn: () => void, ms: number) => void = (fn, ms) => void setTimeout(fn, ms),
   ) {}
 
   /** A PDF opened in this tab; percent is the zoom wanted (0: leave Chrome's). */
@@ -36,6 +45,21 @@ export class PdfZoom {
     const s = await this.api.getZoomSettings(tabId).catch(() => undefined);
     const set = perTab(s) ? await this.api.setZoom(tabId, factor).then(() => 'set', (e: unknown) => String(e)) : 'waiting for the viewer';
     this.note('PDF opened', { pdfZoom: percent, mode: s?.mode, scope: s?.scope, set });
+    const opened = this.until.get(tabId);
+    for (const ms of PDF_ZOOM_CHECKS_MS) this.later(() => void this.check(tabId, opened), ms);
+  }
+
+  /** Read the zoom back and put ours back if the viewer changed it unreported. */
+  async check(tabId: number, opened?: { at: number; factor: number; opened: number }): Promise<void> {
+    const want = this.until.get(tabId);
+    // A newer PDF in the same tab has its own checks.
+    if (!want || want !== opened || this.now() > want.at) return;
+    const [s, now] = await Promise.all([this.api.getZoomSettings(tabId), this.api.getZoom(tabId)]).catch(() => [undefined, undefined]);
+    if (now === undefined || !perTab(s) || Math.abs(now - want.factor) < 0.005) return;
+    await this.api.setZoom(tabId, want.factor).then(
+      () => this.note('PDF zoom checked', { from: Math.round(now * 100), to: Math.round(want.factor * 100), ms: this.now() - want.opened }),
+      (e: unknown) => this.note('PDF zoom failed', String(e)),
+    );
   }
 
   /** chrome.tabs.onZoomChange. */

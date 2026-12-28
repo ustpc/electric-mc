@@ -90,3 +90,35 @@ describe('describeCount', () => {
     expect(d.detail).toContain('2 copies of the article; only the first is counted (pages 6-9: 2,488)');
   });
 });
+
+describe('countPdfWords on text whose fonts hide the letters', () => {
+  // A made-up layout like a proof whose fonts map every letter to another and
+  // the space to U+0001: one item per line, so the gaps are in the text itself.
+  const code = (s: string) => s.replace(/[a-z]/gi, (c) => String.fromCharCode(c.charCodeAt(0) + (c === 'z' || c === 'Z' ? -25 : 1)));
+  const WORDS = 'the quick brown fox jumps over a lazy dog while editors read this test manuscript about synthetic examples'.split(' ');
+  const line = (n: number) => Array.from({ length: 12 }, (_, i) => WORDS[(n * 7 + i) % WORDS.length]).join(' ');
+  const page = (lines: string[]): PageText => ({
+    width: 612,
+    height: 792,
+    items: lines.map((t, n) => ({ str: code(t).replace(/ /g, '\u0001'), x: 72, y: 720 - n * 14, w: 400, h: 10 })),
+  });
+  const cover: PageText = { width: 612, height: 792, items: [{ str: 'Cover', x: 72, y: 700, w: 50, h: 10 }] };
+
+  it('counts the words between U+0001 gaps and stops at a heading found by its letter pattern', () => {
+    const body = Array.from({ length: 40 }, (_, n) => line(n));
+    const more = Array.from({ length: 25 }, (_, n) => line(n * 3 + 1).split(' ').reverse().join(' '));
+    const r = countPdfWords([cover, page(body), page([...more.slice(0, 20), 'Acknowledgments', ...more.slice(20)])]);
+    expect(r.garbled).toBe(true);
+    expect(r.words).toBe(60 * 12);
+    expect(r.versions[0]!.endsAt).toEqual({ page: 3, heading: 'acknowledgments' });
+    expect(describeCount(r).detail).toMatch(/fonts hide its letters/);
+  });
+
+  it('leaves readable text alone', () => {
+    const readable = (lines: string[]): PageText => ({ ...page([]), items: lines.map((t, n) => ({ str: t, x: 72, y: 720 - n * 14, w: 400, h: 10 })) });
+    const body = Array.from({ length: 40 }, (_, n) => line(n));
+    const r = countPdfWords([cover, readable(body), readable(body.map((l) => l.split(' ').reverse().join(' ')))]);
+    expect(r.garbled).toBeUndefined();
+    expect(r.words).toBe(80 * 12);
+  });
+});

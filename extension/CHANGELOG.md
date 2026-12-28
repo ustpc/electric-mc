@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.22 (2026-12-28)
+
+- PDF zoom: the zoom is also read back 0.5, 1.5, 3 and 6 seconds after a PDF opens, and put back to your PDF zoom if the viewer changed it. Chrome doesn't always report the viewer's own fit as a zoom change, so some PDFs stayed at 100%.
+- Word count: some proofs use fonts that store the space as a control character (U+0001), so whole lines read as one or two words and the count came out far too low. The commonest control character is now read as a space. When a PDF's fonts also hide its letters, the end heading (Acknowledgments, References) is found by its letter pattern, and the badge says the count came from the gaps between words.
+
 ## 0.9.21 (2026-12-28)
 
 - PIF tab warns when the Sheet's script is older than this build needs ("Your Sheet's script is 0.9.15; this version of Electric MC needs 0.9.19"), with the update steps and a **Copy Code.gs** button that puts the bundled script on the clipboard. The script's version comes back with every send and test; rows are still sent meanwhile. Each build names the script version it needs, raised only when Code.gs changes.

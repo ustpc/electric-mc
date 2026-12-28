@@ -49,6 +49,12 @@ export interface WordCount {
   lineNumbers: number;
   /** Pages with no text at all (a scanned PDF has nothing but these). */
   emptyPages: number;
+  /**
+   * The text isn't readable words (fonts without a character map, so every
+   * letter stands for another): words are counted from the gaps only, and
+   * an end heading is found by its letter pattern.
+   */
+  garbled?: boolean;
 }
 
 export interface Options {
@@ -176,7 +182,7 @@ function overlap(a: Set<string>, b: Set<string>): number {
 
 /** Each page's lines of body text, line numbers, headers and footers gone. */
 export function cleanPages(pages: PageText[], opts: Options = {}): { lines: string[][]; lineNumbers: number; emptyPages: number } {
-  const { clean, lineNumbers, emptyPages } = clean_(pages, opts.skip ?? 1);
+  const { clean, lineNumbers, emptyPages } = clean_(repairControlSpaces(pages), opts.skip ?? 1);
   return { lines: clean.map((ls) => ls.map((l) => l.text)), lineNumbers, emptyPages };
 }
 
@@ -208,7 +214,68 @@ function clean_(pages: PageText[], skip: number) {
   return { clean, lineNumbers, emptyPages };
 }
 
-export function countPdfWords(pages: PageText[], opts: Options = {}): WordCount {
+/**
+ * Some PDFs' fonts map the space glyph to a control character (often U+0001)
+ * instead of a space, so pdf.js and pdftotext give whole lines as one "word".
+ * The most common C0 control character, when it is common enough to be the
+ * word gap, becomes a space; other control characters (unmapped ligatures
+ * and the like) are dropped, joining the word around them.
+ */
+export function repairControlSpaces(pages: PageText[]): PageText[] {
+  const counts = new Map<string, number>();
+  let chars = 0;
+  for (const p of pages) {
+    for (const i of p.items) {
+      chars += i.str.length;
+      for (const ch of i.str) if (CONTROL.test(ch)) counts.set(ch, (counts.get(ch) ?? 0) + 1);
+    }
+  }
+  if (!counts.size) return pages;
+  const [top, n] = [...counts].sort((a, b) => b[1] - a[1])[0]!;
+  const space = n >= 20 && n >= chars * 0.02 ? top : null;
+  const fix = (str: string) => str.replace(CONTROLS, (ch) => (ch === space ? ' ' : ''));
+  return pages.map((p) => ({ ...p, items: p.items.map((i) => (CONTROL.test(i.str) ? { ...i, str: fix(i.str) } : i)) }));
+}
+
+// C0 controls other than tab, line feed and carriage return.
+// eslint-disable-next-line no-control-regex -- control characters are what this finds
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/;
+// eslint-disable-next-line no-control-regex -- control characters are what this finds
+const CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
+
+// The commonest English words: readable running text is full of them.
+const COMMON = new Set(['the', 'of', 'and', 'to', 'a', 'in', 'is', 'that', 'for', 'it', 'as', 'with', 'on', 'are', 'be', 'this', 'by', 'we']);
+
+/** Running text with almost none of the commonest English words is not readable text. */
+function isGarbled(lines: string[]): boolean {
+  const words = lines.join(' ').toLowerCase().split(/\s+/).map((w) => w.replace(/[^a-z]/g, '')).filter(Boolean);
+  if (words.length < 200) return false;
+  return words.filter((w) => COMMON.has(w)).length < words.length * 0.01;
+}
+
+/** Each letter's first position: "references" and a coded "sbgbsbqdbt" share it. */
+const letterPattern = (s: string) => {
+  const first = new Map<string, number>();
+  return s.split('').map((ch) => first.get(ch) ?? (first.set(ch, first.size), first.size - 1)).join(',');
+};
+const CODED = [...END_HEADINGS].filter((h) => !h.includes(' ') && h.length >= 8).map((h) => ({ h, pat: letterPattern(h) }));
+
+/** A one-word line that repeats its letters the way an end heading does (8 letters or more, so few false matches). */
+function codedHeading(text: string): string | null {
+  // In such fonts a letter can come out as a digit or a mark, so any glyph
+  // counts; a section number or a stray line number may be stuck to it.
+  const t = text.trim().replace(/^[\divx]+[.)]?\s+/i, '');
+  if (/\s/.test(t)) return null;
+  for (const s of new Set([t, t.replace(/[\d.)]/g, '')])) {
+    const pat = letterPattern(s.toLowerCase());
+    const hit = CODED.find((c) => c.h.length === s.length && c.pat === pat);
+    if (hit) return hit.h;
+  }
+  return null;
+}
+
+export function countPdfWords(raw: PageText[], opts: Options = {}): WordCount {
+  const pages = repairControlSpaces(raw);
   const skip = opts.skip ?? 1;
   const { clean, lineNumbers, emptyPages } = clean_(pages, skip);
   const body = pages.map((_, k) => k).filter((k) => k >= skip);
@@ -231,6 +298,7 @@ export function countPdfWords(pages: PageText[], opts: Options = {}): WordCount 
     }
   }
 
+  const garbled = isGarbled(body.flatMap((k) => clean[k]!.map((l) => l.text)));
   const versions: Version[] = starts.map((from, v) => {
     const to = v + 1 < starts.length ? starts[v + 1]! - 1 : pages.length - 1;
     const lines: { page: number; text: string }[] = [];
@@ -250,8 +318,21 @@ export function countPdfWords(pages: PageText[], opts: Options = {}): WordCount 
       }
       sofar += countWords([lines[n]!.text]);
     }
+    if (!endsAt && garbled) {
+      // Same shape test on each short line: "Acknowledgments" in a letter-for-letter code still repeats its letters the same way.
+      sofar = 0;
+      for (let n = 0; n < lines.length; n++) {
+        const heading = sofar >= all * 0.2 ? codedHeading(lines[n]!.text) : null;
+        if (heading) {
+          cut = n;
+          endsAt = { page: lines[n]!.page + 1, heading };
+          break;
+        }
+        sofar += countWords([lines[n]!.text]);
+      }
+    }
     return { from: from + 1, to: to + 1, words: countWords(lines.slice(0, cut).map((l) => l.text)), allWords: all, ...(endsAt ? { endsAt } : {}) };
   });
 
-  return { words: versions[0]?.words ?? 0, versions, pages: pages.length, lineNumbers, emptyPages };
+  return { words: versions[0]?.words ?? 0, versions, pages: pages.length, lineNumbers, emptyPages, ...(garbled ? { garbled } : {}) };
 }

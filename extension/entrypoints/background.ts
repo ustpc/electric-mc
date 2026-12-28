@@ -132,7 +132,7 @@ export default defineBackground(() => {
   });
 
   const pdfZoom = new PdfZoom(
-    { setZoom: (id, f) => chrome.tabs.setZoom(id, f), getZoomSettings: (id) => chrome.tabs.getZoomSettings(id) },
+    { setZoom: (id, f) => chrome.tabs.setZoom(id, f), getZoomSettings: (id) => chrome.tabs.getZoomSettings(id), getZoom: (id) => chrome.tabs.getZoom(id) },
     Date.now,
     (event, data) => bg(log({ level: 'info', source: 'background', event, data })),
   );
