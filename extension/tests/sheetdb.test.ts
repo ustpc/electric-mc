@@ -59,8 +59,9 @@ describe('manuscript database rows', () => {
       'Last seen by E-MC': '2024-07-11T00:00:00.000Z',
       'Record modified': '2024-07-10T09:00:00.000Z',
       'Updated by': 'E-MC 0.9.6',
+      _listOnly: '',
     });
-    for (const h of Object.keys(row)) expect(HEADERS).toContain(h);
+    for (const h of Object.keys(row)) if (h !== '_listOnly') expect(HEADERS).toContain(h);
   });
 
   it('shows a real status, or the list heading when a queue list\'s Status cell held only editors and tasks', () => {

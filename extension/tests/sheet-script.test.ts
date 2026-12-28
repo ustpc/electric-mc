@@ -96,8 +96,13 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   };
   const doPost = runInNewContext(readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8') + '\ndoPost', services) as
     (e: { postData: { contents: string } }) => { ok: boolean; added?: number; error?: string };
+  // As callScript sends them: the list-only marks beside the rows.
   const post = (rows: Record<string, string>[], color?: string) =>
-    doPost({ postData: { contents: JSON.stringify({ token: 'synthetic-test-token', key: SHEET_KEY, columns: HEADERS, rows, color }) } });
+    doPost({ postData: { contents: JSON.stringify({
+      token: 'synthetic-test-token', key: SHEET_KEY, columns: HEADERS, color,
+      rows: rows.map(({ _listOnly: _, ...r }) => r),
+      listOnly: rows.map((r) => (r._listOnly ? r._listOnly.split('|') : [])),
+    }) } });
   const rec = (baseId: string, words?: number): ManuscriptRecord => ({
     site: 'testj', baseId, latestId: baseId, firstSeen: '2026-12-01T00:00:00Z', lastSeen: '2026-12-18T00:00:00Z',
     versions: { [baseId]: { id: baseId, title: 'This is a test!', fieldsSeenAt: {}, ...(words ? { wordCount: { words, withReferences: words + 300, pages: 5, countedAt: 't', counter: '0.9.6' } } : {}) } },
@@ -132,6 +137,11 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   expect(second[col('Title')]).toBe('Changed');
   expect(original[col('Title')]).toBe('Updated');
   expect(post([{ 'Manuscript ID': 'TEST-26-01-1003', Summary: 'Reserved' }]).ok).toBe(false);
+  // A date known only from a manuscript list is written in E-MC brown, the rest in the sender's color.
+  expect(post([{ 'Manuscript ID': 'TEST-26-01-1009', Journal: 'testj', Title: 'Listed', 'Date latest version submitted': '01-Dec-2026', _listOnly: 'Date latest version submitted' }], '#123456').ok).toBe(true);
+  const listed = cells.findIndex((r) => r[col('Manuscript ID')] === 'TEST-26-01-1009') + 1;
+  expect(colors.get(`${listed},${col('Date latest version submitted') + 1}`)).toBe('#b45309');
+  expect(colors.get(`${listed},${col('Title') + 1}`)).toBe('#123456');
 
   // Two editors' browsers send the same manuscript: one row, updated, never
   // duplicated. An older record only fills empty cells; a newer one wins.

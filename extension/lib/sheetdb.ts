@@ -76,6 +76,13 @@ export const HEADERS = COLUMNS.map((c) => c.header);
 /** A row as header → value. Only non-empty values are sent. */
 export type SheetRow = Record<string, string>;
 
+/**
+ * Not a column: the headers of a row whose values came only from a manuscript
+ * list ("|"-separated, '' for none). callScript sends it beside the rows, and
+ * the script writes those cells in E-MC brown (LIST_COLOR in Code.gs).
+ */
+export const LIST_ONLY_KEY = '_listOnly';
+
 /** What a row is built from: one manuscript database record and its latest action. */
 export interface SheetSource {
   rec: ManuscriptRecord;
@@ -131,7 +138,23 @@ export function rowFor({ rec, lastAction }: SheetSource, version = ''): SheetRow
     'Record modified': rec.mtime ?? rec.lastSeen,
     'Updated by': version ? `E-MC ${version}` : '',
   };
-  return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== ''));
+  const out: SheetRow = Object.fromEntries(Object.entries(row).filter(([, v]) => v !== ''));
+  // Always set, so a newer row clears an older row's marks in the queue (queueRows).
+  out[LIST_ONLY_KEY] = listOnlyHeaders(latest, original)
+    .filter((h) => out[h])
+    .join('|');
+  return out;
+}
+
+/** The Sheet columns whose values are known only from a manuscript list. */
+function listOnlyHeaders(latest: Partial<VersionRecord>, original?: VersionRecord): string[] {
+  const from = new Set(latest.fromList ?? []);
+  const out: string[] = [];
+  if (from.has('type')) out.push('Manuscript type');
+  if (from.has('authors')) out.push('Authors', 'Author e-mail');
+  if (from.has('submitted')) out.push('Date latest version submitted');
+  if (original?.fromList?.includes('submitted')) out.push('Date first submitted');
+  return out;
 }
 
 /** Rows waiting to be sent, with a newer row for the same manuscript merged over the older one. */
@@ -240,7 +263,15 @@ export async function callScript(cfg: Pick<SheetConfig, 'webAppUrl' | 'token' | 
     method: 'POST',
     signal: AbortSignal.timeout(25_000), // Covers the response body as well as connecting.
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ token: cfg.token, key: SHEET_KEY, columns: HEADERS, rows, ...(validColor(cfg.color) ? { color: cfg.color.toLowerCase() } : {}) }),
+    body: JSON.stringify({
+      token: cfg.token,
+      key: SHEET_KEY,
+      columns: HEADERS,
+      rows: rows.map(({ [LIST_ONLY_KEY]: _, ...cells }) => cells),
+      // Beside the rows, so a script older than 0.9.19 ignores it.
+      listOnly: rows.map((r) => (r[LIST_ONLY_KEY] ? r[LIST_ONLY_KEY].split('|') : [])),
+      ...(validColor(cfg.color) ? { color: cfg.color.toLowerCase() } : {}),
+    }),
     // The cookies are how Google knows the editor: the web app runs as the user
     // accessing it (POLICY.md), so a call without them is never signed in.
     credentials: 'include',

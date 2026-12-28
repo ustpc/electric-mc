@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.19 (2026-12-28)
+
+- Manuscript lists fill in what they show: a manuscript seen only in a list now gets its **date submitted** from the list's own column (and type and authors, where a list has those columns). These only fill empty fields; the manuscript's own page replaces them.
+- PIF Sheet: those list-only values are written in **E-MC brown**; once the manuscript's page has been opened they are written in your own color. Needs PIF script 0.9.19 (paste and deploy a new version); an older script still writes them, in your color.
+
 ## 0.9.18 (2026-12-27)
 
 - Version History: the note "AE: open this version once to record it" under an earlier version is now a link. Clicking it does what that row's Switch Details icon does: it opens that version, and E-MC records its AE.

@@ -1,4 +1,4 @@
-// Electric MC PIF script, version 0.9.15
+// Electric MC PIF script, version 0.9.19
 // (The deployed version is shown by Electric MC → Set up and status, on the
 // page the PIF tab's Authorize button opens, and in the PIF tab after Test.
 // After pasting a new version: Deploy → Manage deployments → pencil →
@@ -34,7 +34,11 @@ var SHEET_NAME = 'Manuscripts';
 var VERSION_HEADER = 'Latest version ID';
 // Keep in step with the first line of this file. It changes only when this
 // script changes, so an extension update doesn't always mean redeploying.
-var SCRIPT_VERSION = '0.9.15';
+var SCRIPT_VERSION = '0.9.19';
+// Cells whose values E-MC knows only from a manuscript list (type, authors,
+// date submitted) are written in E-MC brown; the manuscript's own page later
+// writes them in the sender's color.
+var LIST_COLOR = '#b45309';
 // Columns that always hold one line. A value with a line break there is a
 // parse error (for example a queue list's whole Status cell): it is never
 // written, and one already in the Sheet is cleared when the row is updated.
@@ -84,7 +88,9 @@ function doPost(e) {
       });
     }
     var added = 0, updated = 0;
-    rows.forEach(function (row) {
+    var listOnly = Array.isArray(body.listOnly) ? body.listOnly : [];
+    rows.forEach(function (row, i) {
+      var fromList = Array.isArray(listOnly[i]) ? listOnly[i] : [];
       var key = rowKey(row.Journal, row[KEY_HEADER]);
       var r = index.get(key);
       var fillOnly = false;
@@ -123,7 +129,7 @@ function doPost(e) {
         if (fillOnly && String(cell.getValue() || '') !== '') return;
         // Plain text, so MC dates and IDs are not reinterpreted by Sheets.
         cell.setNumberFormat('@').setValue(literal(v));
-        cell.setFontColor(color);
+        cell.setFontColor(fromList.indexOf(h) >= 0 ? LIST_COLOR : color);
       });
       ONE_LINE_HEADERS.forEach(function (h) {
         var col = headers.indexOf(h);

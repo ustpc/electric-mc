@@ -8,6 +8,19 @@ import type { Observation } from './db';
 const realAe = (s: string | undefined) => (s && !/not assigned/i.test(s) ? s : undefined);
 const trimTo = (s: string | undefined, n: number) => (s ? s.slice(0, n) : undefined);
 
+const MC_DATE = /\b\d{1,2}-[A-Z][a-z]{2}-\d{4}\b/;
+
+/** Type, authors and date submitted from a manuscript list's own columns, where it has them. */
+function listColumns(cells: Record<string, string> | undefined): Observation['listFields'] {
+  if (!cells) return undefined;
+  const col = (re: RegExp) => Object.entries(cells).find(([h]) => re.test(h))?.[1]?.trim() || undefined;
+  const type = col(/^(manuscript )?type$/i);
+  const authors = col(/^(authors?|author\(s\))$/i);
+  const submitted = MC_DATE.exec(col(/^(date )?submitted$/i) ?? '')?.[0];
+  const out = { type: type && !/[\r\n]/.test(type) ? type.slice(0, 200) : undefined, authors: trimTo(authors, 2000), submitted };
+  return out.type || out.authors || out.submitted ? out : undefined;
+}
+
 /** One observation per manuscript the page shows: its details, or each row of a manuscript list. */
 export function observationsFromParse(r: ParseResult, extras?: { abstract?: string; keywords?: string }): Observation[] {
   const out: Observation[] = [];
@@ -40,6 +53,7 @@ export function observationsFromParse(r: ParseResult, extras?: { abstract?: stri
         baseId: row.baseId,
         id: row.id,
         fields: { title: row.title, status: row.status, queue: r.heading ?? undefined },
+        listFields: listColumns(row.cells),
         event: { kind: 'listed', detail: r.heading ? { list: r.heading.slice(0, 80) } : undefined },
       });
     }
