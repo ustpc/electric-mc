@@ -64,6 +64,20 @@ export function extractRows(doc: Document, idPattern?: string): Extracted<QueueR
   const rows: QueueRow[] = [];
   for (const cells of best.rows) {
     const texts = cells.map((c) => textOf(c));
+    // The second row of a two-row manuscript: its cells go with the row above, named by the second header line.
+    const prev = rows[rows.length - 1];
+    if (best.subHeaders && prev && !findManuscriptIds(texts.join(' '), idPattern).length) {
+      if (texts.length === best.subHeaders.length) {
+        texts.forEach((t, i) => {
+          const key = best.subHeaders![i];
+          if (t && key && !(key in prev.cells)) prev.cells[key] = truncate(t, 300);
+        });
+        strategies.secondRow ??= 'second header line';
+      } else if (!warnings.some((w) => w.startsWith('queue list: second row'))) {
+        warnings.push(`queue list: second row has ${texts.length} cells, second header line ${best.subHeaders.length}`);
+      }
+      continue;
+    }
     // ID: header column if present, else any cell containing one.
     let ref = idx.id >= 0 ? parseManuscriptId(texts[idx.id] ?? '', idPattern) : null;
     if (ref) strategies.id ??= 'id column';

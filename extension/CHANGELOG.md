@@ -2,6 +2,11 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.20 (2026-12-28)
+
+- Manuscript lists where each manuscript takes two rows (MC's queue lists: Manuscript Type under the ID, Submitting Author under the title) now give the **type** and **submitting author** too, written in brown in the PIF Sheet like the date. The submitting author only fills an empty Authors field; the manuscript's own page gives the full list.
+- PDF zoom: the viewer's own fit-to-page zoom is overridden for 10 seconds after a PDF opens (was 4), for large PDFs that load slowly. The log now records each zoom change it leaves alone, with numbers only.
+
 ## 0.9.19 (2026-12-28)
 
 - Manuscript lists fill in what they show: a manuscript seen only in a list now gets its **date submitted** from the list's own column (and type and authors, where a list has those columns). These only fill empty fields; the manuscript's own page replaces them.

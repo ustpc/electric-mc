@@ -6,8 +6,12 @@
 // that the person's own zooming is left alone. Only a per-tab zoom is ever
 // changed: an origin-wide zoom would enlarge every MC page.
 
-/** How long after a PDF opens the viewer's own zoom is overridden. */
-export const PDF_ZOOM_WINDOW_MS = 4000;
+/**
+ * How long after a PDF opens the viewer's own zoom is overridden. The viewer
+ * fits the page once the file has loaded, which for a large PDF can come
+ * after 4 seconds (0.9.20: was 4000).
+ */
+export const PDF_ZOOM_WINDOW_MS = 10_000;
 
 export interface ZoomApi {
   setZoom(tabId: number, factor: number): Promise<void>;
@@ -17,7 +21,7 @@ export interface ZoomApi {
 const perTab = (s: chrome.tabs.ZoomSettings | undefined) => s?.mode === 'manual' && s?.scope === 'per-tab';
 
 export class PdfZoom {
-  private until = new Map<number, { at: number; factor: number }>();
+  private until = new Map<number, { at: number; factor: number; opened: number }>();
   constructor(
     private api: ZoomApi,
     private now: () => number = Date.now,
@@ -28,7 +32,7 @@ export class PdfZoom {
   async opened(tabId: number, percent: number): Promise<void> {
     if (!percent) return this.note('PDF opened', { pdfZoom: 0 });
     const factor = percent / 100;
-    this.until.set(tabId, { at: this.now() + PDF_ZOOM_WINDOW_MS, factor });
+    this.until.set(tabId, { at: this.now() + PDF_ZOOM_WINDOW_MS, factor, opened: this.now() });
     const s = await this.api.getZoomSettings(tabId).catch(() => undefined);
     const set = perTab(s) ? await this.api.setZoom(tabId, factor).then(() => 'set', (e: unknown) => String(e)) : 'waiting for the viewer';
     this.note('PDF opened', { pdfZoom: percent, mode: s?.mode, scope: s?.scope, set });
@@ -42,9 +46,14 @@ export class PdfZoom {
       this.until.delete(z.tabId);
       return;
     }
-    if (!perTab(z.zoomSettings) || Math.abs(z.newZoomFactor - want.factor) < 0.005) return;
+    if (Math.abs(z.newZoomFactor - want.factor) < 0.005) return;
+    if (!perTab(z.zoomSettings)) {
+      // Numbers only: why a zoom was left alone, for the log.
+      this.note('PDF zoom left', { to: Math.round(z.newZoomFactor * 100), mode: z.zoomSettings.mode, scope: z.zoomSettings.scope, ms: this.now() - want.opened });
+      return;
+    }
     void this.api.setZoom(z.tabId, want.factor).then(
-      () => this.note('PDF zoom set', { from: Math.round(z.newZoomFactor * 100), to: Math.round(want.factor * 100) }),
+      () => this.note('PDF zoom set', { from: Math.round(z.newZoomFactor * 100), to: Math.round(want.factor * 100), ms: this.now() - want.opened }),
       (e: unknown) => this.note('PDF zoom failed', String(e)),
     );
   }

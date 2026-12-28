@@ -15,7 +15,8 @@ function listColumns(cells: Record<string, string> | undefined): Observation['li
   if (!cells) return undefined;
   const col = (re: RegExp) => Object.entries(cells).find(([h]) => re.test(h))?.[1]?.trim() || undefined;
   const type = col(/^(manuscript )?type$/i);
-  const authors = col(/^(authors?|author\(s\))$/i);
+  // A list may show only the submitting author; it fills an empty Authors only.
+  const authors = col(/^(authors?|author\(s\)|submitting author)$/i);
   const submitted = MC_DATE.exec(col(/^(date )?submitted$/i) ?? '')?.[0];
   const out = { type: type && !/[\r\n]/.test(type) ? type.slice(0, 200) : undefined, authors: trimTo(authors, 2000), submitted };
   return out.type || out.authors || out.submitted ? out : undefined;
