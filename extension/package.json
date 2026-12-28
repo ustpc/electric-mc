@@ -37,7 +37,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
-    "oxlint": "^1.98.0",
+    "oxlint": "^1.99.0",
     "oxlint-tsgolint": "^7.1.2000",
     "playwright": "1.66.1",
     "preact": "^11.3.0",
