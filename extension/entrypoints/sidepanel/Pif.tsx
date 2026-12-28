@@ -6,7 +6,8 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { KEY, type Msg } from '../../lib/messages';
-import { COLUMNS, SHEET_ORIGINS, supportsSheet, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetAttempt, type SheetConfig, type SheetConfigReply, type SheetRow } from '../../lib/sheetdb';
+import scriptSource from '../../../tools/sheets/Code.gs?raw';
+import { COLUMNS, olderScript, REQUIRED_SCRIPT_VERSION, SHEET_ORIGINS, supportsSheet, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetAttempt, type SheetConfig, type SheetConfigReply, type SheetRow } from '../../lib/sheetdb';
 
 const SETUP_URL = 'https://github.com/ustpc/electric-mc/blob/main/tools/sheets/README.md';
 
@@ -228,6 +229,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
           {cfg?.lastError && <span style="color:#dc2626"> Last error: {cfg.lastError}</span>}
         </p>
         {cfg?.lastAttempt && <Status a={cfg.lastAttempt} />}
+        {configured && cfg?.scriptVersion !== undefined && olderScript(cfg.scriptVersion) && <ScriptUpdate have={cfg.scriptVersion} flash={flash} />}
       </section>
       <section>
         <h2>Columns</h2>
@@ -261,5 +263,22 @@ function Status({ a }: { a: SheetAttempt }) {
       Google account: {a.user || (a.scriptVersion || a.ok ? 'not reported (the script may run as its owner)' : 'unknown: the script did not answer')}
       {a.scriptVersion ? ` · script ${a.scriptVersion}` : ''}
     </p>
+  );
+}
+
+/** The Sheet's script is older than this build needs: how to update it, and its new text to paste. */
+function ScriptUpdate({ have, flash }: { have: string; flash: (s: string) => void }) {
+  const copy = () =>
+    navigator.clipboard.writeText(scriptSource).then(
+      () => flash(`Copied Code.gs ${REQUIRED_SCRIPT_VERSION}. Paste it over the script in the Sheet's Apps Script editor.`),
+      () => flash('Could not copy to the clipboard.'),
+    );
+  return (
+    <div role="alert" style="border:1px solid #b45309;border-radius:4px;padding:6px 8px;margin:6px 0;background:#fffbeb">
+      <b>Your Sheet's script is {have}; this version of Electric MC needs {REQUIRED_SCRIPT_VERSION}.</b> Rows are still sent, but newer columns or
+      colors may be missing. To update: <button class="act" onClick={() => void copy()}>Copy Code.gs {REQUIRED_SCRIPT_VERSION}</button>, open the Sheet →
+      Extensions → Apps Script, select all of Code.gs and paste, Save, then Deploy → Manage deployments → pencil → Version: New version → Deploy.
+      Press Test connection afterwards.
+    </div>
   );
 }

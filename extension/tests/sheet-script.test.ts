@@ -247,6 +247,17 @@ it('without a token, writes only for an editor Google identifies (execute as the
   expect(post()).toMatchObject({ ok: false, error: expect.stringContaining('User accessing the web app'), user: '' });
 });
 
+it('is the script version this build requires, and compares versions as numbers', async () => {
+  const { REQUIRED_SCRIPT_VERSION, olderScript } = await import('../lib/sheetdb');
+  const code = readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8');
+  expect(runInNewContext(code + '\nSCRIPT_VERSION', {})).toBe(REQUIRED_SCRIPT_VERSION);
+  expect(olderScript('0.9.15', '0.9.19')).toBe(true);
+  expect(olderScript('0.9.19', '0.9.19')).toBe(false);
+  expect(olderScript('0.10.0', '0.9.19')).toBe(false);
+  expect(olderScript('0.9.9', '0.9.19')).toBe(true);
+  expect(olderScript(undefined)).toBe(true);
+});
+
 it('states the same version on its first line, in SCRIPT_VERSION and in replies', () => {
   const code = readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8');
   const version = /^\/\/ Electric MC PIF script, version (\d+\.\d+\.\d+)$/.exec(code.split('\n')[0]!)?.[1];

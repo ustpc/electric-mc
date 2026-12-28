@@ -73,6 +73,21 @@ export const COLUMNS: readonly SheetColumn[] = [
 
 export const HEADERS = COLUMNS.map((c) => c.header);
 
+/**
+ * The PIF script (tools/sheets/Code.gs) this build needs: raise it, with the
+ * script's own SCRIPT_VERSION, whenever Code.gs changes. A Sheet whose script
+ * is older gets a warning in the PIF tab; rows are still sent.
+ */
+export const REQUIRED_SCRIPT_VERSION = '0.9.19';
+
+/** Whether script version `have` is older than `need` (x.y.z); an unknown version is older. */
+export function olderScript(have: string | undefined, need = REQUIRED_SCRIPT_VERSION): boolean {
+  if (!have) return true;
+  const a = have.split('.').map(Number), b = need.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
+  return false;
+}
+
 /** A row as header → value. Only non-empty values are sent. */
 export type SheetRow = Record<string, string>;
 

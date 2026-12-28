@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.21 (2026-12-28)
+
+- PIF tab warns when the Sheet's script is older than this build needs ("Your Sheet's script is 0.9.15; this version of Electric MC needs 0.9.19"), with the update steps and a **Copy Code.gs** button that puts the bundled script on the clipboard. The script's version comes back with every send and test; rows are still sent meanwhile. Each build names the script version it needs, raised only when Code.gs changes.
+
 ## 0.9.20 (2026-12-28)
 
 - Manuscript lists where each manuscript takes two rows (MC's queue lists: Manuscript Type under the ID, Submitting Author under the title) now give the **type** and **submitting author** too, written in brown in the PIF Sheet like the date. The submitting author only fills an empty Authors field; the manuscript's own page gives the full list.
