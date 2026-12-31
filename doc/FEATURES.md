@@ -97,8 +97,9 @@ pitch to associate editors. The website's [Minor UI improvements](https://ustpc.
   `<ID>.pdf`. They go to Downloads, or to a folder you pick with "Set
   download directory" in Settings.
 - **Word counts on PDFs (now).** A manuscript PDF shows its body's word
-  count in a box over the viewer: no cover page, line numbers, headers or
-  references. A PDF with two copies of the article (clean and marked up) is
+  count in a box over the viewer: no cover page, line numbers, headers,
+  watermarks, references, or (in ACM's format) title, authors, abstract and
+  copyright notes. A PDF with two copies of the article (clean and marked up) is
   counted once. Counted in the browser; nothing is sent.
 - **The history of a revision at a glance (now).** On a revision, the
   extension adds the previous version's submission and decision dates, the

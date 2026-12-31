@@ -2,6 +2,14 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.23 (2026-12-31)
+
+- Word count on ACM-format proofs is closer to the body's real length:
+  - A diagonal watermark ("For Review Only") is no longer glued into the line it crosses. Turned text is left out.
+  - Running heads that alternate (authors on even pages, title on odd ones) are left out when they carry the page number, also on small journal pages where they sit lower.
+  - A header whose parts swap sides from page to page ("Page 2 of 3" and the journal name) counts as the same header.
+  - The title, authors and abstract, up to the end of the "ACM Reference Format" citation, are left out, and so are the author addresses, permission and copyright notes at the foot of the first page. The badge says how many words each of these was.
+
 ## 0.9.22 (2026-12-28)
 
 - PDF zoom: the zoom is also read back 0.5, 1.5, 3 and 6 seconds after a PDF opens, and put back to your PDF zoom if the viewer changed it. Chrome doesn't always report the viewer's own fit as a zoom change, so some PDFs stayed at 100%.

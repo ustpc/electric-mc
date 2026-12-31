@@ -5,7 +5,11 @@
 //   - skips the cover page (page 1),
 //   - drops line numbers: digit-only text that MC or the author's tool
 //     stacks in one column, in the margin or the gutter,
-//   - drops running headers and footers that repeat from page to page,
+//   - drops turned text (a diagonal watermark),
+//   - drops running headers and footers that repeat from page to page, or
+//     that carry the page number,
+//   - drops ACM's front matter (title to the "ACM Reference Format"
+//     citation) and its author-address and copyright notes,
 //   - stops at the first copy's end: a later page that opens the way the
 //     article opened starts another version, and
 //   - stops at the references (or acknowledgments, or author bios).
@@ -20,6 +24,8 @@ export interface TextItem {
   y: number;
   w: number;
   h: number;
+  /** Not on a horizontal baseline: watermarks and margin stamps. */
+  rotated?: boolean;
 }
 
 export interface PageText {
@@ -38,6 +44,11 @@ export interface Version {
   allWords: number;
   /** Page where the references (or what follows the body) start, if found. */
   endsAt?: { page: number; heading: string };
+  /**
+   * Words before the body, left out: the title, authors and abstract, up to
+   * the end of ACM's "ACM Reference Format" citation.
+   */
+  frontMatter?: number;
 }
 
 export interface WordCount {
@@ -49,6 +60,8 @@ export interface WordCount {
   lineNumbers: number;
   /** Pages with no text at all (a scanned PDF has nothing but these). */
   emptyPages: number;
+  /** Words of publisher notes left out: author addresses, permission and copyright. */
+  notes?: number;
   /**
    * The text isn't readable words (fonts without a character map, so every
    * letter stands for another): words are counted from the gaps only, and
@@ -84,7 +97,11 @@ interface Line {
 
 /** Line-number columns: digit-only items that line up at one x, many to a page. */
 function dropLineNumbers(page: PageText): { items: TextItem[]; dropped: number } {
-  const items = page.items.filter((i) => i.str.trim() !== '');
+  let items = page.items.filter((i) => i.str.trim() !== '');
+  // Turned text (watermarks, margin stamps) isn't body text, unless the
+  // whole page is turned.
+  const turned = items.filter((i) => i.rotated).length;
+  if (turned && turned < items.length / 2) items = items.filter((i) => !i.rotated);
   const digits = items.filter((i) => DIGITS.test(i.str.trim()));
   const text = items.filter((i) => !DIGITS.test(i.str.trim()));
   if (digits.length < 5) return { items, dropped: 0 };
@@ -145,6 +162,19 @@ function linesOf(items: TextItem[]): Line[] {
 }
 
 const shape = (s: string) => s.toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
+/** A header's words in any order: "Page 2 of 3 CACM" and "CACM Page 2 of 3" alternate sides. */
+const bag = (s: string) => shape(s).split(' ').sort().join(' ');
+/** The page number at either end of a header line: "2 Pat Example" or "Article Title 3". */
+const pageNumberOf = (s: string) => {
+  const m = s.match(/^(\d{1,4})\s+\S.*\S|^\S.*\S\s+(\d{1,4})$/);
+  return m ? Number(m[1] ?? m[2]) : null;
+};
+
+/**
+ * Publisher notes at the foot of a page (ACM's author addresses, permission
+ * to copy, copyright): the note's first line and everything below it.
+ */
+const NOTE_START = /^(authors?['’]? (contact information|address(es)?)\b|permission to make digital or hard copies|©\s*\d{4} copyright|copyright ©)/i;
 const headingKey = (s: string) => s.toLowerCase().replace(/^[\divx]+[.)]?\s+/, '').replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
 
 /** Words in running text: hyphens at a line's end join the next line's word. */
@@ -181,9 +211,9 @@ function overlap(a: Set<string>, b: Set<string>): number {
 }
 
 /** Each page's lines of body text, line numbers, headers and footers gone. */
-export function cleanPages(pages: PageText[], opts: Options = {}): { lines: string[][]; lineNumbers: number; emptyPages: number } {
-  const { clean, lineNumbers, emptyPages } = clean_(repairControlSpaces(pages), opts.skip ?? 1);
-  return { lines: clean.map((ls) => ls.map((l) => l.text)), lineNumbers, emptyPages };
+export function cleanPages(pages: PageText[], opts: Options = {}): { lines: string[][]; lineNumbers: number; emptyPages: number; notes: number } {
+  const { clean, lineNumbers, emptyPages, notes } = clean_(repairControlSpaces(pages), opts.skip ?? 1);
+  return { lines: clean.map((ls) => ls.map((l) => l.text)), lineNumbers, emptyPages, notes };
 }
 
 function clean_(pages: PageText[], skip: number) {
@@ -201,17 +231,36 @@ function clean_(pages: PageText[], skip: number) {
   // (numbers aside) comes back on at least half the pages; page numbers too.
   const body = pages.map((_, k) => k).filter((k) => k >= skip);
   const band = (p: PageText, l: Line) => l.y > p.height * 0.92 || l.y < p.height * 0.08;
+  // Small journal pages set the running head lower: a numbered header is
+  // looked for in a wider band.
+  const wide = (p: PageText, l: Line) => l.y > p.height * 0.88 || l.y < p.height * 0.12;
   const seen = new Map<string, number>();
+  // Headers that carry the page number keep the same offset from the PDF's
+  // page index, even when the rest alternates (author names on even pages,
+  // the title on odd ones).
+  const offsets = new Map<number, number>();
   for (const k of body) {
-    const keys = new Set(pageLines[k]!.filter((l) => band(pages[k]!, l)).map((l) => shape(l.text)));
-    for (const s of keys) seen.set(s, (seen.get(s) ?? 0) + 1);
+    const lines = pageLines[k]!.filter((l) => band(pages[k]!, l));
+    for (const s of new Set(lines.map((l) => bag(l.text)))) seen.set(s, (seen.get(s) ?? 0) + 1);
+    const heads = pageLines[k]!.filter((l) => wide(pages[k]!, l));
+    for (const off of new Set(heads.map((l) => pageNumberOf(l.text)).filter((n) => n !== null).map((n) => n - k))) offsets.set(off, (offsets.get(off) ?? 0) + 1);
   }
   const repeats = (s: string) => body.length >= 2 && (seen.get(s) ?? 0) >= Math.max(2, body.length / 2);
-  const clean: Line[][] = pageLines.map((lines, k) =>
-    lines.filter((l) => !(band(pages[k]!, l) && (repeats(shape(l.text)) || /^(page )?#( of #)?$/.test(shape(l.text))))),
-  );
+  const numbered = (k: number, s: string) => {
+    const n = pageNumberOf(s);
+    return n !== null && body.length >= 2 && (offsets.get(n - k) ?? 0) >= Math.max(2, body.length / 2);
+  };
+  let notes = 0;
+  const clean: Line[][] = pageLines.map((lines, k) => {
+    const kept = lines.filter((l) => !(band(pages[k]!, l) && (repeats(bag(l.text)) || /^(page )?#( of #)?$/.test(shape(l.text)))) && !(wide(pages[k]!, l) && numbered(k, l.text)));
+    // A publisher's note starts in the lower half and runs to the foot.
+    const at = kept.findIndex((l) => l.y < pages[k]!.height * 0.5 && NOTE_START.test(l.text));
+    if (at < 0) return kept;
+    notes += countWords(kept.slice(at).map((l) => l.text));
+    return kept.slice(0, at);
+  });
 
-  return { clean, lineNumbers, emptyPages };
+  return { clean, lineNumbers, emptyPages, notes };
 }
 
 /**
@@ -274,10 +323,28 @@ function codedHeading(text: string): string | null {
   return null;
 }
 
+/**
+ * Where the body starts on a copy's first page, as a line index: just after
+ * ACM's "ACM Reference Format" citation, which closes the title, authors,
+ * abstract, CCS concepts and keywords. 0 when there is no such citation.
+ */
+export function frontMatterEnd(lines: string[]): number {
+  const at = lines.findIndex((l) => /^acm reference format\b/i.test(l.trim()));
+  if (at < 0) return 0;
+  // The citation ends with its DOI link, a few lines down; a DOI broken at
+  // the line's end ("…/nnnnnnn." then "nnnnnnn") takes the next line too.
+  for (let n = at; n < Math.min(lines.length, at + 8); n++) {
+    if (!/doi\.org\/|https?:\/\//i.test(lines[n]!)) continue;
+    const next = lines[n + 1]?.trim() ?? '';
+    return /[./-]$/.test(lines[n]!.trim()) && next && !/\s/.test(next) ? n + 2 : n + 1;
+  }
+  return 0;
+}
+
 export function countPdfWords(raw: PageText[], opts: Options = {}): WordCount {
   const pages = repairControlSpaces(raw);
   const skip = opts.skip ?? 1;
-  const { clean, lineNumbers, emptyPages } = clean_(pages, skip);
+  const { clean, lineNumbers, emptyPages, notes } = clean_(pages, skip);
   const body = pages.map((_, k) => k).filter((k) => k >= skip);
 
   // Versions: a page whose opening matches the article's opening starts a
@@ -303,6 +370,9 @@ export function countPdfWords(raw: PageText[], opts: Options = {}): WordCount {
     const to = v + 1 < starts.length ? starts[v + 1]! - 1 : pages.length - 1;
     const lines: { page: number; text: string }[] = [];
     for (let k = from; k <= to; k++) for (const l of clean[k]!) lines.push({ page: k, text: l.text });
+    const start = frontMatterEnd(lines.filter((l) => l.page === from).map((l) => l.text));
+    const frontMatter = countWords(lines.slice(0, start).map((l) => l.text));
+    lines.splice(0, start);
     const all = countWords(lines.map((l) => l.text));
     // The body ends at the first end heading past a fifth of the copy (a
     // title like "Notes" at the top doesn't count).
@@ -331,8 +401,8 @@ export function countPdfWords(raw: PageText[], opts: Options = {}): WordCount {
         sofar += countWords([lines[n]!.text]);
       }
     }
-    return { from: from + 1, to: to + 1, words: countWords(lines.slice(0, cut).map((l) => l.text)), allWords: all, ...(endsAt ? { endsAt } : {}) };
+    return { from: from + 1, to: to + 1, words: countWords(lines.slice(0, cut).map((l) => l.text)), allWords: all, ...(endsAt ? { endsAt } : {}), ...(frontMatter ? { frontMatter } : {}) };
   });
 
-  return { words: versions[0]?.words ?? 0, versions, pages: pages.length, lineNumbers, emptyPages, ...(garbled ? { garbled } : {}) };
+  return { words: versions[0]?.words ?? 0, versions, pages: pages.length, lineNumbers, emptyPages, ...(notes ? { notes } : {}), ...(garbled ? { garbled } : {}) };
 }

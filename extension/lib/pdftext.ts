@@ -20,7 +20,9 @@ export async function pdfPages(pdfjs: PdfJs, data: Uint8Array): Promise<PageText
       for (const it of content.items) {
         if (!('str' in it) || !it.str) continue;
         const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = it.transform as number[];
-        items.push({ str: it.str, x: e - x0, y: f - y0, w: it.width, h: it.height || Math.hypot(c, d) || Math.hypot(a, b) });
+        // Turned text: a diagonal "For Review Only" watermark, a stamp up the margin.
+        const rotated = Math.abs(b) + Math.abs(c) > 0.05 * (Math.abs(a) + Math.abs(d));
+        items.push({ str: it.str, x: e - x0, y: f - y0, w: it.width, h: it.height || Math.hypot(c, d) || Math.hypot(a, b), ...(rotated ? { rotated } : {}) });
       }
       pages.push({ width: x1 - x0, height: y1 - y0, items });
       page.cleanup();

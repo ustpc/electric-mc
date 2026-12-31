@@ -25,6 +25,10 @@ export function describeCount(r: WordCount): { head: string; detail: string } {
   let detail = v.endsAt
     ? `Body text on ${range}, up to "${v.endsAt.heading}" on page ${v.endsAt.page}; ${n(v.allWords)} including references. (Cover page and marginal line numbers excluded from count.)`
     : `All text on ${range} (no references heading found). (Cover page and marginal line numbers excluded from count.)`;
+  const left: string[] = [];
+  if (v.frontMatter) left.push(`title, authors and abstract (${n(v.frontMatter)} words)`);
+  if (r.notes) left.push(`author addresses and copyright notes (${n(r.notes)} words)`);
+  if (left.length) detail += ` Also left out: ${left.join('; ')}.`;
   if (r.garbled) detail += " This PDF's fonts hide its letters, so words are counted from the gaps between them" + (v.endsAt ? ' and the heading was found by its shape.' : '.');
   if (r.versions.length > 1) {
     const others = r.versions.slice(1).map((o) => `pages ${o.from}-${o.to}: ${n(o.words)}`).join('; ');
