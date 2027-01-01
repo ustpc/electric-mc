@@ -1,6 +1,7 @@
 # PR-Agent (https://github.com/the-pr-agent/pr-agent, formerly qodo-ai/pr-agent)
-# posts an AI code review on pull requests, using Claude through the
-# repository secret ANTHROPIC_KEY. It reads the PR's diff and description only:
+# posts an AI code review on pull requests, using umans.ai's umans-coder model
+# (OpenAI-compatible API) through the repository secret
+# UMANS_ELECTRIC_MC_CODE_REVIEW. It reads the PR's diff and description only:
 # no Manuscript Central data is in this repository, and none may be added.
 #
 # When it runs:
@@ -39,9 +40,10 @@ jobs:
         uses: the-pr-agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ANTHROPIC.KEY: ${{ secrets.ANTHROPIC_KEY }}
-          config.model: anthropic/claude-opus-5-6
-          config.fallback_models: '["anthropic/claude-sonnet-5-6"]'
+          OPENAI.KEY: ${{ secrets.UMANS_ELECTRIC_MC_CODE_REVIEW }}
+          OPENAI.API_BASE: https://api.code.umans.ai/v1
+          config.model: openai/umans-coder
+          config.fallback_models: '[]'
           config.custom_model_max_tokens: '200000'
           github_action_config.auto_review: 'true'
           github_action_config.auto_describe: 'false'
