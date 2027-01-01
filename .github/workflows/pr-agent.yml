@@ -1,0 +1,48 @@
+# PR-Agent (https://github.com/the-pr-agent/pr-agent, formerly qodo-ai/pr-agent)
+# posts an AI code review on pull requests, using Claude through the
+# repository secret ANTHROPIC_KEY. It reads the PR's diff and description only:
+# no Manuscript Central data is in this repository, and none may be added.
+#
+# When it runs:
+#   - a PR is opened, reopened or marked ready for review (not on every push);
+#   - someone comments /review (or /ask "...") on a PR. Comment commands use the
+#     copy of this file on main, so they work once this file is merged.
+# It only reviews: it does not rewrite PR descriptions or push suggestions.
+name: PR-Agent
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  pr_agent:
+    # Skip bots, comments on plain issues, and forks (secrets aren't passed to them).
+    if: >-
+      github.event.sender.type != 'Bot' &&
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository ||
+       github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: PR-Agent
+        # v0.51.0, pinned by commit.
+        uses: the-pr-agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANTHROPIC.KEY: ${{ secrets.ANTHROPIC_KEY }}
+          config.model: anthropic/claude-opus-5-6
+          config.fallback_models: '["anthropic/claude-sonnet-5-6"]'
+          config.custom_model_max_tokens: '200000'
+          github_action_config.auto_review: 'true'
+          github_action_config.auto_describe: 'false'
+          github_action_config.auto_improve: 'false'
