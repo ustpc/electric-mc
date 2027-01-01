@@ -12,7 +12,7 @@ import { manuscriptKey } from './seen';
 import type { SeenManuscript } from './messages';
 import type { EicItem } from './recommend';
 import type { SheetSource } from './sheetdb';
-import { listStatus } from './text';
+import { cleanAuthors, listStatus } from './text';
 
 export const DB_NAME = 'emc';
 const DB_VERSION = 1;
@@ -50,6 +50,8 @@ export interface VersionRecord {
   wordCount?: WordCountRecord;
   /** When each field was last read, ISO. */
   fieldsSeenAt: Record<string, string>;
+  /** Fields known only from a manuscript list so far (type, authors, submitted); the version's own page replaces them. */
+  fromList?: string[];
 }
 
 export interface ManuscriptRecord {
@@ -91,13 +93,15 @@ export interface EventRecord {
 }
 
 /** What one observation says about one version. Blank values are ignored. */
-export type VersionFields = Partial<Omit<VersionRecord, 'id' | 'fieldsSeenAt'>>;
+export type VersionFields = Partial<Omit<VersionRecord, 'id' | 'fieldsSeenAt' | 'fromList'>>;
 
 export interface Observation {
   site: string | null;
   baseId: string;
   id: string;
   fields: VersionFields;
+  /** Values read from a manuscript list's columns: they only fill empty fields, and are marked as from the list. */
+  listFields?: VersionFields;
   /** An event to record with it, subject to the rate limits below. */
   event?: { kind: EventKind; detail?: EventRecord['detail'] };
 }
@@ -128,6 +132,18 @@ export function mergeObservation(prev: ManuscriptRecord | undefined, o: Observat
     if (was !== val && JSON.stringify(was) !== JSON.stringify(val)) changed = true;
     (v as unknown as Record<string, unknown>)[k] = val;
     v.fieldsSeenAt[k] = now;
+    if (v.fromList?.includes(k)) {
+      v.fromList = v.fromList.filter((f) => f !== k);
+      if (!v.fromList.length) delete v.fromList;
+      changed = true;
+    }
+  }
+  for (const [k, val] of Object.entries(o.listFields ?? {})) {
+    if (blank(val) || !blank((v as unknown as Record<string, unknown>)[k])) continue;
+    (v as unknown as Record<string, unknown>)[k] = val;
+    v.fieldsSeenAt[k] = now;
+    v.fromList = [...(v.fromList ?? []), k];
+    changed = true;
   }
   if (changed) touch(rec, now);
   rec.versions[o.id] = v;
@@ -174,7 +190,7 @@ export function summarize(rec: ManuscriptRecord): Summary {
     baseId: rec.baseId,
     latestId: rec.latestId,
     title: pick('title') as string | undefined,
-    authors: pick('authors') as string | undefined,
+    authors: cleanAuthors(pick('authors') as string | undefined),
     type: pick('type') as string | undefined,
     status: listStatus(latest?.status),
     words: counted?.wordCount?.words,

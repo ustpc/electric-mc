@@ -17,6 +17,19 @@ const T1 = '2026-12-01T10:05:00.000Z';
 const T2 = '2026-12-02T11:00:00.000Z';
 
 describe('mergeObservation', () => {
+  it('fills empty fields from a manuscript list and marks them until the page itself says', () => {
+    const o = { site: 'testj', baseId: 'TEST-26-01-1000', id: 'TEST-26-01-1000' };
+    let r = mergeObservation(undefined, { ...o, fields: { title: 'This is a test!' }, listFields: { submitted: '01-Dec-2026' } }, T0);
+    expect(r.versions[o.id]).toMatchObject({ submitted: '01-Dec-2026', fromList: ['submitted'] });
+    r = mergeObservation(r, { ...o, fields: {}, listFields: { submitted: '02-Dec-2026' } }, T0);
+    expect(r.versions[o.id]!.submitted).toBe('01-Dec-2026');
+    r = mergeObservation(r, { ...o, fields: { submitted: '01-Dec-2026' } }, T0);
+    expect(r.versions[o.id]!.fromList).toBeUndefined();
+    r = mergeObservation(r, { ...o, fields: {}, listFields: { submitted: '03-Dec-2026' } }, T0);
+    expect(r.versions[o.id]).toMatchObject({ submitted: '01-Dec-2026' });
+    expect(r.versions[o.id]!.fromList).toBeUndefined();
+  });
+
   it('keeps each version apart and never blanks a value', () => {
     let r = mergeObservation(undefined, { site: 'testj', baseId: 'TEST-26-01-1000', id: 'TEST-26-01-1000', fields: { title: 'A Synthetic Paper', authors: 'Pat Example' } }, T0);
     r = mergeObservation(r, { site: 'testj', baseId: 'TEST-26-01-1000', id: 'TEST-26-01-1000.R1', fields: { title: 'A Synthetic Paper, Revised', authors: '' } }, T1);
@@ -190,5 +203,21 @@ describe('record mtime', () => {
   it('imports Seen entries with their last sighting as mtime', () => {
     const seen: Record<string, SeenManuscript> = { [ID]: { baseId: ID, latestId: ID, site: 'testj', firstSeen: T0, lastSeen: T1, seenOn: [] } };
     expect(importFrom(seen, {}).records[0]!.mtime).toBe(T1);
+  });
+});
+
+describe('list columns', () => {
+  it('reads date submitted from a manuscript list row, and marks it in the Sheet row', async () => {
+    const { observationsFromParse } = await import('../lib/dbobserve');
+    const { rowFor, LIST_ONLY_KEY } = await import('../lib/sheetdb');
+    const [o] = observationsFromParse({
+      site: 'testj', pageType: 'queue-list', breadcrumb: [], heading: null,
+      rows: [{ id: 'TEST-26-01-1000', baseId: 'TEST-26-01-1000', revision: 0, title: 'This is a test!', cells: { 'manuscript id': 'TEST-26-01-1000', 'date submitted': '01-Dec-2026', status: 'x' } }],
+    } as unknown as Parameters<typeof observationsFromParse>[0]);
+    expect(o!.listFields).toEqual({ type: undefined, authors: undefined, submitted: '01-Dec-2026' });
+    const rec = mergeObservation(undefined, o!, T0);
+    const row = rowFor({ rec });
+    expect(row['Date latest version submitted']).toBe('01-Dec-2026');
+    expect(row[LIST_ONLY_KEY]).toBe('Date latest version submitted|Date first submitted');
   });
 });

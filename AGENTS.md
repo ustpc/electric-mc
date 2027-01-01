@@ -86,6 +86,22 @@ Electric MC and what E-MC does under each. Check any feature that touches
 submission data against it, say so in the pull request, and update it in the
 same pull request when an answer changes.
 
+## Secrets and the PIF Sheet script
+
+Secrets live in 1Password, never in a file in this repository or in a plain
+file in the home directory. The local `.envrc` (ignored by git) loads them
+with `op read` through direnv.
+
+The PIF Sheet's Apps Script (`tools/sheets/Code.gs`) is pushed with clasp,
+using Simson's fork with `CLASP_CREDENTIALS` support (`~/gits/google-clasp`,
+linked as the global `clasp`). The login is the 1Password item
+`op://Private/clasp/credential`, loaded into `CLASP_CREDENTIALS` by `.envrc`;
+create it with `clasp login --store env`. Never print the credential.
+
+If `op read` fails because 1Password is locked, ask Simson to authenticate
+1Password and then retry; don't work around it. Publishing a new deployment
+of the script still needs Simson's go-ahead each time.
+
 ## Checks before every commit
 
 Run `make install-hooks` once per checkout: the pre-commit and commit-msg

@@ -1,7 +1,7 @@
 // Writes a small PDF (Helvetica text at given positions) for the word-count
 // tests. Only made-up text goes in: nothing from Manuscript Central.
 
-export interface Run { x: number; y: number; text: string; size?: number }
+export interface Run { x: number; y: number; text: string; size?: number; /** Degrees, counterclockwise (a watermark). */ angle?: number }
 
 const esc = (s: string) => s.replace(/[\\()]/g, (c) => '\\' + c);
 
@@ -13,7 +13,13 @@ export function makePdf(pages: Run[][], width = 612, height = 792): Uint8Array {
   add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   const kids: number[] = [];
   for (const runs of pages) {
-    const body = runs.map((r) => `BT /F1 ${r.size ?? 10} Tf ${r.x} ${r.y} Td (${esc(r.text)}) Tj ET`).join('\n');
+    const body = runs
+      .map((r) => {
+        if (!r.angle) return `BT /F1 ${r.size ?? 10} Tf ${r.x} ${r.y} Td (${esc(r.text)}) Tj ET`;
+        const [c, s] = [Math.cos((r.angle * Math.PI) / 180), Math.sin((r.angle * Math.PI) / 180)];
+        return `BT /F1 ${r.size ?? 10} Tf ${[c, s, -s, c].map((v) => v.toFixed(4)).join(' ')} ${r.x} ${r.y} Tm (${esc(r.text)}) Tj ET`;
+      })
+      .join('\n');
     add(`<< /Length ${body.length} >>\nstream\n${body}\nendstream`);
     const content = objs.length;
     add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R >>`);

@@ -15,6 +15,7 @@ import type { Feature, PageContext } from './feature';
 
 const ROWS = 'tr[data-electric-mc="milestones"]';
 const NOTES = '[data-electric-mc="version-ae"]';
+const UNKNOWN_AE = 'AE: open this version once to record it';
 
 export function versionHistory(): Feature {
   let recorded = '';
@@ -55,6 +56,9 @@ export function versionHistory(): Feature {
     send({ type: 'version-info', baseId: m.baseId, id: m.id, ae: info.ae, info, source: 'page' });
   };
 
+  // An unknown AE's note opens that version, which records it.
+  const opener = (text: string, link: HTMLElement) => (text === UNKNOWN_AE ? link : undefined);
+
   // Once per manuscript per page.
   const idColOf = (baseId: string) => (row: HTMLTableRowElement) => Array.from(row.cells).findIndex((c) => c.textContent?.includes(baseId));
 
@@ -66,7 +70,7 @@ export function versionHistory(): Feature {
       const idCol = idColOf(m.baseId);
       for (const v of findVersionLinks(doc, m, settings.idPattern)) {
         const text = notes.text.get(v.ref.id);
-        if (text && !v.row.querySelector('[data-electric-mc="version-ae"]')) annotateVersionRow(v.row, idCol(v.row), text);
+        if (text && !v.row.querySelector('[data-electric-mc="version-ae"]')) annotateVersionRow(v.row, idCol(v.row), text, opener(text, v.link));
       }
       return;
     }
@@ -88,9 +92,9 @@ export function versionHistory(): Feature {
       info.ae ??= known?.aeByVersion?.[v.ref.id];
       info.submitted ??= v.submitted;
       info.responded ??= letters().get(v.ref.id);
-      const text = info.ae ? `AE: ${info.ae}` : 'AE: open this version once to record it';
+      const text = info.ae ? `AE: ${info.ae}` : UNKNOWN_AE;
       notes!.text.set(v.ref.id, text);
-      annotateVersionRow(v.row, idCol(v.row), text);
+      annotateVersionRow(v.row, idCol(v.row), text, info.ae ? undefined : v.link);
       if (i === 0) {
         milestones = { on: m.id, info };
         if (!addMilestoneRows(doc, info)) send({ type: 'log', level: 'warn', event: 'peer review milestones table not found', data: m.id });

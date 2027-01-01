@@ -96,8 +96,13 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   };
   const doPost = runInNewContext(readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8') + '\ndoPost', services) as
     (e: { postData: { contents: string } }) => { ok: boolean; added?: number; error?: string };
+  // As callScript sends them: the list-only marks beside the rows.
   const post = (rows: Record<string, string>[], color?: string) =>
-    doPost({ postData: { contents: JSON.stringify({ token: 'synthetic-test-token', key: SHEET_KEY, columns: HEADERS, rows, color }) } });
+    doPost({ postData: { contents: JSON.stringify({
+      token: 'synthetic-test-token', key: SHEET_KEY, columns: HEADERS, color,
+      rows: rows.map(({ _listOnly: _, ...r }) => r),
+      listOnly: rows.map((r) => (r._listOnly ? r._listOnly.split('|') : [])),
+    }) } });
   const rec = (baseId: string, words?: number): ManuscriptRecord => ({
     site: 'testj', baseId, latestId: baseId, firstSeen: '2026-12-01T00:00:00Z', lastSeen: '2026-12-18T00:00:00Z',
     versions: { [baseId]: { id: baseId, title: 'This is a test!', fieldsSeenAt: {}, ...(words ? { wordCount: { words, withReferences: words + 300, pages: 5, countedAt: 't', counter: '0.9.6' } } : {}) } },
@@ -132,6 +137,11 @@ it('writes a counted word count next to an ordinary row, and keeps the AI column
   expect(second[col('Title')]).toBe('Changed');
   expect(original[col('Title')]).toBe('Updated');
   expect(post([{ 'Manuscript ID': 'TEST-26-01-1003', Summary: 'Reserved' }]).ok).toBe(false);
+  // A date known only from a manuscript list is written in E-MC brown, the rest in the sender's color.
+  expect(post([{ 'Manuscript ID': 'TEST-26-01-1009', Journal: 'testj', Title: 'Listed', 'Date latest version submitted': '01-Dec-2026', _listOnly: 'Date latest version submitted' }], '#123456').ok).toBe(true);
+  const listed = cells.findIndex((r) => r[col('Manuscript ID')] === 'TEST-26-01-1009') + 1;
+  expect(colors.get(`${listed},${col('Date latest version submitted') + 1}`)).toBe('#b45309');
+  expect(colors.get(`${listed},${col('Title') + 1}`)).toBe('#123456');
 
   // Two editors' browsers send the same manuscript: one row, updated, never
   // duplicated. An older record only fills empty cells; a newer one wins.
@@ -237,10 +247,81 @@ it('without a token, writes only for an editor Google identifies (execute as the
   expect(post()).toMatchObject({ ok: false, error: expect.stringContaining('User accessing the web app'), user: '' });
 });
 
+it('is the script version this build requires, and compares versions as numbers', async () => {
+  const { REQUIRED_SCRIPT_VERSION, olderScript } = await import('../lib/sheetdb');
+  const code = readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8');
+  expect(runInNewContext(code + '\nSCRIPT_VERSION', {})).toBe(REQUIRED_SCRIPT_VERSION);
+  expect(olderScript('0.9.15', '0.9.19')).toBe(true);
+  expect(olderScript('0.9.19', '0.9.19')).toBe(false);
+  expect(olderScript('0.10.0', '0.9.19')).toBe(false);
+  expect(olderScript('0.9.9', '0.9.19')).toBe(true);
+  expect(olderScript(undefined)).toBe(true);
+});
+
 it('states the same version on its first line, in SCRIPT_VERSION and in replies', () => {
   const code = readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8');
   const version = /^\/\/ Electric MC PIF script, version (\d+\.\d+\.\d+)$/.exec(code.split('\n')[0]!)?.[1];
   expect(version).toBeDefined();
   expect(runInNewContext(code + '\nSCRIPT_VERSION', {})).toBe(version);
   expect(code).toMatch(/scriptVersion: SCRIPT_VERSION/);
+});
+
+it('finds columns by their headers on every write, and keeps one-line columns to one line', () => {
+  // The Sheet's own column order, with the person's "Notes" column among E-MC's,
+  // set up before E-MC had an "Author e-mail" column.
+  const grid: string[][] = [HEADERS.filter((h) => h !== 'Author e-mail')];
+  const sheet = {
+    getLastRow: () => grid.length,
+    getLastColumn: () => grid[0]!.length,
+    getMaxRows: () => 1000,
+    getMaxColumns: () => 100,
+    insertRowsAfter: () => undefined,
+    getRange: (row: number, col: number, height = 1, width = 1) => ({
+      getValues: () => Array.from({ length: height }, (_, i) => Array.from({ length: width }, (_, j) => grid[row - 1 + i]?.[col - 1 + j] ?? '')),
+      getValue: () => grid[row - 1]?.[col - 1] ?? '',
+      setNumberFormat: () => ({ setValue: (v: string) => { (grid[row - 1] ??= [])[col - 1] = v; } }),
+      clearContent: () => { (grid[row - 1] ??= [])[col - 1] = ''; },
+      setFontColor: () => undefined,
+      setValues: (v: string[][]) => {
+        v[0]!.forEach((x, j) => { grid[row - 1]![col - 1 + j] = x; });
+        return { setFontWeight: () => undefined };
+      },
+    }),
+  };
+  const services = {
+    PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'synthetic-test-token', setProperty: () => undefined }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() {} }) },
+    SpreadsheetApp: { flush() {}, getActiveSpreadsheet: () => ({ getSheetByName: () => sheet, getUrl: () => 'test' }) },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (text: string) => ({ setMimeType: () => JSON.parse(text) }) },
+  };
+  const doPost = runInNewContext(readFileSync(join(__dirname, '../../tools/sheets/Code.gs'), 'utf8') + '\ndoPost', services) as
+    (e: { postData: { contents: string } }) => { ok: boolean };
+  const post = (row: Record<string, string>) =>
+    doPost({ postData: { contents: JSON.stringify({ token: 'synthetic-test-token', key: SHEET_KEY, columns: HEADERS, rows: [row] }) } });
+  const at = (h: string) => grid[0]!.indexOf(h);
+  const id = { 'Manuscript ID': 'TEST-26-01-1007', Journal: 'testj', 'Latest version ID': 'TEST-26-01-1007.R1' };
+  // An older build wrote a queue list's whole Status cell.
+  grid.push(grid[0]!.map((h) => ({ ...id, Status: 'AE: Not Assigned\n• Make Immediate Decision' } as Record<string, string>)[h] ?? ''));
+  // The person inserts "Notes" before Status and writes in it.
+  const status = at('Status');
+  for (const r of grid) r.splice(status, 0, '');
+  grid[0]![status] = 'Notes';
+  grid[1]![at('Notes')] = 'Ask the AE';
+  expect(grid[1]![at('Status')]).toBe('AE: Not Assigned\n• Make Immediate Decision');
+  expect(post({ ...id, Title: 'This is a test!', Queue: 'Awaiting Co-Chair Recommendation' }).ok).toBe(true);
+  expect(grid[1]![at('Status')]).toBe('');
+  expect(grid[1]![at('Notes')]).toBe('Ask the AE');
+  expect(grid[1]![at('Title')]).toBe('This is a test!');
+  expect(grid[1]![at('Queue')]).toBe('Awaiting Co-Chair Recommendation');
+  // A column E-MC sends but the Sheet lacks is added at the right end.
+  expect(post({ ...id, Authors: 'Example, Pat', 'Author e-mail': 'pat@example.org' }).ok).toBe(true);
+  expect(grid[0]!.at(-1)).toBe('Author e-mail');
+  expect(grid[1]![at('Author e-mail')]).toBe('pat@example.org');
+  expect(grid[1]![at('Authors')]).toBe('Example, Pat');
+  // A multi-line value is never written to a one-line column; a one-line one is.
+  expect(post({ ...id, Status: 'CC: Chair, Test\n• Assign AE' }).ok).toBe(true);
+  expect(grid[1]![at('Status')]).toBe('');
+  expect(post({ ...id, Status: 'In Review' }).ok).toBe(true);
+  expect(grid[1]![at('Status')]).toBe('In Review');
+  expect(grid).toHaveLength(2);
 });

@@ -4,9 +4,10 @@
 // every manuscript in the database, and the column list with the AI-only columns marked.
 // Rows are sent by the background (lib/sheetsync.ts).
 
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { KEY, type Msg } from '../../lib/messages';
-import { COLUMNS, SHEET_ORIGINS, supportsSheet, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetAttempt, type SheetConfig, type SheetConfigReply, type SheetRow } from '../../lib/sheetdb';
+import scriptSource from '../../../tools/sheets/Code.gs?raw';
+import { COLUMNS, olderScript, REQUIRED_SCRIPT_VERSION, SHEET_ORIGINS, supportsSheet, validWebAppUrl, type ColumnSource, type ScriptReply, type SheetAttempt, type SheetConfig, type SheetConfigReply, type SheetRow } from '../../lib/sheetdb';
 
 const SETUP_URL = 'https://github.com/ustpc/electric-mc/blob/main/tools/sheets/README.md';
 
@@ -41,6 +42,8 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
   const [token, setToken] = useState('');
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     setUrl(cfg?.webAppUrl ?? '');
@@ -48,7 +51,22 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
   }, [cfg?.webAppUrl, cfg?.token]);
   useEffect(() => void chrome.permissions.contains({ origins: SHEET_ORIGINS }).then(setAllowed, () => setAllowed(false)), []);
 
+  // The URL and token fields are "dirty" when they differ from what is saved: Revert and Save
+  // then appear beside them, and leaving the fields (Tab, or a click elsewhere) saves them.
+  // Compared trimmed, as the background saves them.
+  const dirty = url.trim() !== (cfg?.webAppUrl ?? '') || token.trim() !== (cfg?.token ?? '');
+  const revert = () => {
+    setUrl(cfg?.webAppUrl ?? '');
+    setToken(cfg?.token ?? '');
+  };
+  const leave = (e: FocusEvent) => {
+    const next = e.relatedTarget as Node | null;
+    // Moving between the two fields, or onto Revert or Save, is not leaving.
+    if (next && (e.currentTarget as HTMLElement).contains(next)) return;
+    if (dirty && !busy && supportsSheet()) void save();
+  };
   const save = async () => {
+    setSaved(false);
     if (!validWebAppUrl(url)) return flash('That is not an Apps Script web app URL (https://script.google.com/…/exec).');
     if (token.trim() && token.trim().length < 16) return flash('A token is 16 characters or more. Leave it empty if the Sheet\'s script has none.');
     const configure = (confirmation?: string) => chrome.runtime.sendMessage({
@@ -63,6 +81,11 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
         result = await configure(result.confirmation);
       }
       flash(result.ok ? 'Saved.' : result.error ?? 'Could not save the Sheet connection.');
+      if (result.ok) {
+        setSaved(true);
+        clearTimeout(savedTimer.current);
+        savedTimer.current = setTimeout(() => setSaved(false), 4000);
+      }
     } catch {
       flash('Could not reach the extension to save the connection.');
     } finally {
@@ -121,20 +144,31 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
       </section>
       <section>
         <h2>Connection</h2>
+        <div onFocusOut={leave}>
         <p>
           <label>
             Web app URL
             <br />
-            <input type="url" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec" value={url} onInput={(e) => setUrl((e.target as HTMLInputElement).value)} />
+            <input type="url" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec" disabled={busy} value={url} onInput={(e) => setUrl((e.target as HTMLInputElement).value)} />
           </label>
         </p>
         <p>
           <label>
             Token (only if the Sheet's script has one)
             <br />
-            <input type="password" style="width:100%" autocomplete="off" value={token} onInput={(e) => setToken((e.target as HTMLInputElement).value)} />
+            <input type="password" style="width:100%" autocomplete="off" disabled={busy} value={token} onInput={(e) => setToken((e.target as HTMLInputElement).value)} />
           </label>
         </p>
+        {dirty ? (
+          <p style="display:flex;gap:6px;align-items:center">
+            <button class="act" disabled={busy} onClick={revert} title="Put back the saved URL and token">Revert</button>
+            <button class="act" disabled={busy || !supportsSheet()} onClick={() => void save()}>Save</button>
+            <span class="muted">Not saved yet. Leaving the field saves it.</span>
+          </p>
+        ) : (
+          saved && <p class="muted" role="status">Saved.</p>
+        )}
+        </div>
         {configured && (
           <p>
             <label title="One-way: E-MC sends rows from this browser to the Sheet. Nothing comes back from the Sheet.">
@@ -158,7 +192,6 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
           </p>
         )}
         <p style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="act" disabled={busy || !supportsSheet()} onClick={() => void save()}>Save</button>
           {supportsSheet() && !allowed && (
             <button class="act" onClick={() => void allow()} title="Chrome asks you to let E-MC reach script.google.com">
               Allow Google Apps Script
@@ -196,6 +229,7 @@ export function PifView({ flash }: { flash: (s: string) => void }) {
           {cfg?.lastError && <span style="color:#dc2626"> Last error: {cfg.lastError}</span>}
         </p>
         {cfg?.lastAttempt && <Status a={cfg.lastAttempt} />}
+        {configured && cfg?.scriptVersion !== undefined && olderScript(cfg.scriptVersion) && <ScriptUpdate have={cfg.scriptVersion} flash={flash} />}
       </section>
       <section>
         <h2>Columns</h2>
@@ -229,5 +263,22 @@ function Status({ a }: { a: SheetAttempt }) {
       Google account: {a.user || (a.scriptVersion || a.ok ? 'not reported (the script may run as its owner)' : 'unknown: the script did not answer')}
       {a.scriptVersion ? ` · script ${a.scriptVersion}` : ''}
     </p>
+  );
+}
+
+/** The Sheet's script is older than this build needs: how to update it, and its new text to paste. */
+function ScriptUpdate({ have, flash }: { have: string; flash: (s: string) => void }) {
+  const copy = () =>
+    navigator.clipboard.writeText(scriptSource).then(
+      () => flash(`Copied Code.gs ${REQUIRED_SCRIPT_VERSION}. Paste it over the script in the Sheet's Apps Script editor.`),
+      () => flash('Could not copy to the clipboard.'),
+    );
+  return (
+    <div role="alert" style="border:1px solid #b45309;border-radius:4px;padding:6px 8px;margin:6px 0;background:#fffbeb">
+      <b>Your Sheet's script is {have}; this version of Electric MC needs {REQUIRED_SCRIPT_VERSION}.</b> Rows are still sent, but newer columns or
+      colors may be missing. To update: <button class="act" onClick={() => void copy()}>Copy Code.gs {REQUIRED_SCRIPT_VERSION}</button>, open the Sheet →
+      Extensions → Apps Script, select all of Code.gs and paste, Save, then Deploy → Manage deployments → pencil → Version: New version → Deploy.
+      Press Test connection afterwards.
+    </div>
   );
 }

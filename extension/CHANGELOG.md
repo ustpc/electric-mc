@@ -2,6 +2,62 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.24 (2027-01-01)
+
+- PDF zoom: opening a PDF with PDF zoom off now cancels a zoom still pending from an earlier PDF in the same tab (found by PR-Agent's review).
+
+## 0.9.23 (2026-12-31)
+
+- Word count on ACM-format proofs is closer to the body's real length:
+  - A diagonal watermark ("For Review Only") is no longer glued into the line it crosses. Turned text is left out.
+  - Running heads that alternate (authors on even pages, title on odd ones) are left out when they carry the page number, also on small journal pages where they sit lower.
+  - A header whose parts swap sides from page to page ("Page 2 of 3" and the journal name) counts as the same header.
+  - The title, authors and abstract, up to the end of the "ACM Reference Format" citation, are left out, and so are the author addresses, permission and copyright notes at the foot of the first page. The badge says how many words each of these was.
+
+## 0.9.22 (2026-12-28)
+
+- PDF zoom: the zoom is also read back 0.5, 1.5, 3 and 6 seconds after a PDF opens, and put back to your PDF zoom if the viewer changed it. Chrome doesn't always report the viewer's own fit as a zoom change, so some PDFs stayed at 100%.
+- Word count: some proofs use fonts that store the space as a control character (U+0001), so whole lines read as one or two words and the count came out far too low. The commonest control character is now read as a space. When a PDF's fonts also hide its letters, the end heading (Acknowledgments, References) is found by its letter pattern, and the badge says the count came from the gaps between words.
+
+## 0.9.21 (2026-12-28)
+
+- PIF tab warns when the Sheet's script is older than this build needs ("Your Sheet's script is 0.9.15; this version of Electric MC needs 0.9.19"), with the update steps and a **Copy Code.gs** button that puts the bundled script on the clipboard. The script's version comes back with every send and test; rows are still sent meanwhile. Each build names the script version it needs, raised only when Code.gs changes.
+
+## 0.9.20 (2026-12-28)
+
+- Manuscript lists where each manuscript takes two rows (MC's queue lists: Manuscript Type under the ID, Submitting Author under the title) now give the **type** and **submitting author** too, written in brown in the PIF Sheet like the date. The submitting author only fills an empty Authors field; the manuscript's own page gives the full list.
+- PDF zoom: the viewer's own fit-to-page zoom is overridden for 10 seconds after a PDF opens (was 4), for large PDFs that load slowly. The log now records each zoom change it leaves alone, with numbers only.
+
+## 0.9.19 (2026-12-28)
+
+- Manuscript lists fill in what they show: a manuscript seen only in a list now gets its **date submitted** from the list's own column (and type and authors, where a list has those columns). These only fill empty fields; the manuscript's own page replaces them.
+- PIF Sheet: those list-only values are written in **E-MC brown**; once the manuscript's page has been opened they are written in your own color. Needs PIF script 0.9.19 (paste and deploy a new version); an older script still writes them, in your color.
+
+## 0.9.18 (2026-12-27)
+
+- Version History: the note "AE: open this version once to record it" under an earlier version is now a link. Clicking it does what that row's Switch Details icon does: it opens that version, and E-MC records its AE.
+
+## 0.9.17 (2026-12-26)
+
+- PIF tab: the URL and Token fields are greyed out while a test or send runs, so an edit can't be skipped; a URL that differs only by spaces no longer counts as changed.
+- Authors: an address in parentheses or angle brackets after a name is removed with its brackets ("Example, Pat (pat@…)" becomes "Example, Pat").
+
+## 0.9.16 (2026-12-26)
+
+- PIF tab: when you change the **Web app URL** or **Token**, **Revert** and **Save** buttons appear beside them. Revert puts back the saved values; leaving the fields (Tab, or a click elsewhere) saves them, and "Saved." shows for a few seconds. The buttons go away once the fields match what is saved. The old always-there Save button is gone.
+
+## 0.9.15 (2026-12-23)
+
+- PIF Sheet: a new **Author e-mail** column, right after Authors, holds the e-mail addresses MC shows with the authors (often only the contact author's), "; "-separated. **Authors** holds names only, always. A Sheet without the column gets it added at the right end on the next write, like any E-MC column it lacks; columns are still found by their header text.
+- PIF script 0.9.15 knows the new column: paste it and deploy a new version. Until then the old script refuses the rows (they wait in the browser) and the PIF tab says to update and redeploy.
+
+## 0.9.14 (2026-12-23)
+
+- PIF Sheet: **one-line columns stay one line**. Status, Queue, Latest decision, Manuscript type, Handling AE, Co-chair, Journal and Latest version ID never get a value with a line break: E-MC doesn't send one, and the script (0.9.14) refuses one and **clears one already in the Sheet** whenever that row is updated. This removes the queue-list Status cells (editors and tasks) that older builds wrote and that 0.9.12 could not overwrite when it had no status to send.
+- PIF **Authors** no longer carry e-mail addresses ("E-Mail: …") that some MC fields put after a name; the hover card is cleaned the same way.
+- The script finds every column by its header text on every write, so columns people add (such as "Notes") or move are left alone; a test now inserts a column among E-MC's and writes again.
+- Paste the new Code.gs and deploy a new version, then press **Send all manuscripts** to clean existing rows.
+
 ## 0.9.13 (2026-12-20)
 
 - PIF tab **status line**: the time and kind of the last call to the Sheet's script (test or send), whether it worked or why not, the **Google account** the script saw the call come from, and the script's version. **Test** is now **Test connection** and names that account.

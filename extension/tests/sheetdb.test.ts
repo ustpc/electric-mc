@@ -59,8 +59,9 @@ describe('manuscript database rows', () => {
       'Last seen by E-MC': '2024-07-11T00:00:00.000Z',
       'Record modified': '2024-07-10T09:00:00.000Z',
       'Updated by': 'E-MC 0.9.6',
+      _listOnly: '',
     });
-    for (const h of Object.keys(row)) expect(HEADERS).toContain(h);
+    for (const h of Object.keys(row)) if (h !== '_listOnly') expect(HEADERS).toContain(h);
   });
 
   it('shows a real status, or the list heading when a queue list\'s Status cell held only editors and tasks', () => {
@@ -69,6 +70,10 @@ describe('manuscript database rows', () => {
     const r: ManuscriptRecord = { ...rec, latestId: ID, versions: { [ID]: v } };
     expect(rowFor({ rec: r }).Status).toBe('Awaiting AE Assignment');
     expect(rowFor({ rec: { ...r, versions: { [ID]: { ...v, status: `In Review\n${cell}` } } } }).Status).toBe('In Review');
+    // No status and no list heading: nothing, never the multi-line cell.
+    expect(rowFor({ rec: { ...r, versions: { [ID]: { ...v, queue: undefined } } } }).Status ?? '').toBe('');
+    expect(rowFor({ rec: { ...r, versions: { [ID]: { ...v, authors: 'Example, Pat E-Mail: pat@example.org' } } } }).Authors).toBe('Example, Pat');
+    expect(rowFor({ rec: { ...r, versions: { [ID]: { ...v, authors: 'Example, Pat E-Mail: pat@example.org' } } } })['Author e-mail']).toBe('pat@example.org');
   });
 
   it('keeps an earlier version\'s details out of the latest version\'s columns', () => {

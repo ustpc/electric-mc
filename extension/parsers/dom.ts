@@ -148,6 +148,12 @@ export function pick(fields: Map<string, string>, patterns: RegExp[]): [string, 
 export interface SimpleTable {
   el: HTMLTableElement;
   headers: string[];
+  /**
+   * A second header line, where each manuscript takes two table rows (MC's
+   * queue lists: "Manuscript Type" under "Manuscript ID", "Submitting Author"
+   * under "Manuscript Title"). Its labels name the cells of each second row.
+   */
+  subHeaders?: string[];
   rows: Element[][];
 }
 
@@ -162,6 +168,7 @@ export function dataTables(root: ParentNode): SimpleTable[] {
     const trs = Array.from(t.querySelectorAll('tr')).filter((tr) => tr.closest('table') === t);
     const rows: Element[][] = [];
     let headers: string[] = [];
+    let subHeaders: string[] | undefined;
     for (const tr of trs) {
       if (isLayoutRow(tr)) continue;
       const cells = Array.from(tr.children).filter((c) => c.tagName === 'TD' || c.tagName === 'TH');
@@ -170,11 +177,18 @@ export function dataTables(root: ParentNode): SimpleTable[] {
       if (cells.length === 1 && Number(cells[0]!.getAttribute('colspan') ?? 1) > 1) continue;
       const isHeader = cells.every((c) => c.tagName === 'TH') || (headers.length === 0 && looksLikeHeader(cells));
       if (isHeader && headers.length === 0) headers = cells.map((c) => labelKey(textOf(c)));
+      else if (headers.length && !rows.length && !subHeaders && looksLikeSubHeader(cells)) subHeaders = cells.map((c) => labelKey(textOf(c)));
       else rows.push(cells);
     }
-    if (rows.length) out.push({ el: t as HTMLTableElement, headers, rows });
+    if (rows.length) out.push({ el: t as HTMLTableElement, headers, ...(subHeaders ? { subHeaders } : {}), rows });
   }
   return out;
+}
+
+/** The second line of a two-line header: short labels, one of them a type or an author. */
+function looksLikeSubHeader(cells: Element[]): boolean {
+  const texts = cells.map((c) => labelKey(textOf(c)));
+  return texts.every((t) => t.length < 40 && !/\d/.test(t)) && texts.some((t) => /\b(type|author)\b/.test(t));
 }
 
 const HEADER_WORDS = /^(manuscript id|id|title|status|submitted|date|due|author|action|take action|days|reviewer|type|associate editor|editor|decision)/;

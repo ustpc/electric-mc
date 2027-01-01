@@ -16,7 +16,7 @@
 import type { ManuscriptRecord, VersionRecord } from './db';
 import { manuscriptKey } from './seen';
 import { revisionOf } from './model';
-import { listStatus } from './text';
+import { authorEmails, cleanAuthors, listStatus, oneLine } from './text';
 
 export type ColumnSource = 'mc' | 'emc' | 'pdf' | 'ai';
 
@@ -33,7 +33,7 @@ export const KEY_HEADER = 'Manuscript ID';
 export const SHEET_KEY = 'Journal + Manuscript ID';
 const VERSION_HEADER = 'Latest version ID';
 /** These values describe a particular revision and expire when a newer revision appears. */
-const REVISION_COLUMNS = ['Title', 'Manuscript type', 'Authors', 'Abstract', 'Keywords', 'Status', 'Queue', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers'];
+const REVISION_COLUMNS = ['Title', 'Manuscript type', 'Authors', 'Author e-mail', 'Abstract', 'Keywords', 'Status', 'Queue', 'Date latest version submitted', 'Handling AE', 'Co-chair', 'Reviewers'];
 
 export const COLUMNS: readonly SheetColumn[] = [
   { header: KEY_HEADER, source: 'mc', note: 'Base ID, without the revision; paired with Journal' },
@@ -42,7 +42,8 @@ export const COLUMNS: readonly SheetColumn[] = [
   { header: 'Journal', source: 'mc', note: 'MC site, e.g. "cacm"' },
   { header: 'Title', source: 'mc', note: 'Latest version' },
   { header: 'Manuscript type', source: 'mc', note: 'Opinion, Viewpoint, …' },
-  { header: 'Authors', source: 'mc', note: 'As MC lists them' },
+  { header: 'Authors', source: 'mc', note: 'Names as MC lists them, without e-mail addresses' },
+  { header: 'Author e-mail', source: 'mc', note: 'E-mail addresses MC shows with the authors (often only the contact author\'s), "; "-separated' },
   { header: 'Abstract', source: 'mc', note: 'From the Manuscript Details page' },
   { header: 'Keywords', source: 'mc', note: "The authors' keywords" },
   { header: 'Status', source: 'mc', note: "MC's status of the latest version; when MC shows none (queue lists), the list heading" },
@@ -72,8 +73,30 @@ export const COLUMNS: readonly SheetColumn[] = [
 
 export const HEADERS = COLUMNS.map((c) => c.header);
 
+/**
+ * The PIF script (tools/sheets/Code.gs) this build needs: raise it, with the
+ * script's own SCRIPT_VERSION, whenever Code.gs changes. A Sheet whose script
+ * is older gets a warning in the PIF tab; rows are still sent.
+ */
+export const REQUIRED_SCRIPT_VERSION = '0.9.19';
+
+/** Whether script version `have` is older than `need` (x.y.z); an unknown version is older. */
+export function olderScript(have: string | undefined, need = REQUIRED_SCRIPT_VERSION): boolean {
+  if (!have) return true;
+  const a = have.split('.').map(Number), b = need.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
+  return false;
+}
+
 /** A row as header → value. Only non-empty values are sent. */
 export type SheetRow = Record<string, string>;
+
+/**
+ * Not a column: the headers of a row whose values came only from a manuscript
+ * list ("|"-separated, '' for none). callScript sends it beside the rows, and
+ * the script writes those cells in E-MC brown (LIST_COLOR in Code.gs).
+ */
+export const LIST_ONLY_KEY = '_listOnly';
 
 /** What a row is built from: one manuscript database record and its latest action. */
 export interface SheetSource {
@@ -99,24 +122,26 @@ export function rowFor({ rec, lastAction }: SheetSource, version = ''): SheetRow
     Journal: rec.site,
     // Titles rarely change: an earlier version's fills the gap until the new one is read.
     Title: latest.title ?? newestFirst.find((v) => v.title)?.title ?? '',
-    'Manuscript type': latest.type ?? '',
-    Authors: latest.authors ?? '',
+    'Manuscript type': oneLine(latest.type) ?? '',
+    Authors: cleanAuthors(latest.authors) ?? '',
+    'Author e-mail': authorEmails(latest.authors) ?? '',
     Abstract: latest.abstract?.slice(0, 6000) ?? '',
     Keywords: latest.keywords?.slice(0, 1000) ?? '',
     // Records saved before 0.9.12 can hold a queue list's whole Status cell (editors and tasks).
-    Status: listStatus(latest.status) ?? latest.queue ?? '',
-    Queue: latest.queue ?? '',
+    // Always one line: a status that still spans lines is a parse error, sent as nothing.
+    Status: oneLine(listStatus(latest.status)) ?? oneLine(latest.queue) ?? '',
+    Queue: oneLine(latest.queue) ?? '',
     'Date first submitted': original?.submitted ?? '',
     'Date latest version submitted': latest.submitted ?? '',
-    'Latest decision': listStatus(decided?.status) ?? '',
+    'Latest decision': oneLine(listStatus(decided?.status)) ?? '',
     'Date of latest decision': decided?.decided ?? '',
     'Date accepted': accepted?.decided ?? '',
-    'Handling AE': latest.ae ?? '',
+    'Handling AE': oneLine(latest.ae) ?? '',
     'AEs by version': versions
       .filter((v) => v.ae)
       .map((v) => `R${revisionOf(v.id)}: ${v.ae}`)
       .join('; '),
-    'Co-chair': latest.coChair ?? '',
+    'Co-chair': oneLine(latest.coChair) ?? '',
     Reviewers: latest.reviewers !== undefined ? String(latest.reviewers) : '',
     'Word count': counted ? String(counted.words) : '',
     'Words incl. references': counted?.withReferences !== undefined ? String(counted.withReferences) : '',
@@ -128,7 +153,23 @@ export function rowFor({ rec, lastAction }: SheetSource, version = ''): SheetRow
     'Record modified': rec.mtime ?? rec.lastSeen,
     'Updated by': version ? `E-MC ${version}` : '',
   };
-  return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== ''));
+  const out: SheetRow = Object.fromEntries(Object.entries(row).filter(([, v]) => v !== ''));
+  // Always set, so a newer row clears an older row's marks in the queue (queueRows).
+  out[LIST_ONLY_KEY] = listOnlyHeaders(latest, original)
+    .filter((h) => out[h])
+    .join('|');
+  return out;
+}
+
+/** The Sheet columns whose values are known only from a manuscript list. */
+function listOnlyHeaders(latest: Partial<VersionRecord>, original?: VersionRecord): string[] {
+  const from = new Set(latest.fromList ?? []);
+  const out: string[] = [];
+  if (from.has('type')) out.push('Manuscript type');
+  if (from.has('authors')) out.push('Authors', 'Author e-mail');
+  if (from.has('submitted')) out.push('Date latest version submitted');
+  if (original?.fromList?.includes('submitted')) out.push('Date first submitted');
+  return out;
 }
 
 /** Rows waiting to be sent, with a newer row for the same manuscript merged over the older one. */
@@ -237,7 +278,15 @@ export async function callScript(cfg: Pick<SheetConfig, 'webAppUrl' | 'token' | 
     method: 'POST',
     signal: AbortSignal.timeout(25_000), // Covers the response body as well as connecting.
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ token: cfg.token, key: SHEET_KEY, columns: HEADERS, rows, ...(validColor(cfg.color) ? { color: cfg.color.toLowerCase() } : {}) }),
+    body: JSON.stringify({
+      token: cfg.token,
+      key: SHEET_KEY,
+      columns: HEADERS,
+      rows: rows.map(({ [LIST_ONLY_KEY]: _, ...cells }) => cells),
+      // Beside the rows, so a script older than 0.9.19 ignores it.
+      listOnly: rows.map((r) => (r[LIST_ONLY_KEY] ? r[LIST_ONLY_KEY].split('|') : [])),
+      ...(validColor(cfg.color) ? { color: cfg.color.toLowerCase() } : {}),
+    }),
     // The cookies are how Google knows the editor: the web app runs as the user
     // accessing it (POLICY.md), so a call without them is never signed in.
     credentials: 'include',
