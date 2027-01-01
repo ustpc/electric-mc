@@ -39,7 +39,7 @@ jobs:
       - run: make site-check
       - name: Scan repository for confidential data
         run: make check-real-data
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: website/public
 
