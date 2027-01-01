@@ -58,4 +58,17 @@ describe('PdfZoom', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(api.setZoom).toHaveBeenCalledTimes(3);
   });
+
+  it('forgets an earlier PDF zoom when a PDF opens with PDF zoom off', async () => {
+    const later: (() => void)[] = [];
+    const api = { setZoom: vi.fn(async () => {}), getZoomSettings: vi.fn(async () => manual), getZoom: vi.fn(async () => 1) };
+    const z = new PdfZoom(api, () => 0, () => {}, (fn) => void later.push(fn));
+    await z.opened(7, 150);
+    expect(api.setZoom).toHaveBeenCalledTimes(1);
+    await z.opened(7, 0);
+    z.changed({ tabId: 7, newZoomFactor: 1, zoomSettings: manual });
+    later.forEach((fn) => fn());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(api.setZoom).toHaveBeenCalledTimes(1);
+  });
 });

@@ -39,7 +39,11 @@ export class PdfZoom {
 
   /** A PDF opened in this tab; percent is the zoom wanted (0: leave Chrome's). */
   async opened(tabId: number, percent: number): Promise<void> {
-    if (!percent) return this.note('PDF opened', { pdfZoom: 0 });
+    if (!percent) {
+      // A PDF zoom set for an earlier PDF in this tab no longer applies.
+      this.until.delete(tabId);
+      return this.note('PDF opened', { pdfZoom: 0 });
+    }
     const factor = percent / 100;
     this.until.set(tabId, { at: this.now() + PDF_ZOOM_WINDOW_MS, factor, opened: this.now() });
     const s = await this.api.getZoomSettings(tabId).catch(() => undefined);

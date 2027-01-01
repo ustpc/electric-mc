@@ -2,6 +2,10 @@
 
 Newest first. Every version bump gets an entry here.
 
+## 0.9.24 (2027-01-01)
+
+- PDF zoom: opening a PDF with PDF zoom off now cancels a zoom still pending from an earlier PDF in the same tab (found by PR-Agent's review).
+
 ## 0.9.23 (2026-12-31)
 
 - Word count on ACM-format proofs is closer to the body's real length:
