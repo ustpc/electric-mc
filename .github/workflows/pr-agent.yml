@@ -1,5 +1,6 @@
 # PR-Agent (https://github.com/the-pr-agent/pr-agent, formerly qodo-ai/pr-agent)
-# posts an AI code review on pull requests, using umans.ai's umans-coder model
+# posts an AI code review on pull requests, using a umans.ai model (repository
+# variable PR_AGENT_MODEL, default umans-coder)
 # (OpenAI-compatible API) through the repository secret
 # UMANS_ELECTRIC_MC_CODE_REVIEW. It reads the PR's diff and description only:
 # no Manuscript Central data is in this repository, and none may be added.
@@ -42,7 +43,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENAI.KEY: ${{ secrets.UMANS_ELECTRIC_MC_CODE_REVIEW }}
           OPENAI.API_BASE: https://api.code.umans.ai/v1
-          config.model: openai/umans-coder
+          # The umans.ai model comes from the repository variable PR_AGENT_MODEL
+          # (e.g. umans-coder); umans-coder when the variable isn't set.
+          config.model: openai/${{ vars.PR_AGENT_MODEL || 'umans-coder' }}
           config.fallback_models: '[]'
           config.custom_model_max_tokens: '200000'
           github_action_config.auto_review: 'true'
